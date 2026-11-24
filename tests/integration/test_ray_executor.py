@@ -1,25 +1,54 @@
-import socket
+import time
+
+import pytest
+
+from storm.application.interfaces.executor import (
+    ExecutionFailed,
+    ExecutionNotFinished,
+    ExecutionStatus,
+    UnknownExecution,
+)
 from storm.infrastructure.execution.ray_executor import RayExecutor
 
 
-def identify_worker():
-    return socket.gethostname()
+@pytest.fixture(scope="module")
+def executor():
+    ex = RayExecutor()  # Ray local, sin Docker
+    ex.connect()
+    yield ex
+    ex.disconnect()
 
 
-def test_ray_executor_distributes_tasks():
-    executor = RayExecutor(address="auto")
+def wait_until_done(executor, execution_id, timeout=60):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        status = executor.get_status(execution_id)
+        if status != ExecutionStatus.RUNNING:
+            return status
+        time.sleep(0.2)
+    raise TimeoutError(execution_id)
 
-    try:
-        executor.connect()
 
-        task_refs = [executor.submit(identify_worker) for _ in range(8)]
+def test_submit_before_connect_fails():
+    with pytest.raises(RuntimeError):
+        RayExecutor().submit("ping", {})
 
-        results = [executor.get_result(task_ref) for task_ref in task_refs]
 
-        workers = set(results)
+def test_ping_succeeds(executor):
+    execution_id = executor.submit("ping", {"x": 1})
+    assert wait_until_done(executor, execution_id) == ExecutionStatus.SUCCEEDED
+    result = executor.get_result(execution_id)
+    assert result["echo"] == {"x": 1}
+    assert result["worker"]
 
-        assert "storm-worker-1" in workers
-        assert "storm-worker-2" in workers
 
-    finally:
-        executor.disconnect()
+def test_unknown_task_ends_failed(executor):
+    execution_id = executor.submit("no_such_task", {})
+    assert wait_until_done(executor, execution_id) == ExecutionStatus.FAILED
+    with pytest.raises(ExecutionFailed):
+        executor.get_result(execution_id)
+
+
+def test_unknown_execution_id(executor):
+    with pytest.raises(UnknownExecution):
+        executor.get_status("does-not-exist")

@@ -223,3 +223,10 @@ __marimo__/
 .streamlit/secrets.toml
 
 datasets/
+
+# Storm generated artifacts
+artifacts/
+
+# Environment configuration
+.env.*
+!.env.example

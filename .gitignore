@@ -230,3 +230,5 @@ artifacts/
 # Environment configuration
 .env.*
 !.env.example
+# SQLite databases
+*.db

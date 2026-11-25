@@ -12,6 +12,8 @@ from storm.infrastructure.storage.filesystem_artifact_store import (
 )
 from storm.ml.linear_regression import train_linear_regression
 
+import socket
+
 
 def _datasets_root() -> Path:
     return Path(os.environ.get("STORM_DATASETS_ROOT", "datasets")).resolve()
@@ -45,5 +47,5 @@ def linear_regression_task(payload: dict[str, Any]) -> dict[str, Any]:
         local = Path(tmp) / "model.joblib"
         joblib.dump(result.bundle, local)
         store.save(key, local)
-
-    return {"artifact_key": key, "metrics": result.metrics}
+    metrics = {**result.metrics, "worker": socket.gethostname()}
+    return {"artifact_key": key, "metrics": metrics}

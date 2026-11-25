@@ -10,4 +10,4 @@ RUN pip install --no-cache-dir uv \
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-CMD ["python", "--version"]
+CMD ["uvicorn", "storm.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

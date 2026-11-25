@@ -6,6 +6,7 @@ description = "Distributed platform for machine learning training and inference"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "fastapi>=0.165.0",
     "ray[default]==2.52.0",
     "sqlalchemy>=2.1.9",
 ]
@@ -16,5 +17,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pytest>=9.2.0",
 ]

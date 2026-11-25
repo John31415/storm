@@ -1,0 +1,51 @@
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from storm.application.interfaces.dataset_repository import DatasetAlreadyExists
+from storm.application.services.dataset_service import (
+    DatasetFileNotFound,
+    DatasetNotFound,
+    InvalidDatasetPath,
+    UnsupportedDatasetFormat,
+)
+
+# Error de dominio -> (código HTTP, código de error estable del contrato)
+_DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
+    DatasetAlreadyExists: (409, "dataset_already_exists"),
+    DatasetNotFound: (404, "dataset_not_found"),
+    DatasetFileNotFound: (404, "dataset_file_not_found"),
+    InvalidDatasetPath: (422, "invalid_dataset_path"),
+    UnsupportedDatasetFormat: (422, "unsupported_dataset_format"),
+}
+
+
+def _body(status: int, code: str, detail: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"error": code, "detail": detail})
+
+
+def _domain_handler(status: int, code: str):
+    async def handler(request: Request, exc: Exception) -> JSONResponse:
+        return _body(status, code, str(exc))
+
+    return handler
+
+
+async def _validation_handler(request: Request, exc: RequestValidationError):
+    detail = "; ".join(
+        f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}"
+        for err in exc.errors()
+    )
+    return _body(422, "validation_error", detail)
+
+
+async def _http_handler(request: Request, exc: StarletteHTTPException):
+    return _body(exc.status_code, "http_error", str(exc.detail))
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    for exc_type, (status, code) in _DOMAIN_ERRORS.items():
+        app.add_exception_handler(exc_type, _domain_handler(status, code))
+    app.add_exception_handler(RequestValidationError, _validation_handler)
+    app.add_exception_handler(StarletteHTTPException, _http_handler)

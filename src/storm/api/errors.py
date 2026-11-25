@@ -23,6 +23,11 @@ from storm.application.interfaces.model_repository import ModelNotFound
 from storm.application.interfaces.model_loader import ArtifactUnavailable
 from storm.application.services.deployment_service import ModelNotDeployed
 
+from storm.application.services.inference_service import (
+    InferenceFailed,
+    InvalidFeatures,
+)
+
 # Error de dominio -> (código HTTP, código de error estable del contrato)
 _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     DatasetAlreadyExists: (409, "dataset_already_exists"),
@@ -37,6 +42,8 @@ _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     ModelNotFound: (404, "model_not_found"),
     ArtifactUnavailable: (503, "model_artifact_unavailable"),
     ModelNotDeployed: (409, "model_not_deployed"),
+    InvalidFeatures: (422, "invalid_features"),
+    InferenceFailed: (500, "inference_failed"),
 }
 
 

@@ -25,6 +25,11 @@ from storm.infrastructure.storage.filesystem_artifact_store import (
     FilesystemArtifactStore,
 )
 from storm.serving.joblib_loader import JoblibModelLoader
+from storm.api.routes import inference as inference_routes
+from storm.application.services.inference_service import InferenceService
+from storm.infrastructure.storage.sqlite_inference_log_repository import (
+    SqliteInferenceLogRepository,
+)
 
 
 def create_app(
@@ -66,9 +71,13 @@ def create_app(
     app.state.dataset_service = datasets
     model_repo = SqliteModelRepository(session_factory)
     app.state.model_service = ModelService(model_repo)
-    app.state.deployment_service = DeploymentService(
+    deployment_service = DeploymentService(
         model_repo,
         JoblibModelLoader(FilesystemArtifactStore(settings.artifacts_root)),
+    )
+    app.state.deployment_service = deployment_service
+    app.state.inference_service = InferenceService(
+        deployment_service, SqliteInferenceLogRepository(session_factory)
     )
     app.state.job_service = JobService(
         SqliteJobRepository(session_factory),
@@ -80,4 +89,5 @@ def create_app(
     app.include_router(datasets_routes.router)
     app.include_router(jobs_routes.router)
     app.include_router(models_routes.router)
+    app.include_router(inference_routes.router)
     return app

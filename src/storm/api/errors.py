@@ -20,6 +20,9 @@ from storm.application.services.job_service import (
 
 from storm.application.interfaces.model_repository import ModelNotFound
 
+from storm.application.interfaces.model_loader import ArtifactUnavailable
+from storm.application.services.deployment_service import ModelNotDeployed
+
 # Error de dominio -> (código HTTP, código de error estable del contrato)
 _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     DatasetAlreadyExists: (409, "dataset_already_exists"),
@@ -32,6 +35,8 @@ _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     InvalidJobParams: (422, "invalid_job_params"),
     SubmissionFailed: (503, "submission_failed"),
     ModelNotFound: (404, "model_not_found"),
+    ArtifactUnavailable: (503, "model_artifact_unavailable"),
+    ModelNotDeployed: (409, "model_not_deployed"),
 }
 
 

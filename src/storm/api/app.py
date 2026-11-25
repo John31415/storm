@@ -20,6 +20,11 @@ from storm.infrastructure.storage.sqlite_dataset_repository import (
 )
 from storm.infrastructure.storage.sqlite_job_repository import SqliteJobRepository
 from storm.infrastructure.storage.sqlite_model_repository import SqliteModelRepository
+from storm.application.services.deployment_service import DeploymentService
+from storm.infrastructure.storage.filesystem_artifact_store import (
+    FilesystemArtifactStore,
+)
+from storm.serving.joblib_loader import JoblibModelLoader
 
 
 def create_app(
@@ -61,6 +66,10 @@ def create_app(
     app.state.dataset_service = datasets
     model_repo = SqliteModelRepository(session_factory)
     app.state.model_service = ModelService(model_repo)
+    app.state.deployment_service = DeploymentService(
+        model_repo,
+        JoblibModelLoader(FilesystemArtifactStore(settings.artifacts_root)),
+    )
     app.state.job_service = JobService(
         SqliteJobRepository(session_factory),
         model_repo,

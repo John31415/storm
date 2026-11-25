@@ -17,7 +17,7 @@ from storm.application.services.dataset_service import DatasetService
 from storm.domain.job import Algorithm, Job, JobStatus
 from storm.domain.model import Model
 
-AVAILABLE_ALGORITHMS = {Algorithm.LINEAR_REGRESSION}
+AVAILABLE_ALGORITHMS = {Algorithm.LINEAR_REGRESSION, Algorithm.TFIDF_LOGREG}
 
 
 class JobNotFound(Exception):

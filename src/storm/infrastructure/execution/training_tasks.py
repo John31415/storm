@@ -14,6 +14,8 @@ from storm.ml.linear_regression import train_linear_regression
 
 import socket
 
+from storm.ml.tfidf_logreg import train_tfidf_logreg
+
 
 def _datasets_root() -> Path:
     return Path(os.environ.get("STORM_DATASETS_ROOT", "datasets")).resolve()
@@ -35,11 +37,10 @@ def _load_dataset(relative_path: str) -> pd.DataFrame:
     return pd.read_csv(path)
 
 
-@register_task("linear_regression")
-def linear_regression_task(payload: dict[str, Any]) -> dict[str, Any]:
-    """Entrena, persiste el artefacto y devuelve solo metadatos."""
+def _train_and_persist(payload: dict[str, Any], trainer) -> dict[str, Any]:
+    """Carga, entrena, persiste el artefacto y devuelve solo metadatos."""
     df = _load_dataset(payload["dataset_path"])
-    result = train_linear_regression(df, payload["target"], payload.get("params", {}))
+    result = trainer(df, payload["target"], payload.get("params", {}))
 
     key = f"models/{payload['job_id']}/model.joblib"
     store = FilesystemArtifactStore(_artifacts_root())
@@ -47,5 +48,16 @@ def linear_regression_task(payload: dict[str, Any]) -> dict[str, Any]:
         local = Path(tmp) / "model.joblib"
         joblib.dump(result.bundle, local)
         store.save(key, local)
+
     metrics = {**result.metrics, "worker": socket.gethostname()}
     return {"artifact_key": key, "metrics": metrics}
+
+
+@register_task("linear_regression")
+def linear_regression_task(payload: dict[str, Any]) -> dict[str, Any]:
+    return _train_and_persist(payload, train_linear_regression)
+
+
+@register_task("tfidf_logreg")
+def tfidf_logreg_task(payload: dict[str, Any]) -> dict[str, Any]:
+    return _train_and_persist(payload, train_tfidf_logreg)

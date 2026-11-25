@@ -70,3 +70,28 @@ def test_path_escaping_root_rejected_and_no_artifact(env):
 def test_missing_dataset_file(env):
     with pytest.raises(FileNotFoundError):
         linear_regression_task(payload(path="nope.csv"))
+
+
+def test_tfidf_logreg_task_trains_and_saves(env):
+    from storm.infrastructure.execution.training_tasks import tfidf_logreg_task
+
+    datasets = env.parent / "datasets"
+    pd.DataFrame(
+        {
+            "title": ["stocks market", "football match"] * 20,
+            "description": ["oil shares profit", "goal team coach"] * 20,
+            "label": [1, 2] * 20,
+        }
+    ).to_csv(datasets / "news.csv", index=False)
+    result = tfidf_logreg_task(
+        {
+            "dataset_path": "news.csv",
+            "target": "label",
+            "params": {},
+            "job_id": "j-news",
+        }
+    )
+    assert result["artifact_key"] == "models/j-news/model.joblib"
+    assert (env / result["artifact_key"]).is_file()
+    assert result["metrics"]["accuracy"] == 1.0
+    json.dumps(result)

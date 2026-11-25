@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 from storm.api.app import create_app
 from storm.api.settings import Settings
 
+from fakes import FakeExecutor
+
 
 @pytest.fixture
 def root(tmp_path):
@@ -15,7 +17,10 @@ def root(tmp_path):
 
 @pytest.fixture
 def client(root):
-    app = create_app(Settings(database_url="sqlite://", datasets_root=str(root)))
+    app = create_app(
+        Settings(database_url="sqlite://", datasets_root=str(root)),
+        executor=FakeExecutor(),
+    )
     return TestClient(app)
 
 

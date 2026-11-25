@@ -1,9 +1,14 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from storm.api.errors import register_error_handlers
-from storm.api.routes import datasets
+from storm.api.routes import datasets as datasets_routes
+from storm.api.routes import jobs as jobs_routes
 from storm.api.settings import Settings
+from storm.application.interfaces.executor import Executor
 from storm.application.services.dataset_service import DatasetService
+from storm.application.services.job_service import JobService
 from storm.infrastructure.storage.database import (
     create_session_factory,
     create_sqlite_engine,
@@ -11,19 +16,54 @@ from storm.infrastructure.storage.database import (
 from storm.infrastructure.storage.sqlite_dataset_repository import (
     SqliteDatasetRepository,
 )
+from storm.infrastructure.storage.sqlite_job_repository import SqliteJobRepository
+from storm.infrastructure.storage.sqlite_model_repository import SqliteModelRepository
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Raíz de composición: único sitio que conoce las implementaciones concretas."""
+def create_app(
+    settings: Settings | None = None, executor: Executor | None = None
+) -> FastAPI:
+    """Raíz de composición: único sitio que conoce las implementaciones concretas.
+
+    Si no se inyecta un executor, se crea un RayExecutor y se conecta en el lifespan.
+    """
     settings = settings or Settings.from_env()
 
-    engine = create_sqlite_engine(settings.database_url)
-    session_factory = create_session_factory(engine)
+    if executor is None:
+        # Import diferido: los tests con executor inyectado no cargan Ray.
+        from storm.infrastructure.execution.ray_executor import RayExecutor
 
-    app = FastAPI(title="STORM")
-    app.state.dataset_service = DatasetService(
+        executor = RayExecutor(settings.ray_address)
+        owns_executor = True
+    else:
+        owns_executor = False
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if owns_executor:
+            executor.connect()
+        try:
+            yield
+        finally:
+            if owns_executor:
+                executor.disconnect()
+
+    session_factory = create_session_factory(
+        create_sqlite_engine(settings.database_url)
+    )
+    datasets = DatasetService(
         SqliteDatasetRepository(session_factory), settings.datasets_root
     )
+
+    app = FastAPI(title="STORM", lifespan=lifespan)
+    app.state.dataset_service = datasets
+    app.state.job_service = JobService(
+        SqliteJobRepository(session_factory),
+        SqliteModelRepository(session_factory),
+        datasets,
+        executor,
+    )
     register_error_handlers(app)
-    app.include_router(datasets.router)
+    app.include_router(datasets_routes.router)
+    app.include_router(jobs_routes.router)
     return app

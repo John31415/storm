@@ -11,6 +11,13 @@ from storm.application.services.dataset_service import (
     UnsupportedDatasetFormat,
 )
 
+from storm.application.services.job_service import (
+    AlgorithmNotAvailable,
+    InvalidJobParams,
+    JobNotFound,
+    SubmissionFailed,
+)
+
 # Error de dominio -> (código HTTP, código de error estable del contrato)
 _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     DatasetAlreadyExists: (409, "dataset_already_exists"),
@@ -18,6 +25,10 @@ _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     DatasetFileNotFound: (404, "dataset_file_not_found"),
     InvalidDatasetPath: (422, "invalid_dataset_path"),
     UnsupportedDatasetFormat: (422, "unsupported_dataset_format"),
+    JobNotFound: (404, "job_not_found"),
+    AlgorithmNotAvailable: (422, "algorithm_not_available"),
+    InvalidJobParams: (422, "invalid_job_params"),
+    SubmissionFailed: (503, "submission_failed"),
 }
 
 

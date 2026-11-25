@@ -1,3 +1,4 @@
+from __future__ import annotations
 from abc import ABC, abstractmethod
 
 
@@ -12,8 +13,13 @@ class LoadedModel(ABC):
     @abstractmethod
     def features(self) -> list[str]: ...
 
+    @property
     @abstractmethod
-    def predict(self, values: dict[str, float]) -> float: ...
+    def numeric(self) -> bool:
+        """True si las features son números; False si son texto."""
+
+    @abstractmethod
+    def predict(self, values: dict[str, float | str]) -> float | int | str: ...
 
 
 class ModelLoader(ABC):

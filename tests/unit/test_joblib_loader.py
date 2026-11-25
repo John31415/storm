@@ -48,3 +48,9 @@ def test_corrupt_artifact_is_unavailable(setup):
     path.write_bytes(b"no es un joblib")
     with pytest.raises(ArtifactUnavailable):
         loader.load(KEY)
+
+
+def test_loader_numeric_flag(setup):
+    root, loader = setup
+    write_bundle(root)
+    assert loader.load(KEY).numeric is True

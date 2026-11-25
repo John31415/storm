@@ -86,15 +86,26 @@ def test_wrong_features_422_and_logged_as_error(env, features):
     assert log.success is False
 
 
-def test_non_numeric_value_is_422_not_logged(env):
+def test_string_in_numeric_model_is_invalid_features_and_logged(env):
     client, *_ = env
     job = train(env, 1)
     response = client.post(
         f"/inference/{job['model_id']}", json={"features": {"a": "x", "b": 0}}
     )
     assert response.status_code == 422
-    assert response.json()["error"] == "validation_error"
-    assert logs(client) == []
+    assert response.json()["error"] == "invalid_features"
+    [log] = logs(client)
+    assert log.success is False
+
+
+def test_numeric_string_is_not_coerced(env):
+    client, *_ = env
+    job = train(env, 1)
+    response = client.post(
+        f"/inference/{job['model_id']}", json={"features": {"a": "5", "b": 1}}
+    )
+    assert response.status_code == 422
+    assert response.json()["error"] == "invalid_features"
 
 
 def test_unknown_model_404_not_logged(env):

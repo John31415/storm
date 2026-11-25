@@ -28,7 +28,9 @@ class InferenceService:
         self._deployments = deployments
         self._logs = logs
 
-    def predict(self, model_id: str, features: dict[str, float]) -> dict[str, Any]:
+    def predict(
+        self, model_id: str, features: dict[str, float | str]
+    ) -> dict[str, Any]:
         # ModelNotFound / ModelNotDeployed salen aquí y NO se registran.
         started = time.perf_counter()
         model, loaded = self._deployments.get_loaded(model_id)
@@ -39,11 +41,17 @@ class InferenceService:
                 missing = sorted(expected - given)
                 extra = sorted(given - expected)
                 raise InvalidFeatures(f"faltan: {missing}; sobran: {extra}")
+            for name, value in features.items():
+                is_text = isinstance(value, str)
+                if loaded.numeric and is_text:
+                    raise InvalidFeatures(f"'{name}' debe ser numérica")
+                if not loaded.numeric and not is_text:
+                    raise InvalidFeatures(f"'{name}' debe ser texto")
             try:
                 prediction = loaded.predict(features)
             except Exception as error:
                 raise InferenceFailed(str(error)) from error
-            if prediction != prediction:  # NaN
+            if isinstance(prediction, float) and prediction != prediction:  # NaN
                 raise InferenceFailed("la predicción no es un número")
         except (InvalidFeatures, InferenceFailed):
             self._record(model.id, started, success=False)

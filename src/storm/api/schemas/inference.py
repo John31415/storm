@@ -2,12 +2,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class InferenceRequest(BaseModel):
-    features: dict[str, float]
+    features: dict[str, float | str]
 
 
 class InferenceResponse(BaseModel):
     model_id: str
-    prediction: float
+    prediction: float | int | str
 
 
 class StatsSummary(BaseModel):

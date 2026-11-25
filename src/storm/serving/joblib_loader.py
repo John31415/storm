@@ -15,16 +15,25 @@ class _SklearnModel(LoadedModel):
     def __init__(self, model, features: list[str]) -> None:
         self._model = model
         self._features = features
+        self._text = features == ["text"]
 
     @property
     def features(self) -> list[str]:
         return self._features
 
-    def predict(self, values: dict[str, float]) -> float:
-        frame = pd.DataFrame(
-            [[values[name] for name in self._features]], columns=self._features
-        )
-        return float(self._model.predict(frame)[0])
+    @property
+    def numeric(self) -> bool:
+        return not self._text
+
+    def predict(self, values):
+        if self._text:
+            raw = self._model.predict([str(values["text"])])[0]
+        else:
+            frame = pd.DataFrame(
+                [[values[name] for name in self._features]], columns=self._features
+            )
+            raw = self._model.predict(frame)[0]
+        return raw.item() if hasattr(raw, "item") else raw
 
 
 class JoblibModelLoader(ModelLoader):

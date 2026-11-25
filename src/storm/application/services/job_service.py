@@ -21,8 +21,13 @@ AVAILABLE_ALGORITHMS = {
     Algorithm.LINEAR_REGRESSION,
     Algorithm.TFIDF_LOGREG,
     Algorithm.KMEANS,
+    Algorithm.MLP,
 }
-REQUIRES_TARGET = {Algorithm.LINEAR_REGRESSION, Algorithm.TFIDF_LOGREG}
+REQUIRES_TARGET = {
+    Algorithm.LINEAR_REGRESSION,
+    Algorithm.TFIDF_LOGREG,
+    Algorithm.MLP,
+}
 
 
 class JobNotFound(Exception):

@@ -114,3 +114,31 @@ def test_kmeans_task_trains_and_saves(env):
     assert (env / result["artifact_key"]).is_file()
     assert result["metrics"]["n_clusters"] == 2
     json.dumps(result)
+
+
+def test_mlp_task_trains_and_saves(env):
+    import warnings
+
+    from storm.infrastructure.execution.training_tasks import mlp_task
+
+    datasets = env.parent / "datasets"
+    rows = [
+        [i % 2, *([200 if i % 2 == 0 else 0] * 4 + [0 if i % 2 == 0 else 200] * 4)]
+        for i in range(60)
+    ]
+    pd.DataFrame(rows, columns=["label", *[f"pixel{i}" for i in range(8)]]).to_csv(
+        datasets / "digits.csv", index=False
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        result = mlp_task(
+            {
+                "dataset_path": "digits.csv",
+                "target": "label",
+                "params": {"hidden_layer_size": 8, "max_iter": 100},
+                "job_id": "j-mlp",
+            }
+        )
+    assert (env / result["artifact_key"]).is_file()
+    assert result["metrics"]["n_classes"] == 2
+    json.dumps(result)

@@ -16,6 +16,7 @@ import socket
 
 from storm.ml.tfidf_logreg import train_tfidf_logreg
 from storm.ml.kmeans import train_kmeans
+from storm.ml.mlp import train_mlp
 
 
 def _datasets_root() -> Path:
@@ -67,3 +68,8 @@ def tfidf_logreg_task(payload: dict[str, Any]) -> dict[str, Any]:
 @register_task("kmeans")
 def kmeans_task(payload: dict[str, Any]) -> dict[str, Any]:
     return _train_and_persist(payload, train_kmeans)
+
+
+@register_task("mlp")
+def mlp_task(payload: dict[str, Any]) -> dict[str, Any]:
+    return _train_and_persist(payload, train_mlp)

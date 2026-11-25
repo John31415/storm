@@ -93,7 +93,7 @@ def test_unknown_dataset_is_404(env):
     assert response.json()["error"] == "dataset_not_found"
 
 
-@pytest.mark.parametrize("algorithm", ["mlp", "no_existe"])
+@pytest.mark.parametrize("algorithm", ["no_existe"])
 def test_unavailable_algorithm_is_422(env, algorithm):
     client, _, dataset = env
     response = post_job(client, dataset, algorithm=algorithm)

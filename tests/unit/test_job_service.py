@@ -76,7 +76,7 @@ def test_unknown_dataset(env):
         service.create_job("nope", "linear_regression", "mpg")
 
 
-@pytest.mark.parametrize("algorithm", ["mlp", "no_existe"])
+@pytest.mark.parametrize("algorithm", ["no_existe"])
 def test_unavailable_algorithm(env, algorithm):
     with pytest.raises(AlgorithmNotAvailable):
         create(env, algorithm=algorithm)
@@ -92,7 +92,7 @@ def test_blank_target_or_target_in_params_rejected(env):
 def test_no_job_persisted_when_validation_fails(env):
     service, *_ = env
     with pytest.raises(AlgorithmNotAvailable):
-        create(env, algorithm="mlp")
+        create(env, algorithm="no_existe")
     assert service.list_jobs() == []
 
 
@@ -217,3 +217,9 @@ def test_kmeans_with_target_is_rejected(env):
 def test_regression_without_target_is_rejected(env):
     with pytest.raises(InvalidJobParams):
         create(env, target=None)
+
+
+def test_mlp_requires_target(env):
+    with pytest.raises(InvalidJobParams):
+        create(env, algorithm="mlp", target=None)
+    assert create(env, algorithm="mlp", target="label").params["target"] == "label"

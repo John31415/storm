@@ -9,7 +9,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
-from storm.ml.linear_regression import TrainingResult
+from storm.ml.common import TrainingResult
 
 _ALLOWED_PARAMS = {"test_size", "random_state", "max_features", "max_iter"}
 _TEXT_COLUMNS = ("title", "description")

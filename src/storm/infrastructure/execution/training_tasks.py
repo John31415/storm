@@ -15,6 +15,7 @@ from storm.ml.linear_regression import train_linear_regression
 import socket
 
 from storm.ml.tfidf_logreg import train_tfidf_logreg
+from storm.ml.kmeans import train_kmeans
 
 
 def _datasets_root() -> Path:
@@ -40,7 +41,7 @@ def _load_dataset(relative_path: str) -> pd.DataFrame:
 def _train_and_persist(payload: dict[str, Any], trainer) -> dict[str, Any]:
     """Carga, entrena, persiste el artefacto y devuelve solo metadatos."""
     df = _load_dataset(payload["dataset_path"])
-    result = trainer(df, payload["target"], payload.get("params", {}))
+    result = trainer(df, payload.get("target"), payload.get("params", {}))
 
     key = f"models/{payload['job_id']}/model.joblib"
     store = FilesystemArtifactStore(_artifacts_root())
@@ -61,3 +62,8 @@ def linear_regression_task(payload: dict[str, Any]) -> dict[str, Any]:
 @register_task("tfidf_logreg")
 def tfidf_logreg_task(payload: dict[str, Any]) -> dict[str, Any]:
     return _train_and_persist(payload, train_tfidf_logreg)
+
+
+@register_task("kmeans")
+def kmeans_task(payload: dict[str, Any]) -> dict[str, Any]:
+    return _train_and_persist(payload, train_kmeans)

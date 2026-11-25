@@ -17,7 +17,12 @@ from storm.application.services.dataset_service import DatasetService
 from storm.domain.job import Algorithm, Job, JobStatus
 from storm.domain.model import Model
 
-AVAILABLE_ALGORITHMS = {Algorithm.LINEAR_REGRESSION, Algorithm.TFIDF_LOGREG}
+AVAILABLE_ALGORITHMS = {
+    Algorithm.LINEAR_REGRESSION,
+    Algorithm.TFIDF_LOGREG,
+    Algorithm.KMEANS,
+}
+REQUIRES_TARGET = {Algorithm.LINEAR_REGRESSION, Algorithm.TFIDF_LOGREG}
 
 
 class JobNotFound(Exception):
@@ -55,7 +60,7 @@ class JobService:
         self,
         dataset_id: str,
         algorithm: str,
-        target: str,
+        target: str | None = None,
         params: dict[str, Any] | None = None,
     ) -> Job:
         dataset = self._datasets.get(dataset_id)  # DatasetNotFound
@@ -66,18 +71,20 @@ class JobService:
             raise AlgorithmNotAvailable(algorithm) from None
         if chosen not in AVAILABLE_ALGORITHMS:
             raise AlgorithmNotAvailable(algorithm)
-        if not target or not target.strip():
-            raise InvalidJobParams("target no puede estar vacío")
+        if chosen in REQUIRES_TARGET:
+            if not target or not target.strip():
+                raise InvalidJobParams("este algoritmo requiere target")
+        elif target is not None:
+            raise InvalidJobParams("este algoritmo no usa target")
         extra = dict(params or {})
         if "target" in extra:
             raise InvalidJobParams("target se indica aparte, no dentro de params")
 
-        # Persistir ANTES de enviar: el job nunca existe solo en memoria.
-        job = Job(
-            dataset_id=dataset.id,
-            algorithm=chosen,
-            params={"target": target, **extra},
-        )
+        stored_params = {**extra}
+        if target is not None:
+            stored_params = {"target": target, **extra}
+        job = Job(dataset_id=dataset.id, algorithm=chosen, params=stored_params)
+
         self._jobs.add(job)
 
         payload = {

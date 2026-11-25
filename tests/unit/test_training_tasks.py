@@ -95,3 +95,22 @@ def test_tfidf_logreg_task_trains_and_saves(env):
     assert (env / result["artifact_key"]).is_file()
     assert result["metrics"]["accuracy"] == 1.0
     json.dumps(result)
+
+
+def test_kmeans_task_trains_and_saves(env):
+    from storm.infrastructure.execution.training_tasks import kmeans_task
+
+    datasets = env.parent / "datasets"
+    pd.DataFrame(
+        {"x": [0.0, 0.1, 10.0, 10.1] * 10, "y": [0.0, 0.2, 10.0, 10.2] * 10}
+    ).to_csv(datasets / "pts.csv", index=False)
+    result = kmeans_task(
+        {
+            "dataset_path": "pts.csv",
+            "params": {"features": ["x", "y"], "n_clusters": 2},
+            "job_id": "j-km",
+        }
+    )
+    assert (env / result["artifact_key"]).is_file()
+    assert result["metrics"]["n_clusters"] == 2
+    json.dumps(result)

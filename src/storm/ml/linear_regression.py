@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 import pandas as pd
@@ -8,14 +7,10 @@ from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 
+from storm.ml.common import TrainingResult
+
 _ALLOWED_PARAMS = {"test_size", "random_state"}
 _MIN_ROWS = 10
-
-
-@dataclass(frozen=True)
-class TrainingResult:
-    bundle: dict[str, Any]  # {"model", "features", "target"}: lo que se persiste
-    metrics: dict[str, Any]  # solo tipos nativos de Python (JSON-serializable)
 
 
 def train_linear_regression(

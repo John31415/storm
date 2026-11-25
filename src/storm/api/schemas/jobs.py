@@ -9,7 +9,7 @@ from storm.domain.job import Job
 class JobCreate(BaseModel):
     dataset_id: str
     algorithm: str
-    target: str
+    target: str | None = None
     params: dict[str, Any] = Field(default_factory=dict)
 
 

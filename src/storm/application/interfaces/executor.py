@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Any
+from storm.domain.worker import WorkerInfo
 
 
 class ExecutionStatus(str, Enum):
@@ -52,6 +53,10 @@ class Executor(ABC):
 
         Lanza ExecutionNotFinished si sigue en curso y ExecutionFailed si falló.
         """
+
+    @abstractmethod
+    def list_workers(self) -> list[WorkerInfo]:
+        """Workers conocidos (vivos y caídos), sin el nodo coordinador."""
 
     @abstractmethod
     def disconnect(self) -> None:

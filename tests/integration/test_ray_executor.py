@@ -52,3 +52,9 @@ def test_unknown_task_ends_failed(executor):
 def test_unknown_execution_id(executor):
     with pytest.raises(UnknownExecution):
         executor.get_status("does-not-exist")
+
+
+def test_list_workers_excludes_nothing_alive_with_cpus(executor):
+    workers = executor.list_workers()
+    assert workers
+    assert all(w.cpus_total > 0 for w in workers if w.status.value == "ALIVE")

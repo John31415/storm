@@ -15,6 +15,8 @@ from storm.infrastructure.execution.task_registry import get_task
 
 import storm.infrastructure.execution.training_tasks  # noqa: F401  (registra las tareas)
 
+from storm.domain.worker import WorkerInfo, WorkerStatus
+
 
 @ray.remote(max_retries=0)
 def _run_task(task_name: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -55,6 +57,23 @@ class RayExecutor(Executor):
         if status == ExecutionStatus.FAILED:
             raise ExecutionFailed(value)
         return value
+
+    def list_workers(self) -> list[WorkerInfo]:
+        self._require_connected()
+        workers = []
+        for node in ray.nodes():
+            alive = bool(node.get("Alive"))
+            cpus = float(node.get("Resources", {}).get("CPU", 0.0))
+            if alive and cpus == 0:
+                continue  # el head: coordina, no ejecuta
+            workers.append(
+                WorkerInfo(
+                    hostname=node["NodeManagerHostname"],
+                    status=WorkerStatus.ALIVE if alive else WorkerStatus.DEAD,
+                    cpus_total=cpus,
+                )
+            )
+        return workers
 
     def disconnect(self) -> None:
         if self._connected:

@@ -31,6 +31,8 @@ from storm.infrastructure.storage.sqlite_inference_log_repository import (
     SqliteInferenceLogRepository,
 )
 from storm.application.services.inference_stats_service import InferenceStatsService
+from storm.api.routes import workers as workers_routes
+from storm.application.services.worker_service import WorkerService
 
 
 def create_app(
@@ -86,9 +88,11 @@ def create_app(
         datasets,
         executor,
     )
+    app.state.worker_service = WorkerService(executor)
     register_error_handlers(app)
     app.include_router(datasets_routes.router)
     app.include_router(jobs_routes.router)
     app.include_router(models_routes.router)
     app.include_router(inference_routes.router)
+    app.include_router(workers_routes.router)
     return app

@@ -5,6 +5,7 @@ from storm.application.interfaces.executor import (
     Executor,
     UnknownExecution,
 )
+from storm.domain.worker import WorkerInfo, WorkerStatus
 
 
 class FakeExecutor(Executor):
@@ -36,6 +37,12 @@ class FakeExecutor(Executor):
         if status == ExecutionStatus.FAILED:
             raise ExecutionFailed(self.results[execution_id])
         return self.results[execution_id]
+
+    def list_workers(self):
+        return [
+            WorkerInfo("w1", WorkerStatus.ALIVE, 2.0),
+            WorkerInfo("w1", WorkerStatus.DEAD, 0.0),
+        ]
 
     def finish(self, execution_id, key="models/x/model.joblib", r2=0.8):
         self.statuses[execution_id] = ExecutionStatus.SUCCEEDED

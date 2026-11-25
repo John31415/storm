@@ -82,3 +82,17 @@ def test_competing_updates_only_one_wins(repo):
 
 def test_update_unknown_job_returns_false(repo):
     assert repo.update_if_status(make().start(), JobStatus.PENDING) is False
+
+
+def test_roundtrip_keeps_execution_id(repo):
+    job = make().with_execution("exec-1")
+    repo.add(job)
+    assert repo.get(job.id).execution_id == "exec-1"
+
+
+def test_update_if_status_persists_execution_id(repo):
+    job = make()
+    repo.add(job)
+    linked = job.with_execution("exec-1")
+    assert repo.update_if_status(linked, JobStatus.PENDING) is True
+    assert repo.get(job.id).execution_id == "exec-1"

@@ -52,6 +52,7 @@ class Job:
     error: str | None = None
     metrics: dict[str, Any] | None = None
     model_id: str | None = None
+    execution_id: str | None = None
 
     def _transition(self, target: JobStatus, **changes: Any) -> Job:
         if target not in _ALLOWED_TRANSITIONS[self.status]:
@@ -59,6 +60,14 @@ class Job:
                 f"Transición inválida: {self.status.value} -> {target.value}"
             )
         return replace(self, status=target, **changes)
+
+    def with_execution(self, execution_id: str) -> Job:
+        """Asocia la ejecución enviada al executor. El estado no cambia."""
+        if self.status != JobStatus.PENDING or self.execution_id is not None:
+            raise InvalidJobTransition(
+                "Solo un job PENDING sin ejecución puede asociarse a una"
+            )
+        return replace(self, execution_id=execution_id)
 
     def start(self) -> Job:
         return self._transition(JobStatus.RUNNING, started_at=_now())

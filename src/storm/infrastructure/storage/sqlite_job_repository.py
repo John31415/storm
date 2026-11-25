@@ -23,6 +23,7 @@ def _to_row(job: Job) -> JobRow:
         error=job.error,
         metrics=job.metrics,
         model_id=job.model_id,
+        execution_id=job.execution_id,
     )
 
 
@@ -39,6 +40,7 @@ def _to_entity(row: JobRow) -> Job:
         error=row.error,
         metrics=row.metrics,
         model_id=row.model_id,
+        execution_id=row.execution_id,
     )
 
 
@@ -77,6 +79,7 @@ class SqliteJobRepository(JobRepository):
                 error=job.error,
                 metrics=job.metrics,
                 model_id=job.model_id,
+                execution_id=job.execution_id,
             )
         )
         with self._session_factory() as session:

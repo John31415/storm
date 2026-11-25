@@ -49,3 +49,21 @@ def test_transitions_do_not_mutate_original():
 def test_invalid_transitions_raise(build):
     with pytest.raises(InvalidJobTransition):
         build()
+
+
+def test_with_execution_keeps_job_pending():
+    job = new_job().with_execution("exec-1")
+    assert job.status == JobStatus.PENDING
+    assert job.execution_id == "exec-1"
+
+
+def test_execution_id_survives_transitions():
+    job = new_job().with_execution("exec-1").start().succeed("m-1", {})
+    assert job.execution_id == "exec-1"
+
+
+def test_with_execution_only_once_and_only_when_pending():
+    with pytest.raises(InvalidJobTransition):
+        new_job().with_execution("a").with_execution("b")
+    with pytest.raises(InvalidJobTransition):
+        new_job().start().with_execution("a")

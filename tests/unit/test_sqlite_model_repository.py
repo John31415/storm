@@ -93,3 +93,9 @@ def test_same_job_cannot_create_two_models(repo):
 def test_get_active_missing_returns_none(repo):
     assert repo.get_active("nada") is None
     assert repo.get("nope") is None
+
+
+def test_get_by_job_id(repo):
+    m = create(repo, "mpg", "j-1")
+    assert repo.get_by_job_id("j-1") == m
+    assert repo.get_by_job_id("otro") is None

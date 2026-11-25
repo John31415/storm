@@ -92,6 +92,13 @@ class SqliteModelRepository(ModelRepository):
             row = session.get(ModelRow, model_id)
             return _to_entity(row) if row else None
 
+    def get_by_job_id(self, job_id: str) -> Model | None:
+        with self._session_factory() as session:
+            row = session.scalars(
+                select(ModelRow).where(ModelRow.job_id == job_id)
+            ).first()
+            return _to_entity(row) if row else None
+
     def list(self) -> list[Model]:
         with self._session_factory() as session:
             rows = session.scalars(

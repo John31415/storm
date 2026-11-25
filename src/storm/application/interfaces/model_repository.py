@@ -32,6 +32,10 @@ class ModelRepository(ABC):
     def get(self, model_id: str) -> Model | None: ...
 
     @abstractmethod
+    def get_by_job_id(self, job_id: str) -> Model | None:
+        """Modelo producido por ese job, si existe."""
+
+    @abstractmethod
     def list(self) -> list[Model]:
         """Todos los modelos, del más antiguo al más reciente."""
 

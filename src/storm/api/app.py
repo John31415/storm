@@ -6,6 +6,8 @@ from storm.api.errors import register_error_handlers
 from storm.api.routes import datasets as datasets_routes
 from storm.api.routes import jobs as jobs_routes
 from storm.api.settings import Settings
+from storm.api.routes import models as models_routes
+from storm.application.services.model_service import ModelService
 from storm.application.interfaces.executor import Executor
 from storm.application.services.dataset_service import DatasetService
 from storm.application.services.job_service import JobService
@@ -57,13 +59,16 @@ def create_app(
 
     app = FastAPI(title="STORM", lifespan=lifespan)
     app.state.dataset_service = datasets
+    model_repo = SqliteModelRepository(session_factory)
+    app.state.model_service = ModelService(model_repo)
     app.state.job_service = JobService(
         SqliteJobRepository(session_factory),
-        SqliteModelRepository(session_factory),
+        model_repo,
         datasets,
         executor,
     )
     register_error_handlers(app)
     app.include_router(datasets_routes.router)
     app.include_router(jobs_routes.router)
+    app.include_router(models_routes.router)
     return app

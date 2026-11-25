@@ -18,6 +18,8 @@ from storm.application.services.job_service import (
     SubmissionFailed,
 )
 
+from storm.application.interfaces.model_repository import ModelNotFound
+
 # Error de dominio -> (código HTTP, código de error estable del contrato)
 _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     DatasetAlreadyExists: (409, "dataset_already_exists"),
@@ -29,6 +31,7 @@ _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     AlgorithmNotAvailable: (422, "algorithm_not_available"),
     InvalidJobParams: (422, "invalid_job_params"),
     SubmissionFailed: (503, "submission_failed"),
+    ModelNotFound: (404, "model_not_found"),
 }
 
 

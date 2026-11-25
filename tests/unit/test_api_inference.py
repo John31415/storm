@@ -129,3 +129,15 @@ def test_log_failure_does_not_break_inference(env):
         f"/inference/{job['model_id']}", json={"features": {"a": 1, "b": 0}}
     )
     assert response.status_code == 200
+
+
+def test_stats_endpoint(env):
+    client, *_ = env
+    assert client.get("/inference/stats").json()["global"]["total"] == 0
+    job = train(env, 1)
+    client.post(f"/inference/{job['model_id']}", json={"features": {"a": 1, "b": 0}})
+    client.post(f"/inference/{job['model_id']}", json={"features": {"a": 1}})
+    body = client.get("/inference/stats").json()
+    assert body["global"]["total"] == 2
+    assert body["global"]["errors"] == 1
+    assert body["by_model"][0]["model_id"] == job["model_id"]

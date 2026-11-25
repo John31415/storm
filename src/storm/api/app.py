@@ -30,6 +30,7 @@ from storm.application.services.inference_service import InferenceService
 from storm.infrastructure.storage.sqlite_inference_log_repository import (
     SqliteInferenceLogRepository,
 )
+from storm.application.services.inference_stats_service import InferenceStatsService
 
 
 def create_app(
@@ -76,9 +77,9 @@ def create_app(
         JoblibModelLoader(FilesystemArtifactStore(settings.artifacts_root)),
     )
     app.state.deployment_service = deployment_service
-    app.state.inference_service = InferenceService(
-        deployment_service, SqliteInferenceLogRepository(session_factory)
-    )
+    inference_logs = SqliteInferenceLogRepository(session_factory)
+    app.state.inference_service = InferenceService(deployment_service, inference_logs)
+    app.state.inference_stats_service = InferenceStatsService(inference_logs)
     app.state.job_service = JobService(
         SqliteJobRepository(session_factory),
         model_repo,

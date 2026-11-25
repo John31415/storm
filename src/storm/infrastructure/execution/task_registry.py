@@ -21,6 +21,10 @@ def register_task(name: str) -> Callable[[TaskFunction], TaskFunction]:
 
 
 def get_task(name: str) -> TaskFunction:
+    # Carga diferida de las tareas reales: evita depender del orden de imports
+    # en cada proceso worker (y el import circular con training_tasks).
+    import storm.infrastructure.execution.training_tasks  # noqa: F401
+
     try:
         return _REGISTRY[name]
     except KeyError:

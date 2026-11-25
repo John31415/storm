@@ -13,8 +13,10 @@ from storm.application.interfaces.executor import (
 )
 from storm.infrastructure.execution.task_registry import get_task
 
+import storm.infrastructure.execution.training_tasks  # noqa: F401  (registra las tareas)
 
-@ray.remote
+
+@ray.remote(max_retries=0)
 def _run_task(task_name: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Se ejecuta en el worker: resuelve el nombre a función y la invoca."""
     return get_task(task_name)(payload)

@@ -40,7 +40,6 @@ def test_transitions_do_not_mutate_original():
     "build",
     [
         lambda: new_job().succeed("m", {}),  # PENDING -> SUCCEEDED
-        lambda: new_job().fail("x"),  # PENDING -> FAILED
         lambda: new_job().start().start(),  # RUNNING -> RUNNING
         lambda: new_job().start().succeed("m", {}).start(),  # SUCCEEDED -> RUNNING
         lambda: new_job().start().fail("x").start(),  # FAILED -> RUNNING
@@ -67,3 +66,10 @@ def test_with_execution_only_once_and_only_when_pending():
         new_job().with_execution("a").with_execution("b")
     with pytest.raises(InvalidJobTransition):
         new_job().start().with_execution("a")
+
+
+def test_pending_job_can_fail_directly():
+    job = new_job().fail("no se pudo enviar")
+    assert job.status == JobStatus.FAILED
+    assert job.error == "no se pudo enviar"
+    assert job.started_at is None

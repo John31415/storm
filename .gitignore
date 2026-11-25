@@ -232,3 +232,6 @@ artifacts/
 !.env.example
 # SQLite databases
 *.db
+
+# Runtime data
+data/

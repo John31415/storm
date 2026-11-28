@@ -38,7 +38,6 @@ _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
     JobNotFound: (404, "job_not_found"),
     AlgorithmNotAvailable: (422, "algorithm_not_available"),
     InvalidJobParams: (422, "invalid_job_params"),
-    SubmissionFailed: (503, "submission_failed"),
     ModelNotFound: (404, "model_not_found"),
     ArtifactUnavailable: (503, "model_artifact_unavailable"),
     ModelNotDeployed: (409, "model_not_deployed"),
@@ -70,8 +69,20 @@ async def _http_handler(request: Request, exc: StarletteHTTPException):
     return _body(exc.status_code, "http_error", str(exc.detail))
 
 
+async def _submission_failed_handler(request: Request, exc: SubmissionFailed):
+    return JSONResponse(
+        status_code=503,
+        content={
+            "error": "submission_failed",
+            "detail": str(exc),
+            "job_id": exc.job_id,
+        },
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     for exc_type, (status, code) in _DOMAIN_ERRORS.items():
         app.add_exception_handler(exc_type, _domain_handler(status, code))
     app.add_exception_handler(RequestValidationError, _validation_handler)
     app.add_exception_handler(StarletteHTTPException, _http_handler)
+    app.add_exception_handler(SubmissionFailed, _submission_failed_handler)

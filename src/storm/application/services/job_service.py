@@ -17,6 +17,8 @@ from storm.application.services.dataset_service import DatasetService
 from storm.domain.job import Algorithm, Job, JobStatus
 from storm.domain.model import Model
 
+import re
+
 AVAILABLE_ALGORITHMS = {
     Algorithm.LINEAR_REGRESSION,
     Algorithm.TFIDF_LOGREG,
@@ -28,6 +30,13 @@ REQUIRES_TARGET = {
     Algorithm.TFIDF_LOGREG,
     Algorithm.MLP,
 }
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def _strip_ansi(text: str) -> str:
+    """Quita secuencias de color de terminal que Ray incluye en sus errores."""
+    return _ANSI.sub("", text)
 
 
 class JobNotFound(Exception):
@@ -44,6 +53,10 @@ class InvalidJobParams(ValueError):
 
 class SubmissionFailed(Exception):
     """El executor no aceptó la tarea. El job queda FAILED."""
+
+    def __init__(self, message: str, job_id: str) -> None:
+        super().__init__(message)
+        self.job_id = job_id
 
 
 class JobService:
@@ -101,9 +114,10 @@ class JobService:
         try:
             execution_id = self._executor.submit(chosen.value, payload)
         except Exception as error:
-            failed = job.fail(f"No se pudo enviar a ejecución: {error}")
+            reason = _strip_ansi(str(error))
+            failed = job.fail(f"No se pudo enviar a ejecución: {reason}")
             self._jobs.update_if_status(failed, JobStatus.PENDING)
-            raise SubmissionFailed(str(error)) from error
+            raise SubmissionFailed(reason, job.id) from error
 
         linked = job.with_execution(execution_id)
         if self._jobs.update_if_status(linked, JobStatus.PENDING):
@@ -147,7 +161,7 @@ class JobService:
             try:
                 self._executor.get_result(job.execution_id)
             except ExecutionFailed as error:
-                reason = str(error)
+                reason = _strip_ansi(str(error))
             return self._apply(job, self._started(job).fail(reason))
 
         result = self._executor.get_result(job.execution_id)

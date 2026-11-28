@@ -193,9 +193,10 @@ def test_submit_failure_marks_job_failed_and_raises(env):
         raise RuntimeError("ray caído")
 
     executor.submit = boom
-    with pytest.raises(SubmissionFailed):
+    with pytest.raises(SubmissionFailed) as info:
         create(env)
     [job] = service.list_jobs()
+    assert info.value.job_id == job.id
     assert job.status == JobStatus.FAILED
     assert "ray caído" in job.error
     assert job.execution_id is None
@@ -223,3 +224,11 @@ def test_mlp_requires_target(env):
     with pytest.raises(InvalidJobParams):
         create(env, algorithm="mlp", target=None)
     assert create(env, algorithm="mlp", target="label").params["target"] == "label"
+
+
+def test_error_text_is_stripped_of_ansi_codes(env):
+    service, executor, *_ = env
+    job = create(env)
+    executor.fail("exec-1", "\x1b[36mray::_run_task()\x1b[39m falló")
+    failed = service.get_job(job.id)
+    assert failed.error == "ray::_run_task() falló"

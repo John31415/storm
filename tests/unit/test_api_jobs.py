@@ -126,4 +126,5 @@ def test_submit_failure_is_503_and_job_is_failed(env):
     assert response.status_code == 503
     assert response.json()["error"] == "submission_failed"
     [job] = client.get("/jobs").json()
+    assert response.json()["job_id"] == job["id"]
     assert job["status"] == "FAILED"

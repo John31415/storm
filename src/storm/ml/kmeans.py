@@ -10,6 +10,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from storm.ml.common import TrainingResult
+from storm.domain.job import Algorithm
+from storm.domain.job_params import validate_params
 
 DEFAULT_FEATURES = [
     "danceability",
@@ -22,7 +24,6 @@ DEFAULT_FEATURES = [
     "valence",
     "tempo",
 ]
-_ALLOWED_PARAMS = {"n_clusters", "n_init", "random_state", "features"}
 _MIN_ROWS = 20
 _SILHOUETTE_SAMPLE = 10_000
 
@@ -32,25 +33,11 @@ def train_kmeans(
 ) -> TrainingResult:
     if target is not None:
         raise ValueError("kmeans no usa columna objetivo (target)")
-    unknown = set(params) - _ALLOWED_PARAMS
-    if unknown:
-        raise ValueError(f"Parámetros no soportados: {sorted(unknown)}")
-
-    n_clusters = int(params.get("n_clusters", 5))
-    if not 2 <= n_clusters <= 50:
-        raise ValueError("n_clusters debe estar entre 2 y 50")
-    n_init = int(params.get("n_init", 10))
-    if n_init < 1:
-        raise ValueError("n_init debe ser >= 1")
-    random_state = int(params.get("random_state", 42))
-
-    features = params.get("features", DEFAULT_FEATURES)
-    if (
-        not isinstance(features, list)
-        or not features
-        or not all(isinstance(f, str) and f for f in features)
-    ):
-        raise ValueError("features debe ser una lista no vacía de nombres de columna")
+    valid = validate_params(Algorithm.KMEANS, params)
+    n_clusters = valid.get("n_clusters", 5)
+    n_init = valid.get("n_init", 10)
+    random_state = valid.get("random_state", 42)
+    features = valid.get("features", DEFAULT_FEATURES)
     missing = [f for f in features if f not in df.columns]
     if missing:
         raise ValueError(f"Faltan columnas: {missing}")

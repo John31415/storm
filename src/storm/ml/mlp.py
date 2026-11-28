@@ -10,8 +10,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler
 
 from storm.ml.common import TrainingResult
+from storm.domain.job import Algorithm
+from storm.domain.job_params import validate_params
 
-_ALLOWED_PARAMS = {"test_size", "random_state", "hidden_layer_size", "max_iter"}
 _MIN_ROWS = 20
 
 
@@ -20,19 +21,11 @@ def train_mlp(
 ) -> TrainingResult:
     if not target:
         raise ValueError("mlp requiere columna objetivo (target)")
-    unknown = set(params) - _ALLOWED_PARAMS
-    if unknown:
-        raise ValueError(f"Parámetros no soportados: {sorted(unknown)}")
-    test_size = float(params.get("test_size", 0.2))
-    if not 0 < test_size < 1:
-        raise ValueError("test_size debe estar entre 0 y 1")
-    random_state = int(params.get("random_state", 42))
-    hidden = int(params.get("hidden_layer_size", 64))
-    if not 1 <= hidden <= 1024:
-        raise ValueError("hidden_layer_size debe estar entre 1 y 1024")
-    max_iter = int(params.get("max_iter", 50))
-    if max_iter < 1:
-        raise ValueError("max_iter debe ser >= 1")
+    valid = validate_params(Algorithm.MLP, params)
+    test_size = valid.get("test_size", 0.2)
+    random_state = valid.get("random_state", 42)
+    hidden = valid.get("hidden_layer_size", 64)
+    max_iter = valid.get("max_iter", 50)
 
     if target not in df.columns:
         raise ValueError(f"La columna objetivo no existe: {target}")

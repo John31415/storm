@@ -16,7 +16,7 @@ from storm.application.interfaces.model_repository import (
 from storm.application.services.dataset_service import DatasetService
 from storm.domain.job import Algorithm, Job, JobStatus
 from storm.domain.model import Model
-
+from storm.domain.job_params import InvalidParams, validate_params
 import re
 
 AVAILABLE_ALGORITHMS = {
@@ -97,7 +97,10 @@ class JobService:
         extra = dict(params or {})
         if "target" in extra:
             raise InvalidJobParams("target se indica aparte, no dentro de params")
-
+        try:
+            validate_params(chosen, extra)
+        except InvalidParams as error:
+            raise InvalidJobParams(str(error)) from None        
         stored_params = {**extra}
         if target is not None:
             stored_params = {"target": target, **extra}

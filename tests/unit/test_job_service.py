@@ -232,3 +232,14 @@ def test_error_text_is_stripped_of_ansi_codes(env):
     executor.fail("exec-1", "\x1b[36mray::_run_task()\x1b[39m falló")
     failed = service.get_job(job.id)
     assert failed.error == "ray::_run_task() falló"
+
+
+@pytest.mark.parametrize(
+    "params", [{"max_iter": 0}, {"alpha": 1}, {"test_size": "0.3"}]
+)
+def test_invalid_params_rejected_before_persisting_or_submitting(env, params):
+    service, executor, _, _ = env
+    with pytest.raises(InvalidJobParams):
+        create(env, algorithm="mlp", target="label", params=params)
+    assert service.list_jobs() == []
+    assert executor.submitted == []

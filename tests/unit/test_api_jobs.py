@@ -128,3 +128,15 @@ def test_submit_failure_is_503_and_job_is_failed(env):
     [job] = client.get("/jobs").json()
     assert response.json()["job_id"] == job["id"]
     assert job["status"] == "FAILED"
+
+
+def test_invalid_params_are_422_and_create_no_job(env):
+    client, executor, dataset = env
+    response = post_job(
+        client, dataset, algorithm="mlp", target="label", params={"max_iter": 0}
+    )
+    assert response.status_code == 422
+    assert response.json()["error"] == "invalid_job_params"
+    assert "max_iter" in response.json()["detail"]
+    assert client.get("/jobs").json() == []
+    assert executor.submitted == []

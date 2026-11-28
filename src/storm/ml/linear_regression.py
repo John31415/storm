@@ -9,20 +9,18 @@ from sklearn.model_selection import train_test_split
 
 from storm.ml.common import TrainingResult
 
-_ALLOWED_PARAMS = {"test_size", "random_state"}
+from storm.domain.job import Algorithm
+from storm.domain.job_params import validate_params
+
 _MIN_ROWS = 10
 
 
 def train_linear_regression(
     df: pd.DataFrame, target: str, params: dict[str, Any]
 ) -> TrainingResult:
-    unknown = set(params) - _ALLOWED_PARAMS
-    if unknown:
-        raise ValueError(f"Parámetros no soportados: {sorted(unknown)}")
-    test_size = float(params.get("test_size", 0.2))
-    if not 0 < test_size < 1:
-        raise ValueError("test_size debe estar entre 0 y 1")
-    random_state = int(params.get("random_state", 42))
+    valid = validate_params(Algorithm.LINEAR_REGRESSION, params)
+    test_size = valid.get("test_size", 0.2)
+    random_state = valid.get("random_state", 42)
 
     if target not in df.columns:
         raise ValueError(f"La columna objetivo no existe: {target}")

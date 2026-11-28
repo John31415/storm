@@ -10,8 +10,9 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
 from storm.ml.common import TrainingResult
+from storm.domain.job import Algorithm
+from storm.domain.job_params import validate_params
 
-_ALLOWED_PARAMS = {"test_size", "random_state", "max_features", "max_iter"}
 _TEXT_COLUMNS = ("title", "description")
 _MIN_ROWS = 20
 
@@ -19,19 +20,11 @@ _MIN_ROWS = 20
 def train_tfidf_logreg(
     df: pd.DataFrame, target: str, params: dict[str, Any]
 ) -> TrainingResult:
-    unknown = set(params) - _ALLOWED_PARAMS
-    if unknown:
-        raise ValueError(f"Parámetros no soportados: {sorted(unknown)}")
-    test_size = float(params.get("test_size", 0.2))
-    if not 0 < test_size < 1:
-        raise ValueError("test_size debe estar entre 0 y 1")
-    random_state = int(params.get("random_state", 42))
-    max_features = int(params.get("max_features", 20000))
-    if max_features < 100:
-        raise ValueError("max_features debe ser >= 100")
-    max_iter = int(params.get("max_iter", 200))
-    if max_iter < 1:
-        raise ValueError("max_iter debe ser >= 1")
+    valid = validate_params(Algorithm.TFIDF_LOGREG, params)
+    test_size = valid.get("test_size", 0.2)
+    random_state = valid.get("random_state", 42)
+    max_features = valid.get("max_features", 20000)
+    max_iter = valid.get("max_iter", 200)
 
     for column in (*_TEXT_COLUMNS, target):
         if column not in df.columns:

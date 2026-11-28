@@ -105,3 +105,10 @@ def test_active_model_loads_lazily_without_deploy(env):
     model, loaded = client.app.state.deployment_service.get_loaded(job["model_id"])
     assert model.is_active
     assert loaded.predict({"a": 5.0}) == pytest.approx(10.0)
+
+
+def test_deploy_response_includes_algorithm(env):
+    client, *_ = env
+    job = train(env, 1)
+    response = client.post(f"/models/{job['model_id']}/deploy")
+    assert response.json()["algorithm"] == "linear_regression"

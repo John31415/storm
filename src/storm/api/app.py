@@ -73,7 +73,9 @@ def create_app(
     app = FastAPI(title="STORM", lifespan=lifespan)
     app.state.dataset_service = datasets
     model_repo = SqliteModelRepository(session_factory)
-    app.state.model_service = ModelService(model_repo)
+    job_repo = SqliteJobRepository(session_factory)
+    app.state.model_service = ModelService(model_repo, job_repo)
+    app.state.job_service = JobService(job_repo, model_repo, datasets, executor)
     deployment_service = DeploymentService(
         model_repo,
         JoblibModelLoader(FilesystemArtifactStore(settings.artifacts_root)),
@@ -82,12 +84,6 @@ def create_app(
     inference_logs = SqliteInferenceLogRepository(session_factory)
     app.state.inference_service = InferenceService(deployment_service, inference_logs)
     app.state.inference_stats_service = InferenceStatsService(inference_logs)
-    app.state.job_service = JobService(
-        SqliteJobRepository(session_factory),
-        model_repo,
-        datasets,
-        executor,
-    )
     app.state.worker_service = WorkerService(executor)
     register_error_handlers(app)
     app.include_router(datasets_routes.router)

@@ -92,3 +92,11 @@ def test_filter_by_name(env):
     name = "auto-mpg-linear_regression"
     assert len(client.get("/models", params={"name": name}).json()) == 1
     assert client.get("/models", params={"name": "otro"}).json() == []
+
+
+def test_algorithm_is_exposed(env):
+    client, *_ = env
+    job = train(env, 1)
+    assert client.get("/models").json()[0]["algorithm"] == "linear_regression"
+    one = client.get(f"/models/{job['model_id']}").json()
+    assert one["algorithm"] == "linear_regression"

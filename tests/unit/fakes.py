@@ -32,7 +32,7 @@ class FakeExecutor(Executor):
 
     def get_result(self, execution_id):
         status = self.statuses[execution_id]
-        if status == ExecutionStatus.RUNNING:
+        if status in (ExecutionStatus.RUNNING, ExecutionStatus.QUEUED):
             raise ExecutionNotFinished(execution_id)
         if status == ExecutionStatus.FAILED:
             raise ExecutionFailed(self.results[execution_id])

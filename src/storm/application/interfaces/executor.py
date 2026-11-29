@@ -11,6 +11,7 @@ class ExecutionStatus(str, Enum):
     antes de enviar la tarea.
     """
 
+    QUEUED = "QUEUED"
     RUNNING = "RUNNING"
     SUCCEEDED = "SUCCEEDED"
     FAILED = "FAILED"

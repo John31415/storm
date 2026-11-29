@@ -48,7 +48,7 @@ def create_app(
         # Import diferido: los tests con executor inyectado no cargan Ray.
         from storm.infrastructure.execution.ray_executor import RayExecutor
 
-        executor = RayExecutor(settings.ray_address)
+        executor = RayExecutor(settings.ray_address, settings.ray_dashboard_address)
         owns_executor = True
     else:
         owns_executor = False

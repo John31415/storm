@@ -243,3 +243,29 @@ def test_invalid_params_rejected_before_persisting_or_submitting(env, params):
         create(env, algorithm="mlp", target="label", params=params)
     assert service.list_jobs() == []
     assert executor.submitted == []
+
+
+def test_queued_execution_keeps_job_pending(env):
+    service, executor, *_ = env
+    job = create(env)
+    executor.statuses["exec-1"] = ExecutionStatus.QUEUED
+    assert service.get_job(job.id).status == JobStatus.PENDING
+    executor.statuses["exec-1"] = ExecutionStatus.RUNNING
+    assert service.get_job(job.id).status == JobStatus.RUNNING
+
+
+def test_running_job_does_not_regress_when_executor_says_queued(env):
+    service, executor, *_ = env
+    job = create(env)
+    assert service.get_job(job.id).status == JobStatus.RUNNING
+    executor.statuses["exec-1"] = ExecutionStatus.QUEUED
+    assert service.get_job(job.id).status == JobStatus.RUNNING
+
+
+def test_queued_job_can_finish_without_passing_through_running(env):
+    service, executor, *_ = env
+    job = create(env)
+    executor.statuses["exec-1"] = ExecutionStatus.QUEUED
+    assert service.get_job(job.id).status == JobStatus.PENDING
+    executor.finish("exec-1")
+    assert service.get_job(job.id).status == JobStatus.SUCCEEDED

@@ -154,6 +154,9 @@ class JobService:
             )
             return self._apply(job, lost)
 
+        if status == ExecutionStatus.QUEUED:
+            return job  # sigue PENDING; un job ya RUNNING no retrocede
+
         if status == ExecutionStatus.RUNNING:
             if job.status == JobStatus.PENDING:
                 return self._apply(job, job.start())

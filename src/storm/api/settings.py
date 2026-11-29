@@ -8,6 +8,7 @@ class Settings:
     datasets_root: str = "datasets"
     ray_address: str | None = None  # None = Ray local
     artifacts_root: str = "artifacts"
+    ray_dashboard_address: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -16,4 +17,5 @@ class Settings:
             datasets_root=os.environ.get("STORM_DATASETS_ROOT", cls.datasets_root),
             ray_address=os.environ.get("STORM_RAY_ADDRESS") or None,
             artifacts_root=os.environ.get("STORM_ARTIFACTS_ROOT", cls.artifacts_root),
+            ray_dashboard_address=os.environ.get("STORM_RAY_DASHBOARD_ADDRESS") or None,
         )

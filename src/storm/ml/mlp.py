@@ -12,6 +12,8 @@ from storm.ml.common import TrainingResult
 from storm.domain.job import Algorithm
 from storm.domain.job_params import validate_params
 
+_MIN_ROWS = 20
+
 
 def softmax(Z: np.ndarray) -> np.ndarray:
     expZ = np.exp(Z - np.max(Z, axis=0, keepdims=True))
@@ -157,14 +159,20 @@ def train_mlp(
     X = X_df.loc[valid_rows].to_numpy(dtype=np.float32)
     Y = Y_series.loc[valid_rows].to_numpy()
 
+    if X.shape[0] < _MIN_ROWS:
+        raise ValueError(f"Filas utilizables insuficientes: {X.shape[0]}")
+
+    if np.all(Y == np.floor(Y)):
+        Y = Y.astype(np.int64)
+
     classes = np.unique(Y)
     n_classes = len(classes)
 
     if n_classes < 2:
-        raise ValueError("MLP classification requires at least two classes.")
+        raise ValueError("MLP requiere al menos dos clases.")
 
     if X.shape[0] <= n_classes:
-        raise ValueError("Not enough samples to train the MLP.")
+        raise ValueError("No hay suficientes ejemplos para entrenar MLP.")
 
     # --------------------------------------------------
     # Train / test split
@@ -425,9 +433,6 @@ def train_mlp(
     # --------------------------------------------------
 
     predictions = model.predict(X_test)
-
-    # Training + validation accuracy (diagnostic only).
-    train_predictions = model.predict(X_train_full)
 
     metrics = {
         "accuracy": float(accuracy_score(Y_test, predictions)),

@@ -1,75 +1,78 @@
-# storm
-Scalable Training, Orchestration, Replication and Machine Learning Model Deployment
+# STORM
+
+**S**calable **T**raining, **O**rchestration, **R**eplication and **M**achine Learning Model Deployment.
+
+Plataforma distribuida para entrenar y servir modelos de aprendizaje automático.
+
+**Estado:** Fase 1 (prototipo sobre Ray, contrato observable congelado). La Fase 2 sustituirá Ray por mecanismos distribuidos propios.
+
+## Qué hace
+
+- Registra datasets, envía trabajos de entrenamiento y los ejecuta de forma concurrente en varios workers.
+- Guarda cada modelo entrenado como artefacto versionado; un puntero marca la versión activa.
+- Sirve inferencia sobre el modelo activo y expone estadísticas (total, errores, latencia media y p95).
+- Expone el estado de los trabajos y de los workers.
+
+Algoritmos: `linear_regression`, `tfidf_logreg`, `kmeans` y `mlp`.
+
+## Arranque rápido
+
+Requisitos: Docker y los datasets del profesor en `datasets/` (no se versionan).
+
+```bash
+docker build -t storm:0.3 .       # solo la primera vez
+bash scripts/cluster_up.sh        # head, 2 workers y API
+curl http://127.0.0.1:8000/workers
+bash scripts/cluster_down.sh      # elimina los contenedores; no borra datos
+```
+
+Los pasos manuales, la operación diaria y los problemas conocidos están en `docs/GUIA_DOCKER_FASE_1.md`.
+
+## API
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST, GET | `/datasets`, `/datasets/{id}` | Registrar y consultar datasets |
+| POST, GET | `/jobs`, `/jobs/{id}` | Enviar y consultar trabajos de entrenamiento |
+| GET | `/workers` | Workers conocidos |
+| GET | `/models`, `/models/{id}` | Modelos y versiones |
+| POST | `/models/{id}/deploy` | Activar una versión (también sirve de rollback) |
+| POST | `/inference/{model_id}` | Inferencia sobre el modelo activo |
+| GET | `/inference/stats` | Estadísticas de inferencia |
+
+El contrato exportado está en `docs/openapi-fase1.json`.
+
+## Tests
+
+```bash
+uv sync
+uv run pytest tests/unit -q                    # unitarios
+uv run pytest tests/integration tests/e2e -q   # arrancan un Ray local
+```
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| `docs/FASE1.md` | Entregable de la Fase 1: arquitectura, contrato, mapa de dependencias de Ray y experimentos |
+| `docs/ARQUITECTURA_FASE_1.md` | Capas, decisiones y deudas conocidas |
+| `docs/GUIA_DOCKER_FASE_1.md` | Montaje y operación del clúster Docker |
+| `experiments/fase1/` | Scripts y evidencia de los experimentos |
+
+## Estructura
 
 ```
-docker build -t storm-base:0.1 .
-
-docker run --rm storm-base:0.1
-
-docker network create storm-net
-
-docker network ls
-
-docker run -d --name storm-test-1 --network storm-net storm-base:0.1 sleep infinity
-
-docker run -d --name storm-test-2 --network storm-net storm-base:0.1 sleep infinity
-
-docker exec storm-test-1 python -c "import socket; print(socker.getsocketbyname('storm-test-2'))"
-
-docker rm -f sotorm-test-1
-
-docker rm -f sotorm-test-2
-
-docker run -d \
-  --name storm-head \
-  --hostname storm-head \
-  --network storm-net \
-  --cpus=1 \
-  --memory=3g \
-  --shm-size=512m \
-  -p 8265:8265 \
-  -p 6379:6379 \
-  storm-base:0.2 \
-  ray start --head \
-    --port=6379 \
-    --dashboard-host=0.0.0.0 \
-    --dashboard-port=8265 \
-    --num-cpus=0 \
-    --object-store-memory=300000000 \
-    --disable-usage-stats \
-    --block
-
-docker run -d \
-  --name storm-worker-1 \
-  --hostname storm-worker-1 \
-  --network storm-net \
-  --cpus=2 \
-  --memory=3g \
-  --shm-size=512m \
-  storm-base:0.2 \
-  ray start \
-    --address=storm-head:6379 \
-    --num-cpus=2 \
-    --object-store-memory=300000000 \
-    --disable-usage-stats \
-    --block
-
-docker run -d \
-  --name storm-worker-2 \
-  --hostname storm-worker-2 \
-  --network storm-net \
-  --cpus=2 \
-  --memory=3g \
-  --shm-size=512m \
-  storm-base:0.2 \
-  ray start \
-    --address=storm-head:6379 \
-    --num-cpus=2 \
-    --object-store-memory=300000000 \
-    --disable-usage-stats \
-    --block
-
-docker ps
-
-docker exec storm-head ray status
+src/storm/
+  api/              FastAPI, esquemas y errores
+  application/      servicios e interfaces
+  domain/           entidades
+  infrastructure/   ejecución (Ray), almacenamiento (SQLite, filesystem)
+  ml/               algoritmos de entrenamiento
+  serving/          carga de modelos para inferencia
+tests/              unit, integration, e2e
+scripts/            arranque y parada del clúster
 ```
+
+## Nota sobre marcas
+
+Ray y el resto de sistemas citados en la documentación se mencionan con fines descriptivos. STORM no tiene afiliación con ellos.

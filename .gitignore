@@ -235,3 +235,6 @@ artifacts/
 
 # Runtime data
 data/
+
+# Evidencia experimental: los logs de experiments/ si se versionan
+!experiments/**/*.log

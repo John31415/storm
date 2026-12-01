@@ -13,6 +13,7 @@
 | `docs/FASE1.md` (este) | Qué es STORM, cómo está construido, el contrato, qué hace Ray y qué hace STORM, mapa de dependencias, hallazgos, deudas y puerta de salida |
 | `docs/GUIA_DOCKER_FASE_1.md` | Cómo levantar, operar y parar el sistema |
 | `docs/EXPERIMENTOS_FASE_1.md` | Qué experimentos se hicieron, cómo ejecutarlos y el registro de sus resultados |
+| `docs/DATASETS.md` | Cómo descargar los datasets |
 
 
 ---

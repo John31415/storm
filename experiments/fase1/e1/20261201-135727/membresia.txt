@@ -1,0 +1,5 @@
+t_s estado_en_ray workers_ALIVE_en_GET_workers
+12.1 ALIVE 2
+18.2 ALIVE 2
+24.4 ALIVE 2
+30.7 DEAD 1

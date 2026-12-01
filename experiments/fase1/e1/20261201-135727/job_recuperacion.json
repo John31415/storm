@@ -1,0 +1,25 @@
+{
+    "id": "a31d515f-89a3-4831-acef-fbb90b1f12e1",
+    "dataset_id": "f65a3678-8b1e-4d3b-99d8-51289299ea97",
+    "algorithm": "mlp",
+    "params": {
+        "target": "label"
+    },
+    "status": "SUCCEEDED",
+    "created_at": "2026-12-01T17:58:47.663149Z",
+    "started_at": "2026-12-01T17:58:49.856964Z",
+    "finished_at": "2026-12-01T17:59:40.043151Z",
+    "error": null,
+    "metrics": {
+        "accuracy": 0.95,
+        "f1_macro": 0.9494754403619154,
+        "n_train": 30240,
+        "n_test": 8400,
+        "rows_dropped": 0,
+        "n_classes": 10,
+        "n_features": 784,
+        "n_iter": 100,
+        "worker": "storm-worker-1"
+    },
+    "model_id": "a4a38557-db44-40be-a819-292b360be55b"
+}

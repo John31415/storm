@@ -1,0 +1,18 @@
+13:53:05.506 experimento e2. Evidencia en experiments/fase1/e2/20261201-135303
+13:53:10.007 dataset=f889b909-2c40-4064-b04f-947796c27c22 job=b7bb36af-d050-4fe6-8af8-60bc8833b32c execution_id=1d4ca9fd-04ff-4d51-b449-36e85b7fa8e9
+13:53:18.721 tarea RUNNING en node=f546a9c4493abdca64c835fe1870891e9b593ac97e08417945a5077d (storm-worker-1)
+13:53:23.998 BD antes del reinicio, sin sincronizar: PENDING | None | None |  | None
+13:53:24.006 RESTART storm-api (UTC 17:53:24.002)
+storm-api
+13:53:26.296 docker restart tardo 2.2 s
+13:53:35.658 API de vuelta a los 11.6 s
+13:53:40.103 ray task tras el reinicio: FAILED WORKER_DIED [('PENDING_ARGS_AVAIL', '2026-12-01 17:53:09.703000'), ('PENDING_NODE_ASSIGNMENT', '2026-12-01 17:53:09.703000'), ('SUBMITTED_TO_WORKER', '2026-12-01 17:53:10.989000'), ('RUNNING', '2026-12-01 17:53:10.993000'), ('FAILED', '2026-12-01 17:53:24.192000')]
+13:53:40.191 primera consulta del job: FAILED |  | Ejecución perdida: el executor no la reconoce
+13:53:40.459 BD tras la consulta: FAILED | 2026-12-01 17:53:40.152966 | 2026-12-01 17:53:40.153028 | Ejecución perdida: el executor no la reconoce | None
+13:53:40.463 esperando 100 s por si el worker terminara por su cuenta...
+--- artefactos del job b7bb36af-d050-4fe6-8af8-60bc8833b32c:
+DIRECTORIO_INEXISTENTE
+(fin)
+13:55:20.586 modelos de digits-e2-30020-mlp: []
+13:55:25.013 ray task final: FAILED WORKER_DIED [('PENDING_ARGS_AVAIL', '2026-12-01 17:53:09.703000'), ('PENDING_NODE_ASSIGNMENT', '2026-12-01 17:53:09.703000'), ('SUBMITTED_TO_WORKER', '2026-12-01 17:53:10.989000'), ('RUNNING', '2026-12-01 17:53:10.993000'), ('FAILED', '2026-12-01 17:53:24.192000')]
+13:55:28.952 FIN. Evidencia en experiments/fase1/e2/20261201-135303

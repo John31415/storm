@@ -1,0 +1,5 @@
+victima=storm-worker-1
+kill_a_job_FAILED_visto_s=0.4
+kill_a_nodo_DEAD_s=30.7
+restart_a_2_workers_s=10.0
+J2=SUCCEEDED | storm-worker-1 | 

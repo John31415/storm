@@ -1,0 +1,313 @@
+[13:46:24] == cluster_up
+[13:46:24] Eliminando contenedores previos (si existen)
+[13:46:25] Arrancando storm-head
+[13:46:55] Arrancando storm-worker-1
+[13:46:56] Arrancando storm-worker-2
+[13:47:17] Arrancando storm-api
+[13:47:38] Cluster listo
+NAMES            STATUS              IMAGE
+storm-api        Up 20 seconds       storm:ray
+storm-worker-2   Up 42 seconds       storm:ray
+storm-worker-1   Up 43 seconds       storm:ray
+storm-head       Up About a minute   storm:ray
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 0.0/4.0 CPU
+ 0B/13.95GiB memory
+ 0B/5.98GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)
+[{"hostname":"storm-worker-1","status":"ALIVE","cpus_total":2.0},{"hostname":"storm-worker-2","status":"ALIVE","cpus_total":2.0}]
+[13:47:42] == e0_baseline.sh
+13:47:48.842 experimento e0. Evidencia en experiments/fase1/e0/20261201-134746
+13:47:56.835 dataset=e81900a7-78ce-44f2-8dc7-26cb70048e80
+13:47:57.169 r1 +0s PENDING |  | 
+13:47:58.255 r1 +1s PENDING |  | 
+13:47:59.347 r1 +2s PENDING |  | 
+13:48:00.436 r1 +3s RUNNING |  | 
+13:48:01.535 r1 +4s RUNNING |  | 
+13:48:02.630 r1 +5s RUNNING |  | 
+13:48:03.715 r1 +6s RUNNING |  | 
+13:48:04.795 r1 +7s RUNNING |  | 
+13:48:05.874 r1 +8s RUNNING |  | 
+13:48:06.950 r1 +9s RUNNING |  | 
+13:48:08.028 r1 +11s RUNNING |  | 
+13:48:09.106 r1 +12s RUNNING |  | 
+13:48:10.183 r1 +13s RUNNING |  | 
+13:48:11.263 r1 +14s RUNNING |  | 
+13:48:12.339 r1 +15s RUNNING |  | 
+13:48:13.420 r1 +16s RUNNING |  | 
+13:48:14.505 r1 +17s RUNNING |  | 
+13:48:15.599 r1 +18s RUNNING |  | 
+13:48:16.692 r1 +19s RUNNING |  | 
+13:48:17.774 r1 +20s RUNNING |  | 
+13:48:18.867 r1 +21s RUNNING |  | 
+13:48:19.947 r1 +22s RUNNING |  | 
+13:48:21.033 r1 +24s RUNNING |  | 
+13:48:22.117 r1 +25s RUNNING |  | 
+13:48:23.204 r1 +26s RUNNING |  | 
+13:48:24.285 r1 +27s RUNNING |  | 
+13:48:25.366 r1 +28s RUNNING |  | 
+13:48:26.453 r1 +29s RUNNING |  | 
+13:48:27.535 r1 +30s RUNNING |  | 
+13:48:28.629 r1 +31s RUNNING |  | 
+13:48:29.707 r1 +32s RUNNING |  | 
+13:48:30.785 r1 +33s RUNNING |  | 
+13:48:31.917 r1 +34s SUCCEEDED | storm-worker-2 | 
+13:48:32.039 repeticion 1: 35.1 s
+13:48:32.206 r2 +0s PENDING |  | 
+13:48:33.302 r2 +1s RUNNING |  | 
+13:48:34.393 r2 +2s RUNNING |  | 
+13:48:35.483 r2 +3s RUNNING |  | 
+13:48:36.564 r2 +4s RUNNING |  | 
+13:48:37.646 r2 +5s RUNNING |  | 
+13:48:38.731 r2 +6s RUNNING |  | 
+13:48:39.821 r2 +7s RUNNING |  | 
+13:48:40.912 r2 +8s RUNNING |  | 
+13:48:42.001 r2 +9s RUNNING |  | 
+13:48:43.081 r2 +11s RUNNING |  | 
+13:48:44.162 r2 +12s RUNNING |  | 
+13:48:45.240 r2 +13s RUNNING |  | 
+13:48:46.316 r2 +14s RUNNING |  | 
+13:48:47.391 r2 +15s RUNNING |  | 
+13:48:48.467 r2 +16s RUNNING |  | 
+13:48:49.548 r2 +17s RUNNING |  | 
+13:48:50.628 r2 +18s RUNNING |  | 
+13:48:51.705 r2 +19s RUNNING |  | 
+13:48:52.782 r2 +20s RUNNING |  | 
+13:48:53.857 r2 +21s RUNNING |  | 
+13:48:54.931 r2 +22s RUNNING |  | 
+13:48:56.009 r2 +24s RUNNING |  | 
+13:48:57.098 r2 +25s RUNNING |  | 
+13:48:58.217 r2 +26s SUCCEEDED | storm-worker-2 | 
+13:48:58.346 repeticion 2: 26.2 s
+13:48:58.531 r3 +0s PENDING |  | 
+13:48:59.629 r3 +1s RUNNING |  | 
+13:49:00.719 r3 +2s RUNNING |  | 
+13:49:01.805 r3 +3s RUNNING |  | 
+13:49:02.890 r3 +4s RUNNING |  | 
+13:49:03.967 r3 +5s RUNNING |  | 
+13:49:05.059 r3 +7s RUNNING |  | 
+13:49:06.145 r3 +8s RUNNING |  | 
+13:49:07.232 r3 +9s RUNNING |  | 
+13:49:08.315 r3 +10s RUNNING |  | 
+13:49:09.401 r3 +11s RUNNING |  | 
+13:49:10.484 r3 +12s RUNNING |  | 
+13:49:11.564 r3 +13s RUNNING |  | 
+13:49:12.643 r3 +14s RUNNING |  | 
+13:49:13.722 r3 +15s RUNNING |  | 
+13:49:14.800 r3 +16s RUNNING |  | 
+13:49:15.885 r3 +17s RUNNING |  | 
+13:49:16.970 r3 +18s RUNNING |  | 
+13:49:18.054 r3 +20s RUNNING |  | 
+13:49:19.152 r3 +21s RUNNING |  | 
+13:49:20.260 r3 +22s RUNNING |  | 
+13:49:21.341 r3 +23s RUNNING |  | 
+13:49:22.419 r3 +24s RUNNING |  | 
+13:49:23.500 r3 +25s RUNNING |  | 
+13:49:24.618 r3 +26s SUCCEEDED | storm-worker-2 | 
+13:49:24.754 repeticion 3: 26.3 s
+duraciones (s): [35.1, 26.2, 26.3]
+media 29.2 s, min 26.2 s, max 35.1 s, dispersion 30 %
+13:49:29.219 FIN. Evidencia en experiments/fase1/e0/20261201-134746
+[13:49:29] == e3_concurrency.sh
+13:49:35.791 experimento e3. Evidencia en experiments/fase1/e3/20261201-134933
+13:49:43.692 dataset=b6dc7f19-69fa-4106-9d1e-c0eaf81e394d
+13:49:43.702 envio de 8 jobs (UTC 17:49:43.698)
+13:49:47.203 8 jobs enviados en 3.5 s
+13:49:58.549 +14.8s {'RUNNING': 4, 'PENDING': 4}
+13:50:00.863 +17.1s {'RUNNING': 4, 'PENDING': 4}
+13:50:03.176 +19.4s {'RUNNING': 4, 'PENDING': 4}
+13:50:05.472 +21.7s {'RUNNING': 4, 'PENDING': 4}
+13:50:07.766 +24.0s {'RUNNING': 4, 'PENDING': 4}
+13:50:10.071 +26.3s {'RUNNING': 4, 'PENDING': 4}
+13:50:12.379 +28.6s {'RUNNING': 4, 'PENDING': 4}
+13:50:14.714 +31.0s {'RUNNING': 4, 'PENDING': 4}
+13:50:17.087 +33.3s {'SUCCEEDED': 1, 'RUNNING': 4, 'PENDING': 3}
+13:50:19.387 +35.6s {'SUCCEEDED': 1, 'RUNNING': 4, 'PENDING': 3}
+13:50:21.740 +38.0s {'SUCCEEDED': 2, 'RUNNING': 4, 'PENDING': 2}
+13:50:23.987 +40.2s {'SUCCEEDED': 2, 'RUNNING': 4, 'PENDING': 2}
+13:50:26.249 +42.5s {'SUCCEEDED': 2, 'RUNNING': 4, 'PENDING': 2}
+13:50:28.514 +44.8s {'SUCCEEDED': 2, 'RUNNING': 4, 'PENDING': 2}
+13:50:30.899 +47.2s {'SUCCEEDED': 4, 'RUNNING': 4}
+13:50:33.108 +49.4s {'SUCCEEDED': 4, 'RUNNING': 4}
+13:50:35.336 +51.6s {'SUCCEEDED': 4, 'RUNNING': 4}
+13:50:37.549 +53.8s {'SUCCEEDED': 4, 'RUNNING': 4}
+13:50:39.778 +56.0s {'SUCCEEDED': 4, 'RUNNING': 4}
+13:50:42.008 +58.3s {'SUCCEEDED': 4, 'RUNNING': 4}
+13:50:44.214 +60.5s {'SUCCEEDED': 4, 'RUNNING': 4}
+13:50:46.487 +62.7s {'SUCCEEDED': 5, 'RUNNING': 3}
+13:50:48.711 +65.0s {'SUCCEEDED': 5, 'RUNNING': 3}
+13:50:50.911 +67.2s {'SUCCEEDED': 5, 'RUNNING': 3}
+13:50:53.143 +69.4s {'SUCCEEDED': 6, 'RUNNING': 2}
+13:50:55.321 +71.6s {'SUCCEEDED': 6, 'RUNNING': 2}
+13:50:57.481 +73.7s {'SUCCEEDED': 6, 'RUNNING': 2}
+13:50:59.671 +75.9s {'SUCCEEDED': 7, 'RUNNING': 1}
+13:51:01.854 +78.1s {'SUCCEEDED': 8}
+13:51:01.908 todos terminados a los 78.2 s del primer envio
+11916db1-b97d-4e4f-a301-3f0d25c47695 SUCCEEDED storm-worker-2 2026-12-01T17:49:43.730424Z 2026-12-01T17:50:16.828999Z
+a5a52878-9555-49df-9389-d679caf60412 SUCCEEDED storm-worker-2 2026-12-01T17:49:44.102775Z 2026-12-01T17:50:21.501889Z
+5a69f5cb-f711-4346-9985-c4b764503875 SUCCEEDED storm-worker-1 2026-12-01T17:49:44.545972Z 2026-12-01T17:50:30.631647Z
+9310742d-0363-47df-9afe-8882ced24c84 SUCCEEDED storm-worker-1 2026-12-01T17:49:44.978790Z 2026-12-01T17:50:30.688115Z
+d93fa9cb-939b-4e2d-8226-f6a2bb46a188 SUCCEEDED storm-worker-2 2026-12-01T17:49:45.399188Z 2026-12-01T17:50:46.326126Z
+9459adea-45f1-4195-a818-a96f16119710 SUCCEEDED storm-worker-2 2026-12-01T17:49:45.829656Z 2026-12-01T17:50:53.011848Z
+08f5777a-1c8d-4c7c-8f12-51a09d75c4ce SUCCEEDED storm-worker-1 2026-12-01T17:49:46.254219Z 2026-12-01T17:50:59.571968Z
+c3b7e4d6-3caa-48bc-adf0-55a8f3371203 SUCCEEDED storm-worker-1 2026-12-01T17:49:46.707995Z 2026-12-01T17:51:01.769593Z
+reparto: {'storm-worker-2': 4, 'storm-worker-1': 4}
+total_s=78.2
+13:51:40.327 FIN. Evidencia en experiments/fase1/e3/20261201-134933
+[13:51:40] == cluster_up
+[13:51:40] Eliminando contenedores previos (si existen)
+[13:51:41] Arrancando storm-head
+[13:52:10] Arrancando storm-worker-1
+[13:52:10] Arrancando storm-worker-2
+[13:52:32] Arrancando storm-api
+[13:52:55] Cluster listo
+NAMES            STATUS              IMAGE
+storm-api        Up 22 seconds       storm:ray
+storm-worker-2   Up 44 seconds       storm:ray
+storm-worker-1   Up 45 seconds       storm:ray
+storm-head       Up About a minute   storm:ray
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 0.0/4.0 CPU
+ 0B/13.95GiB memory
+ 0B/5.98GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)
+[{"hostname":"storm-worker-2","status":"ALIVE","cpus_total":2.0},{"hostname":"storm-worker-1","status":"ALIVE","cpus_total":2.0}]
+[13:52:59] == e2_api_restart_inflight.sh
+13:53:05.506 experimento e2. Evidencia en experiments/fase1/e2/20261201-135303
+13:53:10.007 dataset=f889b909-2c40-4064-b04f-947796c27c22 job=b7bb36af-d050-4fe6-8af8-60bc8833b32c execution_id=1d4ca9fd-04ff-4d51-b449-36e85b7fa8e9
+13:53:18.721 tarea RUNNING en node=f546a9c4493abdca64c835fe1870891e9b593ac97e08417945a5077d (storm-worker-1)
+13:53:23.998 BD antes del reinicio, sin sincronizar: PENDING | None | None |  | None
+13:53:24.006 RESTART storm-api (UTC 17:53:24.002)
+13:53:26.296 docker restart tardo 2.2 s
+13:53:35.658 API de vuelta a los 11.6 s
+13:53:40.103 ray task tras el reinicio: FAILED WORKER_DIED [('PENDING_ARGS_AVAIL', '2026-12-01 17:53:09.703000'), ('PENDING_NODE_ASSIGNMENT', '2026-12-01 17:53:09.703000'), ('SUBMITTED_TO_WORKER', '2026-12-01 17:53:10.989000'), ('RUNNING', '2026-12-01 17:53:10.993000'), ('FAILED', '2026-12-01 17:53:24.192000')]
+13:53:40.191 primera consulta del job: FAILED |  | Ejecución perdida: el executor no la reconoce
+13:53:40.459 BD tras la consulta: FAILED | 2026-12-01 17:53:40.152966 | 2026-12-01 17:53:40.153028 | Ejecución perdida: el executor no la reconoce | None
+13:53:40.463 esperando 100 s por si el worker terminara por su cuenta...
+--- artefactos del job b7bb36af-d050-4fe6-8af8-60bc8833b32c:
+DIRECTORIO_INEXISTENTE
+(fin)
+13:55:20.586 modelos de digits-e2-30020-mlp: []
+13:55:25.013 ray task final: FAILED WORKER_DIED [('PENDING_ARGS_AVAIL', '2026-12-01 17:53:09.703000'), ('PENDING_NODE_ASSIGNMENT', '2026-12-01 17:53:09.703000'), ('SUBMITTED_TO_WORKER', '2026-12-01 17:53:10.989000'), ('RUNNING', '2026-12-01 17:53:10.993000'), ('FAILED', '2026-12-01 17:53:24.192000')]
+13:55:28.952 FIN. Evidencia en experiments/fase1/e2/20261201-135303
+[13:55:28] == e2b_api_restart_after_done.sh
+13:55:34.679 experimento e2b. Evidencia en experiments/fase1/e2b/20261201-135532
+13:55:35.377 dataset=4b6a33d9-fa59-4c14-97b4-b2e0c914c1fc job=85206983-c01d-40bd-b3a8-6f73dfadaefd execution_id=63f0554d-6bb9-4984-bbb6-e4f82b748a25
+13:55:40.441 artefacto escrito a los 5.0 s del envio
+13:55:44.623 Ray confirma: FINISHED None
+13:55:44.903 BD sin sincronizar: PENDING | None | None |  | None
+13:55:44.911 RESTART storm-api (UTC 17:55:44.907)
+13:55:55.894 API de vuelta
+13:55:55.986 primera consulta del job: FAILED |  | Ejecución perdida: el executor no la reconoce
+13:55:56.283 BD tras la consulta: FAILED | 2026-12-01 17:55:55.938902 | 2026-12-01 17:55:55.938967 | Ejecución perdida: el executor no la reconoce | None
+13:56:00.333 Ray tras el reinicio: FINISHED None
+13:56:00.433 modelos de auto-e2b-15891-linear_regression: []
+--- artefactos del job 85206983-c01d-40bd-b3a8-6f73dfadaefd:
+total 20
+drwxr-xr-x   2 root root  4096 2026-12-01 13:55:39.853600876 -0400 .
+drwxr-xr-x 150 root root 12288 2026-12-01 13:55:39.847600775 -0400 ..
+-rw-------   1 root root  1126 2026-12-01 13:55:39.849174732 -0400 model.joblib
+--- ficheros adicionales:
+(fin)
+13:56:00.677 reenvio: job=ee26e373-22a4-4f81-b471-ae360276fb98
+13:56:00.766 J2 +0s PENDING |  | 
+13:56:02.858 J2 +2s RUNNING |  | 
+13:56:04.939 J2 +4s RUNNING |  | 
+13:56:07.076 J2 +7s SUCCEEDED | storm-worker-1 | 
+13:56:07.116 modelos tras el reenvio: [{"id":"1002f1d0-b49d-49b9-950f-d7292614fc7e","name":"auto-e2b-15891-linear_regression","version":1,"algorithm":"linear_regression","job_id":"ee26e373-22a4-4f81-b471-ae360276fb98","metrics":{"r2":0.7901500386760351,"rmse":3.2727457003009515,"mae":2.4197802491974496,"n_train":313,"n_test":79,"rows_dropped":6,"features":["cylinders","displacement","horsepower","weight","acceleration","model year","origin"],"worker":"storm-worker-1"},"created_at":"2026-12-01T17:56:07.009206Z","is_active":true}]
+--- artefactos del job ee26e373-22a4-4f81-b471-ae360276fb98:
+total 20
+drwxr-xr-x   2 root root  4096 2026-12-01 13:56:05.470035143 -0400 .
+drwxr-xr-x 151 root root 12288 2026-12-01 13:56:05.455034888 -0400 ..
+-rw-------   1 root root  1126 2026-12-01 13:56:05.456609077 -0400 model.joblib
+--- ficheros adicionales:
+(fin)
+13:56:07.131 FIN. Evidencia en experiments/fase1/e2b/20261201-135532
+[13:56:07] == cluster_up
+[13:56:07] Eliminando contenedores previos (si existen)
+[13:56:08] Arrancando storm-head
+[13:56:36] Arrancando storm-worker-1
+[13:56:37] Arrancando storm-worker-2
+[13:56:58] Arrancando storm-api
+[13:57:19] Cluster listo
+NAMES            STATUS              IMAGE
+storm-api        Up 20 seconds       storm:ray
+storm-worker-2   Up 42 seconds       storm:ray
+storm-worker-1   Up 42 seconds       storm:ray
+storm-head       Up About a minute   storm:ray
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 0.0/4.0 CPU
+ 0B/13.95GiB memory
+ 0B/5.98GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)
+[{"hostname":"storm-worker-1","status":"ALIVE","cpus_total":2.0},{"hostname":"storm-worker-2","status":"ALIVE","cpus_total":2.0}]
+[13:57:23] == e1_worker_crash.sh
+13:57:29.298 experimento e1. Evidencia en experiments/fase1/e1/20261201-135727
+13:57:37.666 dataset=f65a3678-8b1e-4d3b-99d8-51289299ea97 job=6649dbc8-00aa-40df-93c4-5f63ff3687a4 execution_id=a1f6288e-f1a4-4eb3-93eb-eee6dc5de4f3
+13:57:46.433 tarea RUNNING en node=c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830 contenedor=storm-worker-1
+13:57:51.447 KILL storm-worker-1 (UTC 17:57:51.444, epoch_ms=1796147871441)
+13:57:51.913 +0.4s job: FAILED |  | Task failed because the node it was running on is dead or unavailable. Node IP: storm-worker-1, node
+13:57:59.675 modelos de digits-e1-15145-mlp: []
+13:58:03.567 ray task: FAILED NODE_DIED [('PENDING_ARGS_AVAIL', '2026-12-01 17:57:37.366000'), ('PENDING_NODE_ASSIGNMENT', '2026-12-01 17:57:37.366000'), ('SUBMITTED_TO_WORKER', '2026-12-01 17:57:38.623000'), ('RUNNING', '2026-12-01 17:57:38.626000'), ('FAILED', '2026-12-01 17:57:51.601000')]
+--- artefactos del job 6649dbc8-00aa-40df-93c4-5f63ff3687a4:
+DIRECTORIO_INEXISTENTE
+(fin)
+13:58:03.573 vigilando la membresia hasta que Ray marque DEAD el nodo c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830 (max 120 s)
+13:58:07.633 +12.1s ray[storm-worker-1]=ALIVE GET_workers_ALIVE=2
+13:58:13.859 +18.2s ray[storm-worker-1]=ALIVE GET_workers_ALIVE=2
+13:58:20.115 +24.4s ray[storm-worker-1]=ALIVE GET_workers_ALIVE=2
+13:58:26.244 +30.7s ray[storm-worker-1]=DEAD GET_workers_ALIVE=1
+13:58:33.927 RESTART storm-worker-1 (UTC 17:58:33.924)
+13:58:47.639 workers vivos: 2 a los 10.0 s del restart
+13:58:47.723 job de recuperacion=a31d515f-89a3-4831-acef-fbb90b1f12e1
+13:58:47.812 J2 +0s PENDING |  | 
+13:58:49.900 J2 +2s RUNNING |  | 
+13:58:51.995 J2 +4s RUNNING |  | 
+13:58:54.094 J2 +7s RUNNING |  | 
+13:58:56.178 J2 +9s RUNNING |  | 
+13:58:58.260 J2 +11s RUNNING |  | 
+13:59:00.340 J2 +13s RUNNING |  | 
+13:59:02.421 J2 +15s RUNNING |  | 
+13:59:04.513 J2 +17s RUNNING |  | 
+13:59:06.595 J2 +19s RUNNING |  | 
+13:59:08.684 J2 +21s RUNNING |  | 
+13:59:10.785 J2 +23s RUNNING |  | 
+13:59:12.872 J2 +25s RUNNING |  | 
+13:59:14.962 J2 +27s RUNNING |  | 
+13:59:17.050 J2 +30s RUNNING |  | 
+13:59:19.160 J2 +32s RUNNING |  | 
+13:59:21.248 J2 +34s RUNNING |  | 
+13:59:23.335 J2 +36s RUNNING |  | 
+13:59:25.422 J2 +38s RUNNING |  | 
+13:59:27.511 J2 +40s RUNNING |  | 
+13:59:29.593 J2 +42s RUNNING |  | 
+13:59:31.675 J2 +44s RUNNING |  | 
+13:59:33.792 J2 +46s RUNNING |  | 
+13:59:35.876 J2 +48s RUNNING |  | 
+13:59:37.955 J2 +50s RUNNING |  | 
+13:59:40.082 J2 +53s SUCCEEDED | storm-worker-1 | 
+victima=storm-worker-1
+kill_a_job_FAILED_visto_s=0.4
+kill_a_nodo_DEAD_s=30.7
+restart_a_2_workers_s=10.0
+J2=SUCCEEDED | storm-worker-1 | 
+13:59:48.511 FIN. Evidencia en experiments/fase1/e1/20261201-135727
+[13:59:48] FIN de la campana. Registro en experiments/fase1/run_all/20261201-134624.log

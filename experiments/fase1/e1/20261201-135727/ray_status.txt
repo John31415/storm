@@ -1,0 +1,97 @@
+# 13:57:33.296 ray status (antes)
+======== Autoscaler status: 2026-12-01 17:57:32.177834 ========
+Node status
+---------------------------------------------------------------
+Active:
+ 1 node_0d21968023d80f12e383afbfc4511bf38b37af8754997aa0bc738171
+ 1 node_c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830
+ 1 node_f2debd0694538826c69499aaf49de8742b42234cdc8cc2bf7f5b872e
+Pending:
+ (no pending nodes)
+Recent failures:
+ (no failures)
+
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 0.0/4.0 CPU
+ 0B/13.95GiB memory
+ 0B/5.98GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)
+# 13:57:55.830 ray status (tras_kill)
+======== Autoscaler status: 2026-12-01 17:57:57.243953 ========
+Node status
+---------------------------------------------------------------
+Active:
+ 1 node_0d21968023d80f12e383afbfc4511bf38b37af8754997aa0bc738171
+ 1 node_c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830
+ 1 node_f2debd0694538826c69499aaf49de8742b42234cdc8cc2bf7f5b872e
+Pending:
+ (no pending nodes)
+Recent failures:
+ (no failures)
+
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 1.0/4.0 CPU
+ 0B/13.95GiB memory
+ 930B/5.98GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)
+# 13:58:30.123 ray status (tras_dead)
+======== Autoscaler status: 2026-12-01 17:58:32.351747 ========
+Node status
+---------------------------------------------------------------
+Active:
+ 1 node_0d21968023d80f12e383afbfc4511bf38b37af8754997aa0bc738171
+ 1 node_f2debd0694538826c69499aaf49de8742b42234cdc8cc2bf7f5b872e
+ 1 node_c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830
+Pending:
+ (no pending nodes)
+Recent failures:
+ (no failures)
+
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 0.0/2.0 CPU
+ 0B/11.94GiB memory
+ 930B/5.12GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)
+# 13:59:44.625 ray status (final)
+======== Autoscaler status: 2026-12-01 17:59:47.511436 ========
+Node status
+---------------------------------------------------------------
+Active:
+ 1 node_0d21968023d80f12e383afbfc4511bf38b37af8754997aa0bc738171
+ 1 node_8d38970139554b1cdac59bc70107e62c5a48f204ae7c9bd418972a31
+ 1 node_f2debd0694538826c69499aaf49de8742b42234cdc8cc2bf7f5b872e
+ 1 node_c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830
+Pending:
+ (no pending nodes)
+Recent failures:
+ (no failures)
+
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 0.0/4.0 CPU
+ 0B/13.97GiB memory
+ 930B/5.99GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)

@@ -1,0 +1,33 @@
+13:55:34.679 experimento e2b. Evidencia en experiments/fase1/e2b/20261201-135532
+13:55:35.377 dataset=4b6a33d9-fa59-4c14-97b4-b2e0c914c1fc job=85206983-c01d-40bd-b3a8-6f73dfadaefd execution_id=63f0554d-6bb9-4984-bbb6-e4f82b748a25
+13:55:40.441 artefacto escrito a los 5.0 s del envio
+13:55:44.623 Ray confirma: FINISHED None
+13:55:44.903 BD sin sincronizar: PENDING | None | None |  | None
+13:55:44.911 RESTART storm-api (UTC 17:55:44.907)
+storm-api
+13:55:55.894 API de vuelta
+13:55:55.986 primera consulta del job: FAILED |  | Ejecución perdida: el executor no la reconoce
+13:55:56.283 BD tras la consulta: FAILED | 2026-12-01 17:55:55.938902 | 2026-12-01 17:55:55.938967 | Ejecución perdida: el executor no la reconoce | None
+13:56:00.333 Ray tras el reinicio: FINISHED None
+13:56:00.433 modelos de auto-e2b-15891-linear_regression: []
+--- artefactos del job 85206983-c01d-40bd-b3a8-6f73dfadaefd:
+total 20
+drwxr-xr-x   2 root root  4096 2026-12-01 13:55:39.853600876 -0400 .
+drwxr-xr-x 150 root root 12288 2026-12-01 13:55:39.847600775 -0400 ..
+-rw-------   1 root root  1126 2026-12-01 13:55:39.849174732 -0400 model.joblib
+--- ficheros adicionales:
+(fin)
+13:56:00.677 reenvio: job=ee26e373-22a4-4f81-b471-ae360276fb98
+13:56:00.766 J2 +0s PENDING |  | 
+13:56:02.858 J2 +2s RUNNING |  | 
+13:56:04.939 J2 +4s RUNNING |  | 
+13:56:07.076 J2 +7s SUCCEEDED | storm-worker-1 | 
+13:56:07.116 modelos tras el reenvio: [{"id":"1002f1d0-b49d-49b9-950f-d7292614fc7e","name":"auto-e2b-15891-linear_regression","version":1,"algorithm":"linear_regression","job_id":"ee26e373-22a4-4f81-b471-ae360276fb98","metrics":{"r2":0.7901500386760351,"rmse":3.2727457003009515,"mae":2.4197802491974496,"n_train":313,"n_test":79,"rows_dropped":6,"features":["cylinders","displacement","horsepower","weight","acceleration","model year","origin"],"worker":"storm-worker-1"},"created_at":"2026-12-01T17:56:07.009206Z","is_active":true}]
+--- artefactos del job ee26e373-22a4-4f81-b471-ae360276fb98:
+total 20
+drwxr-xr-x   2 root root  4096 2026-12-01 13:56:05.470035143 -0400 .
+drwxr-xr-x 151 root root 12288 2026-12-01 13:56:05.455034888 -0400 ..
+-rw-------   1 root root  1126 2026-12-01 13:56:05.456609077 -0400 model.joblib
+--- ficheros adicionales:
+(fin)
+13:56:07.131 FIN. Evidencia en experiments/fase1/e2b/20261201-135532

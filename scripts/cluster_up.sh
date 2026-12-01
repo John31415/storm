@@ -4,7 +4,7 @@
 # Uso: bash scripts/cluster_up.sh      (desde cualquier carpeta del repo)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-IMAGE="${STORM_IMAGE:-storm:0.3}"
+IMAGE="${STORM_IMAGE:-storm:ray}"
 NET=storm-net
 ROOT="$(pwd)"
 

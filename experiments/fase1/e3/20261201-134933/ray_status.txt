@@ -1,0 +1,72 @@
+# 13:49:39.875 ray status (antes)
+======== Autoscaler status: 2026-12-01 17:49:40.926065 ========
+Node status
+---------------------------------------------------------------
+Active:
+ 1 node_a408aed74f6483cc56515a87c0513b0ee04f9559647bcdb214cdbe50
+ 1 node_1cfc9d4a3915339da75174a7fc96e633fed9aeda0c1a44e0af8fc383
+ 1 node_26d8d26700bc8397cc4e69a377d8a008779d89b82581080e39300cf2
+Pending:
+ (no pending nodes)
+Recent failures:
+ (no failures)
+
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 0.0/4.0 CPU
+ 0B/13.95GiB memory
+ 930B/5.98GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)
+# 13:49:53.211 ray status (saturado)
+======== Autoscaler status: 2026-12-01 17:49:55.958773 ========
+Node status
+---------------------------------------------------------------
+Active:
+ 1 node_a408aed74f6483cc56515a87c0513b0ee04f9559647bcdb214cdbe50
+ 1 node_1cfc9d4a3915339da75174a7fc96e633fed9aeda0c1a44e0af8fc383
+ 1 node_26d8d26700bc8397cc4e69a377d8a008779d89b82581080e39300cf2
+Pending:
+ (no pending nodes)
+Recent failures:
+ (no failures)
+
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 4.0/4.0 CPU
+ 0B/13.95GiB memory
+ 930B/5.98GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ {'CPU': 1.0}: 4+ pending tasks/actors
+# 13:51:36.594 ray status (despues)
+======== Autoscaler status: 2026-12-01 17:51:36.190360 ========
+Node status
+---------------------------------------------------------------
+Active:
+ 1 node_26d8d26700bc8397cc4e69a377d8a008779d89b82581080e39300cf2
+ 1 node_a408aed74f6483cc56515a87c0513b0ee04f9559647bcdb214cdbe50
+ 1 node_1cfc9d4a3915339da75174a7fc96e633fed9aeda0c1a44e0af8fc383
+Pending:
+ (no pending nodes)
+Recent failures:
+ (no failures)
+
+Resources
+---------------------------------------------------------------
+Total Usage:
+ 0.0/4.0 CPU
+ 0B/13.95GiB memory
+ 930B/5.98GiB object_store_memory
+
+From request_resources:
+ (none)
+Pending Demands:
+ (no resource demands)

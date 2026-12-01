@@ -10,18 +10,18 @@ Todos los comandos se ejecutan desde la raíz del repositorio.
 
 - Linux con Docker Engine usable sin `sudo`.
 - Los datasets en `datasets/` (no se versionan): `ag-news`, `auto-mpg`, `digit-recognizer`, `spotify-tracks`.
-- La imagen `storm:0.3`.
+- La imagen `storm:ray`.
 
 ```bash
 docker --version
 ls datasets/
-docker image inspect storm:0.3 --format 'imagen {{.Id}} creada {{.Created}}'
+docker image inspect storm:ray --format 'imagen {{.Id}} creada {{.Created}}'
 ```
 
 Si la imagen no existe, se construye una sola vez. Puede tardar decenas de minutos, porque instala las dependencias de producción (Ray 2.52.0, FastAPI, uvicorn, scikit-learn, pandas, SQLAlchemy) con `uv`:
 
 ```bash
-docker build -t storm:0.3 .
+docker build -t storm:ray .
 ```
 
 Los contenedores montan `./src` por volumen (solo lectura), así que el código que ejecutan es el del repositorio y no la copia de `src/` que lleva la imagen. Un cambio de código no exige reconstruir la imagen.
@@ -101,7 +101,7 @@ Los workers nunca acceden a la base de datos.
 | `STORM_RAY_ADDRESS` | `ray://storm-head:10001` | Conexión de la API al clúster (Ray Client) |
 | `STORM_RAY_DASHBOARD_ADDRESS` | `http://storm-head:8265` | Permite distinguir un job en cola de uno en ejecución. **Sin ella, todo job no terminado figura como `RUNNING`** |
 | `PYTHONPATH` | `/app/src` | Usar el código montado por volumen |
-| `STORM_IMAGE` (del script) | `storm:0.3` | Cambia la imagen que usa `cluster_up.sh` |
+| `STORM_IMAGE` (del script) | `storm:ray` | Cambia la imagen que usa `cluster_up.sh` |
 
 ---
 
@@ -207,7 +207,7 @@ bash scripts/cluster_up.sh
 
 ```bash
 bash scripts/cluster_down.sh
-docker run --rm -v "$(pwd)/artifacts:/a" storm:0.3 sh -c 'rm -rf /a/models'
+docker run --rm -v "$(pwd)/artifacts:/a" storm:ray sh -c 'rm -rf /a/models'
 rm -f data/storm.db
 ```
 
@@ -271,7 +271,7 @@ docker run -d --name storm-head --network storm-net --hostname storm-head \
   -v "$ROOT/datasets:/data/datasets:ro" -v "$ROOT/artifacts:/data/artifacts" \
   -e STORM_DATASETS_ROOT=/data/datasets -e STORM_ARTIFACTS_ROOT=/data/artifacts \
   -e PYTHONPATH=/app/src -v "$ROOT/src:/app/src:ro" \
-  storm:0.3 \
+  storm:ray \
   ray start --head --node-ip-address=storm-head --port=6379 \
   --dashboard-host=0.0.0.0 --num-cpus=0 --block
 ```
@@ -286,7 +286,7 @@ docker run -d --name storm-worker-1 --network storm-net --hostname storm-worker-
   -v "$ROOT/datasets:/data/datasets:ro" -v "$ROOT/artifacts:/data/artifacts" \
   -e STORM_DATASETS_ROOT=/data/datasets -e STORM_ARTIFACTS_ROOT=/data/artifacts \
   -e PYTHONPATH=/app/src -v "$ROOT/src:/app/src:ro" \
-  storm:0.3 \
+  storm:ray \
   ray start --address=storm-head:6379 --node-ip-address=storm-worker-1 --num-cpus=2 --block
 ```
 
@@ -304,7 +304,7 @@ docker run -d --name storm-api --network storm-net --hostname storm-api \
   -e STORM_RAY_ADDRESS=ray://storm-head:10001 \
   -e STORM_RAY_DASHBOARD_ADDRESS=http://storm-head:8265 \
   -e PYTHONPATH=/app/src -v "$ROOT/src:/app/src:ro" \
-  storm:0.3
+  storm:ray
 ```
 
 Verificación: `curl -i http://127.0.0.1:8000/workers` debe devolver 200 con dos workers `ALIVE`. El head no aparece en esa lista.

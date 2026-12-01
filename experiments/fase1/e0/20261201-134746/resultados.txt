@@ -1,0 +1,4 @@
+repeticion job segundos estado | worker | error
+1 f10d4b69-2640-466f-aed9-f688e8c66fca 35.1 SUCCEEDED | storm-worker-2 | 
+2 d03e64c3-08bb-496f-8156-60e586298398 26.2 SUCCEEDED | storm-worker-2 | 
+3 8f2a8ec5-81c2-433e-b8d2-731d4a121ec1 26.3 SUCCEEDED | storm-worker-2 | 

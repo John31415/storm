@@ -1,0 +1,47 @@
+13:57:29.298 experimento e1. Evidencia en experiments/fase1/e1/20261201-135727
+13:57:37.666 dataset=f65a3678-8b1e-4d3b-99d8-51289299ea97 job=6649dbc8-00aa-40df-93c4-5f63ff3687a4 execution_id=a1f6288e-f1a4-4eb3-93eb-eee6dc5de4f3
+13:57:46.433 tarea RUNNING en node=c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830 contenedor=storm-worker-1
+13:57:51.447 KILL storm-worker-1 (UTC 17:57:51.444, epoch_ms=1796147871441)
+storm-worker-1
+13:57:51.913 +0.4s job: FAILED |  | Task failed because the node it was running on is dead or unavailable. Node IP: storm-worker-1, node
+13:57:59.675 modelos de digits-e1-15145-mlp: []
+13:58:03.567 ray task: FAILED NODE_DIED [('PENDING_ARGS_AVAIL', '2026-12-01 17:57:37.366000'), ('PENDING_NODE_ASSIGNMENT', '2026-12-01 17:57:37.366000'), ('SUBMITTED_TO_WORKER', '2026-12-01 17:57:38.623000'), ('RUNNING', '2026-12-01 17:57:38.626000'), ('FAILED', '2026-12-01 17:57:51.601000')]
+--- artefactos del job 6649dbc8-00aa-40df-93c4-5f63ff3687a4:
+DIRECTORIO_INEXISTENTE
+(fin)
+13:58:03.573 vigilando la membresia hasta que Ray marque DEAD el nodo c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830 (max 120 s)
+13:58:07.633 +12.1s ray[storm-worker-1]=ALIVE GET_workers_ALIVE=2
+13:58:13.859 +18.2s ray[storm-worker-1]=ALIVE GET_workers_ALIVE=2
+13:58:20.115 +24.4s ray[storm-worker-1]=ALIVE GET_workers_ALIVE=2
+13:58:26.244 +30.7s ray[storm-worker-1]=DEAD GET_workers_ALIVE=1
+13:58:33.927 RESTART storm-worker-1 (UTC 17:58:33.924)
+storm-worker-1
+13:58:47.639 workers vivos: 2 a los 10.0 s del restart
+13:58:47.723 job de recuperacion=a31d515f-89a3-4831-acef-fbb90b1f12e1
+13:58:47.812 J2 +0s PENDING |  | 
+13:58:49.900 J2 +2s RUNNING |  | 
+13:58:51.995 J2 +4s RUNNING |  | 
+13:58:54.094 J2 +7s RUNNING |  | 
+13:58:56.178 J2 +9s RUNNING |  | 
+13:58:58.260 J2 +11s RUNNING |  | 
+13:59:00.340 J2 +13s RUNNING |  | 
+13:59:02.421 J2 +15s RUNNING |  | 
+13:59:04.513 J2 +17s RUNNING |  | 
+13:59:06.595 J2 +19s RUNNING |  | 
+13:59:08.684 J2 +21s RUNNING |  | 
+13:59:10.785 J2 +23s RUNNING |  | 
+13:59:12.872 J2 +25s RUNNING |  | 
+13:59:14.962 J2 +27s RUNNING |  | 
+13:59:17.050 J2 +30s RUNNING |  | 
+13:59:19.160 J2 +32s RUNNING |  | 
+13:59:21.248 J2 +34s RUNNING |  | 
+13:59:23.335 J2 +36s RUNNING |  | 
+13:59:25.422 J2 +38s RUNNING |  | 
+13:59:27.511 J2 +40s RUNNING |  | 
+13:59:29.593 J2 +42s RUNNING |  | 
+13:59:31.675 J2 +44s RUNNING |  | 
+13:59:33.792 J2 +46s RUNNING |  | 
+13:59:35.876 J2 +48s RUNNING |  | 
+13:59:37.955 J2 +50s RUNNING |  | 
+13:59:40.082 J2 +53s SUCCEEDED | storm-worker-1 | 
+13:59:48.511 FIN. Evidencia en experiments/fase1/e1/20261201-135727

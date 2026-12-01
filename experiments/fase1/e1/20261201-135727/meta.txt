@@ -1,0 +1,13 @@
+experimento: e1
+fecha: 2026-12-01T13:57:27-04:00
+git: 133afde, 4 ficheros sin commitear
+predicciones: SIN COMMITEAR (haz commit de PREDICCIONES.md ANTES de ejecutar)
+host: Linux 7.0.0-44-generic, 12 CPU, 15Gi RAM
+Docker version 29.10.0, build fdd4b8e
+imagen storm:ray id=a1e763152d13
+imagen storm:0.3 id=cf677d78f645
+/storm-head nanocpus=0 mem=0 shm=67108864 iniciado=2026-12-01T17:56:08.924870295Z
+/storm-worker-1 nanocpus=2000000000 mem=3221225472 shm=1073741824 iniciado=2026-12-01T17:56:36.858400597Z
+/storm-worker-2 nanocpus=2000000000 mem=3221225472 shm=1073741824 iniciado=2026-12-01T17:56:37.393144048Z
+/storm-api nanocpus=0 mem=0 shm=67108864 iniciado=2026-12-01T17:56:58.742191113Z
+ray 2.52.0 python 3.11.18

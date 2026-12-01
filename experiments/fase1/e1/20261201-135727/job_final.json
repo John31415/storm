@@ -1,0 +1,15 @@
+{
+    "id": "6649dbc8-00aa-40df-93c4-5f63ff3687a4",
+    "dataset_id": "f65a3678-8b1e-4d3b-99d8-51289299ea97",
+    "algorithm": "mlp",
+    "params": {
+        "target": "label"
+    },
+    "status": "FAILED",
+    "created_at": "2026-12-01T17:57:37.157857Z",
+    "started_at": "2026-12-01T17:57:51.876804Z",
+    "finished_at": "2026-12-01T17:57:51.876857Z",
+    "error": "Task failed because the node it was running on is dead or unavailable. Node IP: storm-worker-1, node ID: c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830. This can happen if the node was preempted, had a hardware failure, or its raylet crashed unexpectedly. To see node death information, use `ray list nodes --filter node_id=c8436655040d353c5508cac2f15b39855cd10681bdea0d6f17cf0830`, check the Ray dashboard cluster page, search the node ID in the GCS logs, or use `ray logs raylet.out -ip storm-worker-1`.",
+    "metrics": null,
+    "model_id": null
+}

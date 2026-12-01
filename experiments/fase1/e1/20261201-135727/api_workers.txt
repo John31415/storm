@@ -1,0 +1,6 @@
+# 13:57:37.037 GET /workers (antes)
+[{"hostname":"storm-worker-1","status":"ALIVE","cpus_total":2.0},{"hostname":"storm-worker-2","status":"ALIVE","cpus_total":2.0}]
+# 13:57:59.468 GET /workers (tras_kill)
+[{"hostname":"storm-worker-1","status":"ALIVE","cpus_total":2.0},{"hostname":"storm-worker-2","status":"ALIVE","cpus_total":2.0}]
+# 13:59:48.412 GET /workers (final)
+[{"hostname":"storm-worker-1","status":"ALIVE","cpus_total":2.0},{"hostname":"storm-worker-2","status":"ALIVE","cpus_total":2.0},{"hostname":"storm-worker-1","status":"DEAD","cpus_total":0.0}]

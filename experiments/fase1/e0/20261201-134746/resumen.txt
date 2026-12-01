@@ -1,0 +1,2 @@
+duraciones (s): [35.1, 26.2, 26.3]
+media 29.2 s, min 26.2 s, max 35.1 s, dispersion 30 %

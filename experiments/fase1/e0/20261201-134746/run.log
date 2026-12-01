@@ -1,0 +1,91 @@
+13:47:48.842 experimento e0. Evidencia en experiments/fase1/e0/20261201-134746
+13:47:56.835 dataset=e81900a7-78ce-44f2-8dc7-26cb70048e80
+13:47:57.169 r1 +0s PENDING |  | 
+13:47:58.255 r1 +1s PENDING |  | 
+13:47:59.347 r1 +2s PENDING |  | 
+13:48:00.436 r1 +3s RUNNING |  | 
+13:48:01.535 r1 +4s RUNNING |  | 
+13:48:02.630 r1 +5s RUNNING |  | 
+13:48:03.715 r1 +6s RUNNING |  | 
+13:48:04.795 r1 +7s RUNNING |  | 
+13:48:05.874 r1 +8s RUNNING |  | 
+13:48:06.950 r1 +9s RUNNING |  | 
+13:48:08.028 r1 +11s RUNNING |  | 
+13:48:09.106 r1 +12s RUNNING |  | 
+13:48:10.183 r1 +13s RUNNING |  | 
+13:48:11.263 r1 +14s RUNNING |  | 
+13:48:12.339 r1 +15s RUNNING |  | 
+13:48:13.420 r1 +16s RUNNING |  | 
+13:48:14.505 r1 +17s RUNNING |  | 
+13:48:15.599 r1 +18s RUNNING |  | 
+13:48:16.692 r1 +19s RUNNING |  | 
+13:48:17.774 r1 +20s RUNNING |  | 
+13:48:18.867 r1 +21s RUNNING |  | 
+13:48:19.947 r1 +22s RUNNING |  | 
+13:48:21.033 r1 +24s RUNNING |  | 
+13:48:22.117 r1 +25s RUNNING |  | 
+13:48:23.204 r1 +26s RUNNING |  | 
+13:48:24.285 r1 +27s RUNNING |  | 
+13:48:25.366 r1 +28s RUNNING |  | 
+13:48:26.453 r1 +29s RUNNING |  | 
+13:48:27.535 r1 +30s RUNNING |  | 
+13:48:28.629 r1 +31s RUNNING |  | 
+13:48:29.707 r1 +32s RUNNING |  | 
+13:48:30.785 r1 +33s RUNNING |  | 
+13:48:31.917 r1 +34s SUCCEEDED | storm-worker-2 | 
+13:48:32.039 repeticion 1: 35.1 s
+13:48:32.206 r2 +0s PENDING |  | 
+13:48:33.302 r2 +1s RUNNING |  | 
+13:48:34.393 r2 +2s RUNNING |  | 
+13:48:35.483 r2 +3s RUNNING |  | 
+13:48:36.564 r2 +4s RUNNING |  | 
+13:48:37.646 r2 +5s RUNNING |  | 
+13:48:38.731 r2 +6s RUNNING |  | 
+13:48:39.821 r2 +7s RUNNING |  | 
+13:48:40.912 r2 +8s RUNNING |  | 
+13:48:42.001 r2 +9s RUNNING |  | 
+13:48:43.081 r2 +11s RUNNING |  | 
+13:48:44.162 r2 +12s RUNNING |  | 
+13:48:45.240 r2 +13s RUNNING |  | 
+13:48:46.316 r2 +14s RUNNING |  | 
+13:48:47.391 r2 +15s RUNNING |  | 
+13:48:48.467 r2 +16s RUNNING |  | 
+13:48:49.548 r2 +17s RUNNING |  | 
+13:48:50.628 r2 +18s RUNNING |  | 
+13:48:51.705 r2 +19s RUNNING |  | 
+13:48:52.782 r2 +20s RUNNING |  | 
+13:48:53.857 r2 +21s RUNNING |  | 
+13:48:54.931 r2 +22s RUNNING |  | 
+13:48:56.009 r2 +24s RUNNING |  | 
+13:48:57.098 r2 +25s RUNNING |  | 
+13:48:58.217 r2 +26s SUCCEEDED | storm-worker-2 | 
+13:48:58.346 repeticion 2: 26.2 s
+13:48:58.531 r3 +0s PENDING |  | 
+13:48:59.629 r3 +1s RUNNING |  | 
+13:49:00.719 r3 +2s RUNNING |  | 
+13:49:01.805 r3 +3s RUNNING |  | 
+13:49:02.890 r3 +4s RUNNING |  | 
+13:49:03.967 r3 +5s RUNNING |  | 
+13:49:05.059 r3 +7s RUNNING |  | 
+13:49:06.145 r3 +8s RUNNING |  | 
+13:49:07.232 r3 +9s RUNNING |  | 
+13:49:08.315 r3 +10s RUNNING |  | 
+13:49:09.401 r3 +11s RUNNING |  | 
+13:49:10.484 r3 +12s RUNNING |  | 
+13:49:11.564 r3 +13s RUNNING |  | 
+13:49:12.643 r3 +14s RUNNING |  | 
+13:49:13.722 r3 +15s RUNNING |  | 
+13:49:14.800 r3 +16s RUNNING |  | 
+13:49:15.885 r3 +17s RUNNING |  | 
+13:49:16.970 r3 +18s RUNNING |  | 
+13:49:18.054 r3 +20s RUNNING |  | 
+13:49:19.152 r3 +21s RUNNING |  | 
+13:49:20.260 r3 +22s RUNNING |  | 
+13:49:21.341 r3 +23s RUNNING |  | 
+13:49:22.419 r3 +24s RUNNING |  | 
+13:49:23.500 r3 +25s RUNNING |  | 
+13:49:24.618 r3 +26s SUCCEEDED | storm-worker-2 | 
+13:49:24.754 repeticion 3: 26.3 s
+duraciones (s): [35.1, 26.2, 26.3]
+media 29.2 s, min 26.2 s, max 35.1 s, dispersion 30 %
+13:49:29.219 FIN. Evidencia en experiments/fase1/e0/20261201-134746

@@ -15,6 +15,10 @@ Plataforma distribuida para entrenar y servir modelos de aprendizaje automático
 
 Algoritmos: `linear_regression`, `tfidf_logreg`, `kmeans` y `mlp`.
 
+## Interfaz web
+
+[STORM UI](https://github.com/John31415/storm-ui) — Interfaz web para interactuar con la plataforma STORM.
+
 ## Arranque rápido
 
 Requisitos: Docker y los datasets del profesor en `datasets/` (no se versionan).

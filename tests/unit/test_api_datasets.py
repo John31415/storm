@@ -3,8 +3,7 @@ from fastapi.testclient import TestClient
 
 from storm.api.app import create_app
 from storm.api.settings import Settings
-
-from fakes import FakeExecutor
+from storm.infrastructure.cluster.fake_cluster import FakeCluster
 
 
 @pytest.fixture
@@ -19,7 +18,7 @@ def root(tmp_path):
 def client(root):
     app = create_app(
         Settings(database_url="sqlite://", datasets_root=str(root)),
-        executor=FakeExecutor(),
+        cluster=FakeCluster().ports(),
     )
     return TestClient(app)
 

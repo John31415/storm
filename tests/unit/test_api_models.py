@@ -1,9 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from fakes import FakeExecutor
 from storm.api.app import create_app
 from storm.api.settings import Settings
+from storm.infrastructure.cluster.fake_cluster import FakeCluster
 
 
 @pytest.fixture
@@ -11,21 +11,21 @@ def env(tmp_path):
     root = tmp_path / "datasets"
     root.mkdir()
     (root / "mpg.csv").write_bytes(b"a,b\n1,2\n")
-    executor = FakeExecutor()
+    cluster = FakeCluster()
     app = create_app(
         Settings(database_url="sqlite://", datasets_root=str(root)),
-        executor=executor,
+        cluster=cluster.ports(),
     )
     client = TestClient(app)
     dataset = client.post(
         "/datasets", json={"name": "auto-mpg", "path": "mpg.csv"}
     ).json()
-    return client, executor, dataset
+    return client, cluster, dataset
 
 
 def train(env, n):
-    """Crea el job n-ésimo y lo termina; devuelve el job final."""
-    client, executor, dataset = env
+    """Crea el job n-ésimo y lo termina como un worker; devuelve el job final."""
+    client, cluster, dataset = env
     job = client.post(
         "/jobs",
         json={
@@ -34,9 +34,7 @@ def train(env, n):
             "target": "mpg",
         },
     ).json()
-    executor.finish(
-        f"exec-{n}", key=f"models/{job['id']}/model.joblib", r2=0.5 + n / 10
-    )
+    cluster.finish(job["id"], key=f"models/{job['id']}/model.joblib", r2=0.5 + n / 10)
     return client.get(f"/jobs/{job['id']}").json()
 
 

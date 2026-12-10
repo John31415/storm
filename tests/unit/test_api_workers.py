@@ -1,16 +1,16 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from fakes import FakeExecutor
 from storm.api.app import create_app
 from storm.api.settings import Settings
+from storm.infrastructure.cluster.fake_cluster import FakeCluster
 
 
 @pytest.fixture
 def client(tmp_path):
     app = create_app(
         Settings(database_url="sqlite://", datasets_root=str(tmp_path)),
-        executor=FakeExecutor(),
+        cluster=FakeCluster().ports(),
     )
     return TestClient(app)
 

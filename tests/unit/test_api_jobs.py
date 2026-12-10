@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from storm.api.app import create_app
 from storm.api.settings import Settings
-from fakes import FakeExecutor
+from storm.infrastructure.cluster.fake_cluster import FakeCluster
 
 
 @pytest.fixture
@@ -11,16 +11,16 @@ def env(tmp_path):
     root = tmp_path / "datasets"
     root.mkdir()
     (root / "mpg.csv").write_bytes(b"a,b\n1,2\n")
-    executor = FakeExecutor()
+    cluster = FakeCluster()
     app = create_app(
         Settings(database_url="sqlite://", datasets_root=str(root)),
-        executor=executor,
+        cluster=cluster.ports(),
     )
     client = TestClient(app)
     dataset = client.post(
         "/datasets", json={"name": "auto-mpg", "path": "mpg.csv"}
     ).json()
-    return client, executor, dataset
+    return client, cluster, dataset
 
 
 def post_job(client, dataset, **kw):
@@ -48,24 +48,38 @@ def test_execution_id_is_not_exposed(env):
     assert "execution_id" not in post_job(client, dataset).json()
 
 
-def test_get_job_syncs_to_running_then_succeeded(env):
-    client, executor, dataset = env
+def test_new_job_exposes_cluster_fields_with_neutral_values(env):
+    client, _, dataset = env
+    body = post_job(client, dataset).json()
+    assert (body["attempt"], body["worker"], body["error_code"]) == (0, None, None)
+
+
+def test_get_job_shows_progress_reported_by_the_cluster(env):
+    client, cluster, dataset = env
     job_id = post_job(client, dataset).json()["id"]
-    assert client.get(f"/jobs/{job_id}").json()["status"] == "RUNNING"
-    executor.finish("exec-1", r2=0.9)
+    assert client.get(f"/jobs/{job_id}").json()["status"] == "PENDING"
+    cluster.run(job_id, worker="n2")
+    running = client.get(f"/jobs/{job_id}").json()
+    assert (running["status"], running["worker"], running["attempt"]) == (
+        "RUNNING",
+        "n2",
+        1,
+    )
+    cluster.finish(job_id, r2=0.9)
     done = client.get(f"/jobs/{job_id}").json()
     assert done["status"] == "SUCCEEDED"
     assert done["metrics"] == {"r2": 0.9}
     assert done["model_id"]
 
 
-def test_failed_job_exposes_error(env):
-    client, executor, dataset = env
+def test_failed_job_exposes_error_and_stable_code(env):
+    client, cluster, dataset = env
     job_id = post_job(client, dataset).json()["id"]
-    executor.fail("exec-1", "sin datos")
+    cluster.fail(job_id, "sin datos")
     failed = client.get(f"/jobs/{job_id}").json()
     assert failed["status"] == "FAILED"
     assert "sin datos" in failed["error"]
+    assert failed["error_code"] == "training_error"
 
 
 def test_list_jobs(env):
@@ -93,10 +107,9 @@ def test_unknown_dataset_is_404(env):
     assert response.json()["error"] == "dataset_not_found"
 
 
-@pytest.mark.parametrize("algorithm", ["no_existe"])
-def test_unavailable_algorithm_is_422(env, algorithm):
+def test_unavailable_algorithm_is_422(env):
     client, _, dataset = env
-    response = post_job(client, dataset, algorithm=algorithm)
+    response = post_job(client, dataset, algorithm="no_existe")
     assert response.status_code == 422
     assert response.json()["error"] == "algorithm_not_available"
 
@@ -115,23 +128,19 @@ def test_missing_field_is_422(env):
     assert response.json()["error"] == "validation_error"
 
 
-def test_submit_failure_is_503_and_job_is_failed(env):
-    client, executor, dataset = env
-
-    def boom(task_name, payload):
-        raise RuntimeError("ray caído")
-
-    executor.submit = boom
+def test_cluster_unavailable_is_503_and_creates_no_job(env):
+    client, cluster, dataset = env
+    cluster.available = False
     response = post_job(client, dataset)
     assert response.status_code == 503
     assert response.json()["error"] == "submission_failed"
-    [job] = client.get("/jobs").json()
-    assert response.json()["job_id"] == job["id"]
-    assert job["status"] == "FAILED"
+    assert response.json()["job_id"]
+    cluster.available = True
+    assert client.get("/jobs").json() == []
 
 
 def test_invalid_params_are_422_and_create_no_job(env):
-    client, executor, dataset = env
+    client, _, dataset = env
     response = post_job(
         client, dataset, algorithm="mlp", target="label", params={"max_iter": 0}
     )
@@ -139,4 +148,3 @@ def test_invalid_params_are_422_and_create_no_job(env):
     assert response.json()["error"] == "invalid_job_params"
     assert "max_iter" in response.json()["detail"]
     assert client.get("/jobs").json() == []
-    assert executor.submitted == []

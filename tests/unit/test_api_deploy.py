@@ -4,10 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sklearn.linear_model import LinearRegression
 
-from fakes import FakeExecutor
 from storm.api.app import create_app
 from storm.api.settings import Settings
 from storm.application.services.deployment_service import ModelNotDeployed
+from storm.infrastructure.cluster.fake_cluster import FakeCluster
+from storm.infrastructure.storage.filesystem_artifact_store import (
+    FilesystemArtifactStore,
+)
 
 
 @pytest.fixture
@@ -16,24 +19,26 @@ def env(tmp_path):
     root.mkdir()
     (root / "mpg.csv").write_bytes(b"a,b\n1,2\n")
     artifacts = tmp_path / "artifacts"
-    executor = FakeExecutor()
+    cluster = FakeCluster(artifacts=FilesystemArtifactStore(artifacts))
     app = create_app(
         Settings(
             database_url="sqlite://",
             datasets_root=str(root),
             artifacts_root=str(artifacts),
         ),
-        executor=executor,
+        cluster=cluster.ports(),
     )
     client = TestClient(app)
     dataset = client.post(
         "/datasets", json={"name": "auto-mpg", "path": "mpg.csv"}
     ).json()
-    return client, executor, dataset, artifacts
+    return client, cluster, dataset, artifacts
 
 
 def train(env, n, write_artifact=True):
-    client, executor, dataset, artifacts = env
+    """Crea un job y lo termina como lo haría un worker. `n` se conserva por
+    compatibilidad con las llamadas existentes."""
+    client, cluster, dataset, artifacts = env
     job = client.post(
         "/jobs",
         json={
@@ -49,7 +54,7 @@ def train(env, n, write_artifact=True):
         path = artifacts / key
         path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump({"model": model, "features": ["a"], "target": "y"}, path)
-    executor.finish(f"exec-{n}", key=key)
+    cluster.finish(job["id"], key=key)
     return client.get(f"/jobs/{job['id']}").json()
 
 

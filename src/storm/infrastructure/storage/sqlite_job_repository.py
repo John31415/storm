@@ -6,8 +6,12 @@ from storm.application.interfaces.job_repository import (
     JobAlreadyExists,
     JobRepository,
 )
-from storm.domain.job import Algorithm, Job, JobStatus
+from storm.domain.job import Algorithm, Job, JobErrorCode, JobStatus
 from storm.infrastructure.storage.tables import JobRow
+
+
+def _code_value(job: Job) -> str | None:
+    return job.error_code.value if job.error_code else None
 
 
 def _to_row(job: Job) -> JobRow:
@@ -23,7 +27,9 @@ def _to_row(job: Job) -> JobRow:
         error=job.error,
         metrics=job.metrics,
         model_id=job.model_id,
-        execution_id=job.execution_id,
+        attempt=job.attempt,
+        worker=job.worker,
+        error_code=_code_value(job),
     )
 
 
@@ -40,7 +46,9 @@ def _to_entity(row: JobRow) -> Job:
         error=row.error,
         metrics=row.metrics,
         model_id=row.model_id,
-        execution_id=row.execution_id,
+        attempt=row.attempt,
+        worker=row.worker,
+        error_code=JobErrorCode(row.error_code) if row.error_code else None,
     )
 
 
@@ -79,7 +87,9 @@ class SqliteJobRepository(JobRepository):
                 error=job.error,
                 metrics=job.metrics,
                 model_id=job.model_id,
-                execution_id=job.execution_id,
+                attempt=job.attempt,
+                worker=job.worker,
+                error_code=_code_value(job),
             )
         )
         with self._session_factory() as session:

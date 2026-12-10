@@ -25,6 +25,9 @@ class JobResponse(BaseModel):
     error: str | None
     metrics: dict[str, Any] | None
     model_id: str | None
+    attempt: int
+    worker: str | None
+    error_code: str | None
 
     @classmethod
     def from_entity(cls, job: Job) -> "JobResponse":
@@ -40,4 +43,7 @@ class JobResponse(BaseModel):
             error=job.error,
             metrics=job.metrics,
             model_id=job.model_id,
+            attempt=job.attempt,
+            worker=job.worker,
+            error_code=job.error_code.value if job.error_code else None,
         )

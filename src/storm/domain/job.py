@@ -32,7 +32,6 @@ class JobErrorCode(str, Enum):
     RUNNER_CRASHED = "runner_crashed"
     WORKER_LOST = "worker_lost"
     MAX_ATTEMPTS_EXCEEDED = "max_attempts_exceeded"
-    SUBMISSION_FAILED = "submission_failed"
 
 
 _ALLOWED_TRANSITIONS: dict[JobStatus, set[JobStatus]] = {

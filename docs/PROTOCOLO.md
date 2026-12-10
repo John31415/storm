@@ -1,0 +1,225 @@
+# STORM — Protocolo de la frontera Python ↔ Go (v2-draft, Bloque 1)
+
+Estado: **borrador a congelar al cierre del Bloque 1**. Etiquetas: **[Hecho]** verificado en el repo o en el contrato v1; **[Decisión]** elegido aquí, con razón; **[Suposición]** por validar en el bloque indicado.
+
+Transporte: `net/http` + JSON (UTF-8). Sin gRPC ni librerías de coordinación. Fechas en RFC 3339 UTC.
+
+---
+
+## 1. Identidades
+
+Regla (m00 §3): **ID lógico ≠ PID ≠ dirección**. Un PID nunca viaja en el protocolo.
+
+| Identidad | Forma | Quién la genera | Propósito |
+|---|---|---|---|
+| `node_id` | `n1`…`n5`, fijo por configuración | Operador (`STORM_NODE_ID`) | Identifica el nodo lógico. Un worker por nodo ⇒ `worker == node_id` |
+| `addr` | `host:puerto` por proceso | Configuración (`STORM_PEERS`) | Dónde intentar *ahora*. Puede cambiar sin cambiar `node_id` |
+| `incarnation` | entero ≥ 1, creciente por `node_id` | **`meta`** al aceptar `register` (contador confirmado por Raft) | Distinguir la instancia actual de un worker de otra anterior (m05 §23). Evita persistencia local del contador |
+| `job_id` | UUIDv4 | **El cliente (`api`)** | Clave de idempotencia de `POST /v1/jobs` |
+| `attempt` | entero ≥ 1 | `meta` al (re)asignar | Token de fencing: `(job_id, attempt)` |
+| `request_id` | cadena opaca | Quien origina la petición; se propaga en `X-Request-Id` | Correlación de logs entre procesos (m00 §6) |
+| `term` | entero | `meta` (Raft) | Solo en logs y respuestas de `meta` |
+
+**[Decisión]** `execution_id = job_id` (CONTEXTO §7). El campo deja de ser un identificador separado.
+
+---
+
+## 2. Roles y tokens
+
+Cabecera: `Authorization: Bearer <token>`. Un token por rol, de entorno:
+
+| Rol | Variable | Quién lo presenta | Qué puede hacer |
+|---|---|---|---|
+| `client` | `STORM_TOKEN_CLIENT` | `api` hacia `meta` y `store` | Endpoints §4 y lectura/escritura de blobs de dataset |
+| `worker` | `STORM_TOKEN_WORKER` | `worker` hacia `meta` y `store` | Endpoints §5, blobs de artefactos |
+| `node` | `STORM_TOKEN_NODE` | `meta`↔`meta`, `store`↔`store`/`meta` | Raft interno y reparación |
+
+- **Respuesta:** token ausente/inválido → `401 unauthenticated`; rol sin permiso → `403 forbidden`.
+- **[Hecho]** El contrato v1 no tiene autenticación en la API pública; estos tokens protegen solo la frontera interna. La API pública de `storm-api` sigue abierta (v1).
+- **Límite honesto:** tokens estáticos sobre HTTP en claro, dentro de una red Docker privada. No hay confidencialidad ni protección contra repetición (F20/F21 no se cubren; se declara en el informe).
+- Los tokens **nunca se registran** en logs.
+
+---
+
+## 3. Convenciones comunes
+
+**Errores internos** (mismo formato que v1): `{"error": "<código>", "detail": "<texto>"}`; texto libre solo informativo, el código es el contrato.
+
+**Líder de `meta`** [Decisión]: un `meta` que no es líder responde `503` con `{"error":"not_leader","leader":{"node_id":"n3","addr":"..."}}` (o `"leader": null` si no se conoce) y la cabecera `X-Storm-Leader`. El cliente reintenta contra el líder indicado o prueba el siguiente endpoint de su lista. *Razón:* redirecciones 307 en POST dependen de cómo cada cliente HTTP reenvíe cuerpo y cabeceras; el rechazo explícito es predecible y testeable. **[Suposición]** Si el reenvío transparente resulta necesario, se evalúa en el Bloque 2.
+
+**Lecturas** [Decisión, a confirmar en Bloque 2]: `GET` de jobs/modelos/datasets son linealizables (las sirve el líder). Parámetro opcional `?consistency=stale` para lecturas de seguidor (solo diagnóstico).
+
+**Idempotencia**: toda mutación lleva una clave natural (`job_id`, `(job_id, attempt)`, `dataset_id`, `key` de blob). Repetir la misma petición con el mismo cuerpo devuelve el mismo resultado; con cuerpo distinto → `409`.
+
+**Logs estructurados (JSON, una línea):** campos mínimos `ts`, `level`, `node_id`, `component` (`meta|store|worker|api|nodeinit`), `event`, `request_id`; cuando existan: `job_id`, `attempt`, `term`, `peer`, `error_code`.
+
+**Timeouts y plazos:** todos configurables por entorno. Los valores por defecto se **justifican en el bloque que los usa** (3: lease y heartbeat; 2: elección Raft). Hasta entonces, cualquier número del documento es provisional y está marcado `⟂`.
+
+---
+
+## 4. `api` → `meta` (rol `client`)
+
+Prefijo `/v1`. Las representaciones reproducen el contrato v1; los campos nuevos son **aditivos**.
+
+### 4.1 Datasets
+
+| Método y ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `POST /v1/datasets` | `{"id","name","path","format","size_bytes","checksum","blob_key"}` (`id` lo genera `api`) | `201` dataset. Mismo `id` y cuerpo → `200`. `name` duplicado con otro `id` → `409 dataset_already_exists` |
+| `GET /v1/datasets` | — | `200` lista |
+| `GET /v1/datasets/{id}` | — | `200` / `404 dataset_not_found` |
+
+**[Decisión]** El orden en `api` es: leer el archivo → subirlo a `store` (§6) → registrar en `meta` con `blob_key` y `checksum`. Si `meta` falla tras subir el blob, queda un blob huérfano sin dataset (lo limpia el reconciliador, Bloque 4). `path` se conserva (registro por ruta relativa, aprobado en Fase 1).
+
+### 4.2 Jobs
+
+| Método y ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `POST /v1/jobs` | `{"id","dataset_id","algorithm","params"}` | `201` job `PENDING`. Mismo `id` y cuerpo → `200` con el job actual. Mismo `id`, cuerpo distinto → `409 job_id_conflict`. Dataset inexistente → `404 dataset_not_found` |
+| `GET /v1/jobs` | — | `200` lista |
+| `GET /v1/jobs/{id}` | — | `200` / `404 job_not_found` |
+
+Representación del job (v1 + campos nuevos marcados con +):
+
+```json
+{
+  "id": "uuid", "dataset_id": "uuid", "algorithm": "mlp", "params": {},
+  "status": "PENDING|RUNNING|SUCCEEDED|FAILED",
+  "created_at": "...", "started_at": null, "finished_at": null,
+  "error": null, "metrics": null, "model_id": null,
+  "attempt": 0,            // +  0 = nunca asignado
+  "worker": null,          // +  node_id del último worker asignado
+  "error_code": null       // +  código estable de §8; "error" queda como texto informativo
+}
+```
+
+**[Hecho]** El `api` sigue validando algoritmo y parámetros (`InvalidJobParams`, `AlgorithmNotAvailable`) **antes** de llamar a `meta`. `meta` no conoce los parámetros de cada algoritmo.
+
+**`started_at` / `finished_at`:** instantes reales del worker (reportados en `started` y `commit`/`fail`), no de la consulta. Resuelve H4.
+
+### 4.3 Modelos
+
+| Método y ruta | Respuesta |
+|---|---|
+| `GET /v1/models?name=` · `GET /v1/models/{id}` | `200` / `404 model_not_found` |
+| `POST /v1/models/{id}/activate` | `200` modelo activo. Atómico: desactiva el anterior del mismo `name`. `404 model_not_found` |
+
+**[Hecho]** No hay `POST /v1/models`: el modelo lo crea `meta` dentro del comando que confirma el job (§5.5). `name`, `version` e `is_active` los asigna `meta`.
+
+El `api` valida que el artefacto carga (`JoblibModelLoader`) **antes** de llamar a `activate` (garantía 5 del contrato v1). `artifact_path` del modelo pasa a ser la `blob_key`.
+
+### 4.4 Workers
+
+`GET /v1/workers?status=ALIVE|DEAD` → `[{"hostname","status","cpus_total"}]`. **[Hecho]** Mantiene el formato v1 (`hostname` = `node_id`). Estados: `ALIVE`, `SUSPECT` se muestra como `ALIVE`, `DEAD`. Los muertos se retiran tras un período `⟂` (H8).
+
+---
+
+## 5. `worker` → `meta` (rol `worker`)
+
+Todas las peticiones llevan `node_id` e `incarnation` (excepto `register`). Una `incarnation` menor que la registrada → `409 stale_incarnation` (la instancia debe terminar o re-registrarse).
+
+### 5.1 `POST /v1/workers/register`
+Cuerpo: `{"node_id","addr","cpus"}`.
+Respuesta `200`: `{"incarnation": 8, "heartbeat_ms": ⟂, "lease_ms": ⟂}`.
+Efecto (comando Raft): `incarnation = anterior + 1`; los jobs que tenía ese `node_id` con incarnation anterior pasan a reasignables. Resuelve H10.
+
+### 5.2 `POST /v1/workers/heartbeat`
+Cuerpo: `{"node_id","incarnation","running":[{"job_id","attempt"}]}`.
+Respuesta `200`: `{"revoke":[{"job_id","attempt"}]}`: trabajos que el worker debe abandonar (su lease ya no es suyo).
+Efecto: renueva el lease de cada `(job_id, attempt)` listado que siga vigente. **[Decisión]** El heartbeat renueva *a la vez* la vida del worker y la lease de sus jobs: un solo canal, una sola señal. La separación de H3 (fallo de tarea ≠ fallo de membresía) se mantiene porque el lease de un job puede expirar sin que el worker se declare `DEAD`.
+
+### 5.3 `POST /v1/workers/claim`
+Cuerpo: `{"node_id","incarnation","free_slots": 1}`.
+Respuesta: `200 {"assignments":[{"job_id","attempt","dataset":{"id","blob_key","checksum","format"},"algorithm","params","lease_expires_at"}]}` o `204`.
+**[Decisión]** El líder de `meta` *decide* la asignación (política: menos carga primero, Bloque 3); `claim` solo la entrega. El worker no elige jobs.
+
+### 5.4 `POST /v1/jobs/{job_id}/started`
+Cuerpo: `{"node_id","incarnation","attempt","started_at"}`. `PENDING→RUNNING`. Idempotente.
+
+### 5.5 `POST /v1/jobs/{job_id}/commit`
+Cuerpo:
+```json
+{"node_id":"n2","incarnation":8,"attempt":2,"finished_at":"...",
+ "artifact":{"key":"models/<job_id>/2/model.joblib","checksum":"sha256:…","size":123,"replicas":["n1","n2","n4"]},
+ "metrics":{"accuracy":0.95}}
+```
+Respuesta: `200` job `SUCCEEDED` · `409 stale_attempt` · `409 job_already_terminal` (misma `attempt` y mismo `checksum` → `200` idempotente).
+Efecto (**un único comando Raft**): CAS `RUNNING→SUCCEEDED` con `attempt` actual, crea el `Model` (versión `max+1` por nombre, activo) y registra `artifact`. **Si el commit se aplica, el modelo y su artefacto registrado existen; si no, ninguno.** Resuelve H2 por construcción.
+Precondición: `meta` **no** verifica el contenido del blob; el worker solo reporta `replicas` que `store` confirmó (§6). Quien reconcilia es el reparador (Bloque 4).
+
+### 5.6 `POST /v1/jobs/{job_id}/fail`
+Cuerpo: `{"node_id","incarnation","attempt","finished_at","error_code","error"}`. `RUNNING→FAILED` si `attempt` coincide; `409 stale_attempt` si no. Un fallo de un attempt antiguo **no** afecta al actual.
+
+### 5.7 Reasignación (interna a `meta`, sin endpoint)
+Lease expirada o worker `DEAD` ⇒ `attempt+1`, job vuelve a asignable (`started_at` se limpia). **[Decisión]** `max_attempts` configurable `⟂`; al agotarse → `FAILED` con `error_code="max_attempts_exceeded"`.
+**Fencing:** cualquier `started|commit|fail` con `attempt` ≠ actual se rechaza con `409 stale_attempt`. El artefacto se escribe en `models/{job_id}/{attempt}/…`, de modo que dos attempts nunca se pisan.
+
+---
+
+## 6. `api` / `worker` → `store`
+
+| Método y ruta | Cabeceras / cuerpo | Respuesta |
+|---|---|---|
+| `PUT /v1/blobs/{key}` | `X-Checksum: sha256:<hex>`, cuerpo binario | `201` creado · `200` ya existía con el mismo checksum · `409 blob_conflict` si existe con otro checksum · `422 checksum_mismatch` si el contenido recibido no coincide |
+| `GET /v1/blobs/{key}` | — | `200` binario + `X-Checksum` · `404 blob_not_found` |
+| `HEAD /v1/blobs/{key}` | — | `200` con `X-Checksum` y `Content-Length` · `404` |
+
+`key`: segmentos `[a-z0-9._-]` separados por `/`; sin `..`. Ejemplos: `datasets/{dataset_id}/data`, `models/{job_id}/{attempt}/model.joblib`.
+
+**[Decisión]** Blobs inmutables. Escritura local = fichero temporal + `fsync` + `rename`; solo entonces responde `201`. Un `store` confirma *su copia local*; **la durabilidad (RF=3) la declara `meta` al registrar `replicas`** en el commit (Bloque 4). Cómo el cliente replica en 3 `store`: lo fija el Bloque 4; aquí solo se fija que el cliente elige réplicas y reporta cuáles confirmaron.
+
+---
+
+## 7. `worker` (Go) → entrenamiento (Python)
+
+Subproceso: `python -m storm.worker.run`.
+
+- **stdin** (JSON): `{"job_id","attempt","algorithm","params","dataset_path","output_dir"}`. `dataset_path` es relativo a `STORM_DATASETS_ROOT`, donde el agente dejó el dataset materializado desde `store`.
+- **stdout**: **una sola línea** JSON: `{"ok":true,"metrics":{…},"artifact_file":"model.joblib"}` o `{"ok":false,"error_code":"training_error","error":"…"}`.
+- **stderr**: logs (no se interpretan).
+- **Código de salida:** `0` si respondió `ok:true/false` con formato válido; ≠0 o salida inválida ⇒ el agente informa `error_code="runner_crashed"`.
+- El modelo se escribe en `output_dir`; el runner **no** conoce `store` ni `meta` (separación de responsabilidades).
+- Si la lease se pierde, el agente mata el subproceso (`SIGKILL`).
+
+---
+
+## 8. Códigos de error normalizados
+
+**Jobs (`error_code`)**: texto estable, el campo `error` ya no es contrato (resuelve H5).
+
+| `error_code` | Cuándo |
+|---|---|
+| `training_error` | El algoritmo lanzó una excepción |
+| `dataset_unavailable` | El worker no pudo materializar el dataset |
+| `artifact_upload_failed` | No se confirmó el nº mínimo de réplicas del artefacto |
+| `runner_crashed` | El subproceso Python terminó mal o con salida inválida |
+| `worker_lost` | Lease expirada con worker `DEAD` y sin reintentos restantes |
+| `max_attempts_exceeded` | Se agotaron los reintentos |
+| `submission_failed` | `meta` no aceptó el envío (equivale al 503 v1) |
+
+**API pública:** sin cambios respecto a FASE1 §4.3. `submission_failed` (503) conserva `job_id`.
+
+**Internos (frontera):** `unauthenticated` (401), `forbidden` (403), `not_leader` (503), `stale_attempt` (409), `stale_incarnation` (409), `job_id_conflict` (409), `job_already_terminal` (409), `blob_conflict` (409), `blob_not_found` (404), `checksum_mismatch` (422), `no_quorum` (503: `meta` sin mayoría; el cliente reintenta).
+
+---
+
+## 9. Qué queda abierto
+
+| # | Pregunta | Bloque |
+|---|---|---|
+| 1 | Valores y justificación de `heartbeat_ms`, `lease_ms`, `max_attempts`, retiro de muertos | 3 |
+| 2 | Lectura de `meta` para inferencia: líder, lease de líder o seguidor | 2 |
+| 3 | Forma exacta de la escritura en 3 `store` y de la promoción/limpieza de huérfanos | 4 |
+| 4 | Representación Python exacta de la respuesta de `GET /jobs` (hoy desconocida: `src/storm/api/schemas.py` no existe; ver dónde viven los modelos de respuesta) | 1, paso 2a |
+| 5 | Si el profesor acepta subir el dataset a `store` y entrenar en subproceso Python | consulta pendiente |
+
+---
+
+## 10. Cómo se probaría o falsaría (resumen)
+
+| Garantía | Dónde se implementa | Invariante | Prueba que la falsaría |
+|---|---|---|---|
+| Un modelo reconocido tiene artefacto registrado | Comando `commit` en `meta` (§5.5) | `Model` existe ⇒ `job.status=SUCCEEDED ∧ artifact registrado` | Matar el líder durante `commit`; tras la elección, comprobar que no hay modelo sin job `SUCCEEDED` ni al revés |
+| Un attempt obsoleto no pisa al actual | Fencing en `meta` (§5.7) | Solo `attempt` actual puede mutar el job | Reasignar un job, hacer que el attempt 1 envíe `commit`: debe ser `409 stale_attempt` |
+| Un solo modelo activo por nombre | Comando `activate`/`commit` en `meta` | `|{m: m.name=n ∧ m.is_active}| ≤ 1` | Dos `activate` concurrentes sobre el mismo nombre |
+| Envío idempotente | `POST /v1/jobs` por `job_id` | Mismo `id` ⇒ un solo job | Repetir el POST tras perder la respuesta (F8, F9) |

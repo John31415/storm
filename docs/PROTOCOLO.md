@@ -135,6 +135,7 @@ Respuesta: `200 {"assignments":[{"job_id","attempt","dataset":{"id","blob_key","
 
 ### 5.4 `POST /v1/jobs/{job_id}/started`
 Cuerpo: `{"node_id","incarnation","attempt","started_at"}`. `PENDING→RUNNING`. Idempotente.
+Para un attempt > 1 sobre un job ya RUNNING es un no-op (200): started_at conserva el primer inicio real.
 
 ### 5.5 `POST /v1/jobs/{job_id}/commit`
 Cuerpo:
@@ -151,7 +152,7 @@ Precondición: `meta` **no** verifica el contenido del blob; el worker solo repo
 Cuerpo: `{"node_id","incarnation","attempt","finished_at","error_code","error"}`. `RUNNING→FAILED` si `attempt` coincide; `409 stale_attempt` si no. Un fallo de un attempt antiguo **no** afecta al actual.
 
 ### 5.7 Reasignación (interna a `meta`, sin endpoint)
-Lease expirada o worker `DEAD` ⇒ `attempt+1`, job vuelve a asignable (`started_at` se limpia). **[Decisión]** `max_attempts` configurable `⟂`; al agotarse → `FAILED` con `error_code="max_attempts_exceeded"`.
+Lease expirada o worker `DEAD` ⇒ `attempt+1`, el job conserva su estado (RUNNING si ya había empezado), con attempt+1 y otro worker; started_at se conserva. **[Decisión]** `max_attempts` configurable `⟂`; al agotarse → `FAILED` con `error_code="max_attempts_exceeded"`.
 **Fencing:** cualquier `started|commit|fail` con `attempt` ≠ actual se rechaza con `409 stale_attempt`. El artefacto se escribe en `models/{job_id}/{attempt}/…`, de modo que dos attempts nunca se pisan.
 
 ---
@@ -195,7 +196,8 @@ Subproceso: `python -m storm.worker.run`.
 | `runner_crashed` | El subproceso Python terminó mal o con salida inválida |
 | `worker_lost` | Lease expirada con worker `DEAD` y sin reintentos restantes |
 | `max_attempts_exceeded` | Se agotaron los reintentos |
-| `submission_failed` | `meta` no aceptó el envío (equivale al 503 v1) |
+
+Si el clúster rechaza el envío no se crea ningún job; el cliente recibe 503 submission_failed (API pública).
 
 **API pública:** sin cambios respecto a FASE1 §4.3. `submission_failed` (503) conserva `job_id`.
 

@@ -1,20 +1,13 @@
 import pytest
 
+from backends import BACKENDS, make_backend
 from storm.application.interfaces.dataset_repository import DatasetAlreadyExists
 from storm.domain.dataset import Dataset, DatasetFormat
-from storm.infrastructure.storage.database import (
-    create_session_factory,
-    create_sqlite_engine,
-)
-from storm.infrastructure.storage.sqlite_dataset_repository import (
-    SqliteDatasetRepository,
-)
 
 
-@pytest.fixture
-def repo():
-    engine = create_sqlite_engine("sqlite://")
-    return SqliteDatasetRepository(create_session_factory(engine))
+@pytest.fixture(params=BACKENDS)
+def repo(request):
+    return make_backend(request.param).datasets
 
 
 def make(name="auto-mpg", **kw) -> Dataset:

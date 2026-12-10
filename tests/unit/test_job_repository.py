@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 from storm.application.interfaces.job_repository import JobAlreadyExists
-from storm.domain.job import Algorithm, Job, JobStatus
+from storm.domain.job import Algorithm, Job, JobErrorCode, JobStatus
 from storm.infrastructure.storage.database import (
     create_session_factory,
     create_sqlite_engine,
@@ -82,3 +82,29 @@ def test_competing_updates_only_one_wins(repo):
 
 def test_update_unknown_job_returns_false(repo):
     assert repo.update_if_status(make().start(), JobStatus.PENDING) is False
+
+
+def test_roundtrip_keeps_cluster_fields(repo):
+    job = make().assign("n1").start().fail("x", error_code=JobErrorCode.WORKER_LOST)
+    repo.add(job)
+    assert repo.get(job.id) == job
+
+
+def test_update_if_status_persists_assignment(repo):
+    job = make()
+    repo.add(job)
+    assert repo.update_if_status(job.assign("n2"), JobStatus.PENDING) is True
+    stored = repo.get(job.id)
+    assert (stored.attempt, stored.worker, stored.status) == (
+        1,
+        "n2",
+        JobStatus.PENDING,
+    )
+
+
+def test_update_if_status_persists_error_code(repo):
+    running = make().assign("n1").start()
+    repo.add(running)
+    failed = running.fail("lost", error_code=JobErrorCode.WORKER_LOST)
+    assert repo.update_if_status(failed, JobStatus.RUNNING) is True
+    assert repo.get(running.id).error_code is JobErrorCode.WORKER_LOST

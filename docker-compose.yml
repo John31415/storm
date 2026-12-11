@@ -1,0 +1,107 @@
+# Clúster STORM de 5 nodos (Fase 2). Cada nodo = un contenedor con 4 procesos
+# independientes (meta, store, worker, api) supervisados por storm-nodeinit.
+#
+# ESTADO DEL BLOQUE 1: meta, store y worker solo responden /healthz (la lógica llega en
+# los Bloques 2-4) y la API corre con STORM_API_BACKEND=fake (estado en memoria, aislado
+# por nodo). Esto valida la infraestructura y la inyección de fallos, no el sistema.
+#
+# Límites por nodo: 2 CPU y 2,5 GB. La suma de topes (12,5 GB) puede superar la RAM libre
+# del host: los topes son máximos, no reservas, pero evita lanzar 5 entrenamientos pesados a la vez.
+name: storm
+
+x-env: &env
+  STORM_META_PEERS: "n1=n1:7001,n2=n2:7001,n3=n3:7001,n4=n4:7001,n5=n5:7001"
+  STORM_STORE_PEERS: "n1=n1:7002,n2=n2:7002,n3=n3:7002,n4=n4:7002,n5=n5:7002"
+  STORM_TOKEN_CLIENT: ${STORM_TOKEN_CLIENT:?define STORM_TOKEN_CLIENT en .env}
+  STORM_TOKEN_WORKER: ${STORM_TOKEN_WORKER:?define STORM_TOKEN_WORKER en .env}
+  STORM_TOKEN_NODE: ${STORM_TOKEN_NODE:?define STORM_TOKEN_NODE en .env}
+  STORM_NODEINIT_RESTART: ${STORM_NODEINIT_RESTART:-never}
+  STORM_DATA_DIR: /data
+  STORM_DATASETS_ROOT: /data/datasets
+  STORM_ARTIFACTS_ROOT: /data/artifacts
+  STORM_DATABASE_URL: sqlite:////data/api/storm.db
+  STORM_API_BACKEND: fake   # TEMPORAL hasta el Bloque 5 (ver docker-compose y storm.api.main)
+
+x-node: &node
+  image: storm:native
+  init: true
+  restart: "no"          # sin reinicio automático: un kill es un fallo real
+  cpus: 2
+  mem_limit: 2560m
+  memswap_limit: 2560m   # sin swap: el límite de memoria es real
+  stop_grace_period: 15s
+  healthcheck:
+    test: ["CMD", "storm-nodeinit", "healthcheck"]
+    interval: 5s
+    timeout: 5s
+    retries: 3
+    start_period: 20s
+
+services:
+  n1:
+    <<: *node
+    build: .
+    hostname: n1
+    environment:
+      <<: *env
+      STORM_NODE_ID: n1
+    volumes:
+      - n1-data:/data
+      - ./datasets:/data/datasets:ro   # temporal: los datasets vendrán de store (Bloques 4-5)
+    ports:
+      - "8001:8000"                  # API del nodo n1
+  n2:
+    <<: *node
+    hostname: n2
+    environment:
+      <<: *env
+      STORM_NODE_ID: n2
+    volumes:
+      - n2-data:/data
+      - ./datasets:/data/datasets:ro   # temporal: los datasets vendrán de store (Bloques 4-5)
+    ports:
+      - "8002:8000"                  # API del nodo n2
+  n3:
+    <<: *node
+    hostname: n3
+    environment:
+      <<: *env
+      STORM_NODE_ID: n3
+    volumes:
+      - n3-data:/data
+      - ./datasets:/data/datasets:ro   # temporal: los datasets vendrán de store (Bloques 4-5)
+    ports:
+      - "8003:8000"                  # API del nodo n3
+  n4:
+    <<: *node
+    hostname: n4
+    environment:
+      <<: *env
+      STORM_NODE_ID: n4
+    volumes:
+      - n4-data:/data
+      - ./datasets:/data/datasets:ro   # temporal: los datasets vendrán de store (Bloques 4-5)
+    ports:
+      - "8004:8000"                  # API del nodo n4
+  n5:
+    <<: *node
+    hostname: n5
+    environment:
+      <<: *env
+      STORM_NODE_ID: n5
+    volumes:
+      - n5-data:/data
+      - ./datasets:/data/datasets:ro   # temporal: los datasets vendrán de store (Bloques 4-5)
+    ports:
+      - "8005:8000"                  # API del nodo n5
+
+volumes:
+  n1-data:
+  n2-data:
+  n3-data:
+  n4-data:
+  n5-data:
+
+networks:
+  default:
+    name: storm-net

@@ -17,6 +17,7 @@ import socket
 from storm.ml.tfidf_logreg import train_tfidf_logreg
 from storm.ml.kmeans import train_kmeans
 from storm.ml.mlp import train_mlp
+from storm.worker.trainer import load_dataset
 
 
 def _datasets_root() -> Path:
@@ -28,15 +29,8 @@ def _artifacts_root() -> Path:
 
 
 def _load_dataset(relative_path: str) -> pd.DataFrame:
-    root = _datasets_root()
-    path = (root / relative_path).resolve()
-    if not path.is_relative_to(root):
-        raise ValueError(f"Ruta fuera de la raíz de datasets: {relative_path}")
-    if not path.is_file():
-        raise FileNotFoundError(relative_path)
-    if path.suffix.lower() == ".jsonl":
-        return pd.read_json(path, lines=True)
-    return pd.read_csv(path)
+    # La carga vive en storm.worker.trainer, compartida con el runner de la Fase 2.
+    return load_dataset(_datasets_root(), relative_path)
 
 
 def _train_and_persist(payload: dict[str, Any], trainer) -> dict[str, Any]:

@@ -23,7 +23,7 @@ x-env: &env
   STORM_API_BACKEND: fake   # TEMPORAL hasta el Bloque 5 (ver docker-compose y storm.api.main)
 
 x-node: &node
-  image: storm:native
+  image: ${STORM_IMAGE:-storm:native}
   init: true
   restart: "no"          # sin reinicio automático: un kill es un fallo real
   cpus: 2
@@ -40,7 +40,6 @@ x-node: &node
 services:
   n1:
     <<: *node
-    build: .
     hostname: n1
     environment:
       <<: *env

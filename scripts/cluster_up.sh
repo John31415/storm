@@ -1,15 +1,28 @@
 #!/usr/bin/env bash
 # Levanta el clúster STORM de 5 nodos (Fase 2) desde contenedores nuevos.
+# NO construye la imagen: solo comprueba que exista (como hacía el script de la Fase 1).
 # Conserva los volúmenes (estado de cada nodo). Para empezar de cero: cluster_down.sh --volumes
-# Uso: bash scripts/cluster_up.sh
+# Uso: bash scripts/cluster_up.sh [--build]
+#   --build   construye la imagen antes de arrancar (equivale a scripts/build_image.sh)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+IMAGE="${STORM_IMAGE:-storm:native}"
+export STORM_IMAGE="$IMAGE"
 NODES=(n1 n2 n3 n4 n5)
 log() { echo "[$(date +%T)] $*"; }
 
 command -v docker >/dev/null || { echo "ERROR: docker no está instalado"; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "ERROR: falta el plugin 'docker compose'"; exit 1; }
 [ -d datasets ] || { echo "ERROR: falta la carpeta datasets/ (ver docs/DATASETS.md)"; exit 1; }
+
+if [ "${1:-}" = "--build" ]; then
+  bash scripts/build_image.sh
+fi
+docker image inspect "$IMAGE" >/dev/null 2>&1 || {
+  echo "ERROR: no existe la imagen $IMAGE."
+  echo "Constrúyela una sola vez con:  bash scripts/build_image.sh   (puede tardar con red lenta)"
+  exit 1
+}
 
 if [ ! -f .env ]; then
   log "Creando .env con tokens aleatorios (no se versiona)"
@@ -22,9 +35,6 @@ if [ ! -f .env ]; then
   } > .env
   chmod 600 .env
 fi
-
-log "Construyendo la imagen storm:native (la primera vez tarda varios minutos)"
-docker compose build n1
 
 log "Eliminando contenedores previos (los volúmenes se conservan)"
 docker compose down --remove-orphans >/dev/null 2>&1 || true

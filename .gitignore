@@ -238,3 +238,6 @@ data/
 
 # Evidencia experimental: los logs de experiments/ si se versionan
 !experiments/**/*.log
+
+# Go
+/bin/

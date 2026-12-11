@@ -9,7 +9,7 @@ target="$1"; shift
 after=5
 if [ "${1:-}" = "--after" ]; then after="${2:?falta el valor de --after}"; fi
 parse_target "$target"
-kill_target
+kill_target || log "AVISO: $target ya estaba caído; se omite el kill y se continúa con el arranque"
 log "Esperando ${after}s con el fallo activo"
 sleep "$after"
 start_target

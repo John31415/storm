@@ -23,7 +23,7 @@ for n in "${NODES[@]}"; do
   for part in storm-partA storm-partB; do
     if [[ "$current" == *" $part "* ]]; then docker network disconnect "$part" "$id"; fi
   done
-  if docker image inspect "$NETEM_IMAGE" >/dev/null 2>&1; then netem_clear "$n"; fi
+  netem_clear "$n"
 done
 docker network rm storm-partA storm-partB >/dev/null 2>&1 || true
 log "Comunicación restablecida"

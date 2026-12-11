@@ -57,9 +57,10 @@ health_ok() {
 }
 
 show_health() {
-  local n="$1"
+  local n="$1" out
   echo "--- salud de $n"
-  docker compose exec -T "$n" storm-nodeinit healthcheck 2>&1 | sed 's/^/    /' || echo "    (nodo no accesible)"
+  out=$(docker compose exec -T "$n" storm-nodeinit healthcheck 2>&1 || true)
+  if [ -z "$out" ]; then echo "    (sin respuesta)"; else echo "    ${out//$'\n'/$'\n'    }"; fi
 }
 
 # wait_healthy <nodo> [proceso] [timeout_s]: imprime los segundos que tardó; 1 si expira.
@@ -73,11 +74,10 @@ wait_healthy() {
   echo $(( $(date +%s) - t0 ))
 }
 
-kill_target() {  # usa NODE y PROC
+kill_target() {  # usa NODE y PROC; devuelve != 0 si no pudo matarlo (p. ej. ya estaba caído)
   if [ -n "$PROC" ]; then
     trigger "kill -9 $NODE:$PROC"
-    docker compose exec -T "$NODE" sh -c "kill -9 \"\$(cat /run/storm/${PROC}.pid)\"" \
-      || die "no se pudo matar $NODE:$PROC (¿ya estaba caído? mira scripts/faults/status.sh)"
+    docker compose exec -T "$NODE" sh -c "kill -9 \"\$(cat /run/storm/${PROC}.pid)\"" 2>/dev/null
   else
     trigger "docker kill $NODE"
     docker kill "$(ctr "$NODE")" >/dev/null
@@ -98,23 +98,51 @@ start_target() {  # usa NODE y PROC
 nets_of() { docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$1"; }
 
 # --- netem (retraso y pérdida) -----------------------------------------------------------------
+# Dos formas de ejecutar `tc` dentro del espacio de red de un nodo, sin dar privilegios al nodo:
+#   host    sudo nsenter -t <pid-del-contenedor> -n tc ...     (usa el `tc` de tu host; sin imágenes)
+#   image   contenedor auxiliar storm-netem con --net=container:<nodo> y NET_ADMIN
+# STORM_NETEM_MODE=host|image|auto (auto: host si existen `tc` y `nsenter`, si no image).
+FAULT_STATE="${TMPDIR:-/tmp}/storm-faults"
+
+netem_backend() {
+  case "${STORM_NETEM_MODE:-auto}" in
+    host|image) echo "$STORM_NETEM_MODE" ;;
+    *) if command -v tc >/dev/null 2>&1 && command -v nsenter >/dev/null 2>&1; then echo host; else echo image; fi ;;
+  esac
+}
+
 ensure_netem_image() {
   docker image inspect "$NETEM_IMAGE" >/dev/null 2>&1 && return 0
   log "Construyendo la imagen auxiliar $NETEM_IMAGE (una sola vez, ~10 MB)"
   docker build -q -t "$NETEM_IMAGE" -f scripts/faults/Dockerfile.netem scripts/faults >/dev/null \
-    || die "no se pudo construir $NETEM_IMAGE (necesita bajar alpine y iproute2-tc)"
+    || die "no se pudo construir $NETEM_IMAGE (necesita alpine y iproute2-tc). Alternativa sin imágenes: STORM_NETEM_MODE=host (requiere tc y nsenter en el host)"
 }
 
-# netem_run <nodo> <argumentos de tc...>: ejecuta tc en el espacio de red del nodo.
+# netem_run <nodo> <argumentos de tc...>
 netem_run() {
-  local node="$1"; shift
-  docker run --rm --network "container:$(ctr "$node")" --cap-add NET_ADMIN "$NETEM_IMAGE" tc "$@"
+  local node="$1" pid sudo_cmd=()
+  shift
+  if [ "$(netem_backend)" = host ]; then
+    pid=$(docker inspect -f '{{.State.Pid}}' "$(ctr "$node")")
+    [ "$pid" != 0 ] || die "el nodo $node no está en ejecución"
+    [ "$(id -u)" = 0 ] || sudo_cmd=(sudo)
+    "${sudo_cmd[@]}" nsenter -t "$pid" -n tc "$@"
+  else
+    ensure_netem_image
+    docker run --rm --network "container:$(ctr "$node")" --cap-add NET_ADMIN "$NETEM_IMAGE" tc "$@"
+  fi
 }
 
 netem_set() {  # <nodo> <parámetros de netem, p. ej. "delay 200ms loss 10%">
-  ensure_netem_image
   # shellcheck disable=SC2086
-  netem_run "$1" qdisc replace dev eth0 root netem $2 || die "tc falló: ¿está cargado el módulo? prueba: sudo modprobe sch_netem"
+  netem_run "$1" qdisc replace dev eth0 root netem $2 \
+    || die "tc falló (¿módulo cargado? prueba: sudo modprobe sch_netem)"
+  mkdir -p "$FAULT_STATE" && touch "$FAULT_STATE/netem-$1"
 }
 
-netem_clear() { ensure_netem_image; netem_run "$1" qdisc del dev eth0 root 2>/dev/null || true; }
+# Solo deshace si este conjunto de scripts aplicó netem antes: no pide sudo ni imágenes en vano.
+netem_clear() {
+  [ -e "$FAULT_STATE/netem-$1" ] || return 0
+  netem_run "$1" qdisc del dev eth0 root 2>/dev/null || true
+  rm -f "$FAULT_STATE/netem-$1"
+}

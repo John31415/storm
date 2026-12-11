@@ -6,6 +6,7 @@
 # Uso: bash scripts/faults/f3_slow.sh <nodo> cpu|delay|freeze [valor]
 #      bash scripts/faults/f3_slow.sh <nodo> --undo      (revierte las tres formas)
 # `delay` y la pérdida de f4_loss.sh comparten el mismo qdisc: aplicar uno sustituye al otro.
+# `delay` usa `sudo nsenter ... tc` del host (o la imagen storm-netem); ver STORM_NETEM_MODE en lib.sh.
 source "$(dirname "$0")/lib.sh"
 covers "F3 (Slow node)"
 [ $# -ge 2 ] || die "uso: f3_slow.sh <nodo> cpu|delay|freeze [valor]  |  <nodo> --undo"

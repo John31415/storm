@@ -8,6 +8,6 @@ covers "F1 (Single process crash; sin <proceso>, caída de nodo completo)"
 [ $# -eq 1 ] || die "uso: f1_kill.sh <nodo>[:<proceso>]"
 parse_target "$1"
 show_health "$NODE"
-kill_target
+kill_target || die "no se pudo matar $1 (¿ya estaba caído? mira scripts/faults/status.sh)"
 sleep 1
 show_health "$NODE"

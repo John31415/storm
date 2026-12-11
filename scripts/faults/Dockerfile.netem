@@ -1,0 +1,4 @@
+# Imagen auxiliar para inyectar retraso y pérdida de red (tc netem) en el espacio de red de
+# un nodo, sin dar privilegios a los nodos. Se construye una sola vez.
+FROM alpine:3.20
+RUN apk add --no-cache iproute2-tc

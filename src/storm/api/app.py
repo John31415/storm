@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI
 
 from storm.api.errors import register_error_handlers
@@ -48,6 +50,14 @@ def create_app(
     datasets = DatasetService(cluster.datasets, settings.datasets_root)
 
     app = FastAPI(title="STORM")
+    node_id = os.environ.get("STORM_NODE_ID", "")
+
+    # Sondeo de vida del proceso (lo usa `storm-nodeinit healthcheck`). No forma parte
+    # del contrato v1: queda fuera del OpenAPI. Solo prueba que el proceso atiende HTTP.
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        return {"status": "ok", "component": "api", "node_id": node_id}
+
     app.state.dataset_service = datasets
     app.state.model_service = ModelService(cluster.models, cluster.jobs)
     app.state.job_service = JobService(cluster.jobs, datasets)

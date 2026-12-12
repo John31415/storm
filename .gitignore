@@ -241,3 +241,5 @@ data/
 
 # Go
 /bin/
+# Paquetes de contexto para los chats de cada bloque
+bloque*_codigo.txt

@@ -4,7 +4,7 @@
 
 Plataforma distribuida para entrenar y servir modelos de aprendizaje automático.
 
-**Estado:** Fase 1 (prototipo sobre Ray, contrato observable congelado). La Fase 2 sustituirá Ray por mecanismos distribuidos propios.
+**Estado**: Fase 2 en curso (rediseño nativo en Go, rama native-go-runtime). La Fase 1, con Ray, se conserva en la rama ray-prototype.
 
 ## Qué hace
 
@@ -24,10 +24,10 @@ Algoritmos: `linear_regression`, `tfidf_logreg`, `kmeans` y `mlp`.
 Requisitos: Docker y los datasets del profesor en `datasets/` (no se versionan).
 
 ```bash
-docker build -t storm:0.3 .       # solo la primera vez
-bash scripts/cluster_up.sh        # head, 2 workers y API
-curl http://127.0.0.1:8000/workers
-bash scripts/cluster_down.sh      # elimina los contenedores; no borra datos
+bash scripts/build_image.sh      # solo la primera vez; con red lenta puede tardar
+bash scripts/cluster_up.sh       # 5 nodos con meta, store, worker y api
+curl http://127.0.0.1:8001/healthz
+bash scripts/cluster_down.sh     # elimina contenedores; conserva volúmenes
 ```
 
 Los pasos manuales, la operación diaria y los problemas conocidos están en `docs/GUIA_DOCKER_FASE_1.md`.
@@ -49,9 +49,8 @@ El contrato exportado está en `docs/openapi-fase1.json`.
 ## Tests
 
 ```bash
-uv sync
-uv run pytest tests/unit -q                    # unitarios
-uv run pytest tests/integration tests/e2e -q   # arrancan un Ray local
+uv run pytest tests/unit -q
+go test -race ./...
 ```
 
 ## Documentación

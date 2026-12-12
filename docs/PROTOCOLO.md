@@ -13,7 +13,7 @@ Regla (m00 §3): **ID lógico ≠ PID ≠ dirección**. Un PID nunca viaja en el
 | Identidad | Forma | Quién la genera | Propósito |
 |---|---|---|---|
 | `node_id` | `n1`…`n5`, fijo por configuración | Operador (`STORM_NODE_ID`) | Identifica el nodo lógico. Un worker por nodo ⇒ `worker == node_id` |
-| `addr` | `host:puerto` por proceso | Configuración (`STORM_PEERS`) | Dónde intentar *ahora*. Puede cambiar sin cambiar `node_id` |
+| `addr` | `host:puerto` por proceso | Configuración (`STORM_META_PEERS` o `STORM_STORE_PEERS`) | Dónde intentar *ahora*. Puede cambiar sin cambiar `node_id` |
 | `incarnation` | entero ≥ 1, creciente por `node_id` | **`meta`** al aceptar `register` (contador confirmado por Raft) | Distinguir la instancia actual de un worker de otra anterior (m05 §23). Evita persistencia local del contador |
 | `job_id` | UUIDv4 | **El cliente (`api`)** | Clave de idempotencia de `POST /v1/jobs` |
 | `attempt` | entero ≥ 1 | `meta` al (re)asignar | Token de fencing: `(job_id, attempt)` |
@@ -54,6 +54,8 @@ Cabecera: `Authorization: Bearer <token>`. Un token por rol, de entorno:
 **Logs estructurados (JSON, una línea):** campos mínimos `ts`, `level`, `node_id`, `component` (`meta|store|worker|api|nodeinit`), `event`, `request_id`; cuando existan: `job_id`, `attempt`, `term`, `peer`, `error_code`.
 
 **Timeouts y plazos:** todos configurables por entorno. Los valores por defecto se **justifican en el bloque que los usa** (3: lease y heartbeat; 2: elección Raft). Hasta entonces, cualquier número del documento es provisional y está marcado `⟂`.
+
+**Sondeo de vida:** todo proceso Go responde GET /healthz sin autenticación. Solo prueba que el proceso está vivo y atiende HTTP. Puertos por nodo: meta 7001, store 7002, worker 7003, API 8000.
 
 ---
 

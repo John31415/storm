@@ -16,7 +16,7 @@ La Fase 1 sigue intacta en la rama `ray-prototype` (`ad0935a`). `main` no se toc
 | `nodeinit`: supervisor con PID, directorio de control y apagado ordenado | `06336f3` | 16 tests con procesos reales; 10 repeticiones con `-race` |
 | `/healthz` y `create_node_app` en la API | `8e0d100` | tests |
 | Imagen multi-etapa, compose de 5 nodos, `cluster_up.sh`, `build_image.sh` | `2247c9b`, `7e57bb7` | **construida y levantada: 5 nodos sanos** |
-| Scripts de fallo F1, F2, F3, F4, F5, F6, F7, F16 | `491472e`, `bcc900a` | F1, F2, F3 (congelado), F5, F6, F7 observados en el clúster |
+| Scripts de fallo F1, F2, F3, F4, F5, F6, F7, F16 | `491472e`, `bcc900a` | F1, F2, F3 (congelado), F4, F5, F6, F7 observados en el clúster |
 
 Métricas: **63 tests Go en 9 paquetes** (~1 580 líneas de código y ~1 230 de tests) y **316 tests Python**.
 
@@ -41,7 +41,7 @@ Métricas: **63 tests Go en 9 paquetes** (~1 580 líneas de código y ~1 230 de 
 | D1 | **Ninguna garantía distribuida está implementada en Go todavía.** `meta`, `store` y `worker` son esqueletos | Bloques 2-4 |
 | D2 | `POST /v1/jobs` idempotente por `job_id` (mismo id y cuerpo ⇒ 200; cuerpo distinto ⇒ 409 `job_id_conflict`) está en el protocolo, pero el simulador responde error | Bloque 2 |
 | D3 | Subida del dataset a `store` al registrarlo (supuesto b) sin implementar; `datasets/` sigue montado en cada nodo | Bloques 4-5 |
-| D4 | F4 no demostrado (falta `tc -s qdisc show`); F4 y retraso de F3 solo afectan al tráfico saliente | Bloque 6 |
+| D4 | F4 y el retraso de F3 solo degradan el tráfico que SALE de `eth0`; el que entra al nodo no se ve afectado | Bloque 6 |
 | D5 | F16 mide la API y el simulador, no workers | Bloque 3 |
 | D6 | `training_tasks.py` y `task_registry.py` son código muerto en producción | Bloque 3 |
 | D7 | `scripts/huerfanos.py` y `docs/GUIA_DOCKER_FASE_1.md` describen la Fase 1 | Bloque 7 |

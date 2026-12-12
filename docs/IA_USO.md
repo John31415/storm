@@ -20,10 +20,10 @@ ai_use:
       verification:
         - 316 tests Python y 63 tests Go, estos últimos con -race y repetidos
         - tests de contrato ejecutados contra dos implementaciones (SQLite y FakeCluster)
-        - clúster de 5 nodos levantado en Docker y fallos F1, F2, F3 (congelado), F5, F6 y F7 observados a mano
+        - clúster de 5 nodos levantado en Docker y fallos F1, F2, F3 (congelado), F4, F5, F6 y F7 observados a mano
         - shellcheck sobre los scripts de fallo
         - revisión manual del código y de los documentos generados
       known_limits:
         - parte de los scripts se validó con un docker simulado, no con el real
-        - F4 aplicado pero no demostrado con tc -s qdisc show
+        - F4 y el retraso de F3 solo actúan sobre el tráfico saliente
 ```

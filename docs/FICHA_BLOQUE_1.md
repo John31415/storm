@@ -32,7 +32,7 @@ Etiquetas: **[Probado]** hay un test que lo comprueba; **[Observado]** lo vi en 
 | F3 congelado | `docker pause n1`: el nodo queda `paused`, ni responde ni cae | `f3_slow.sh n1 freeze` |
 | F5 | `n4` aislado: `n1→n4` y `n4→n1` no alcanzan; el heal lo reconecta | `f5_partition.sh`, `f7_heal.sh` |
 | F6 | `[n1,n2] \| [n3,n4,n5]`: `n1→n2` y `n3→n4` alcanzan; `n1→n3`, `n3→n1`, `n5→n2` no; tras el heal todo alcanza | `f6_partition.sh`, `f7_heal.sh` |
-| F4 | Aplicado con `tc netem` desde el host; **no demostrado** que pierde paquetes (TCP lo oculta como latencia) | pendiente: `tc -s qdisc show dev eth0` |
+| F4 | `tc netem loss 40%` en `eth0` de `n3`; con 30 peticiones salientes el qdisc contó 70 paquetes descartados frente a 129 enviados (≈35 %), y las 30 peticiones tardaron ~44 s por las retransmisiones de TCP | `tc -s qdisc show dev eth0` (11 dic, 21:14) |
 
 ## 3. Predicciones para el sistema final (sin verificar; se contrastan en los Bloques 2 a 6)
 

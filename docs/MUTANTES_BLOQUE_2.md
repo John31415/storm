@@ -18,4 +18,21 @@ Método: se aplica **un** cambio a `internal/raft/node.go`, se ejecuta `go test 
 
 - **Defecto de arnés encontrado al hacer esto.** Al detectar una violación dentro de un evento de un nodo (`checkSend`, `onApply`), el volcado llamaba a `Inspect()` sobre ese mismo nodo con su cerrojo tomado ⇒ autobloqueo. Corregido con `violationInNode`; verificado con M1 en los tests de clúster.
 - Nueve mutantes no agotan los fallos posibles: cubren las reglas que el diseño marca como finas, no todas las líneas.
-- Pendientes de mutar cuando existan: el WAL (`FileStorage`) y el transporte HTTP.
+- Pendiente de mutar cuando exista: el transporte HTTP.
+
+
+## WAL (`internal/raft/wal.go`), verificado el 12 dic 2026
+
+Se ejecutó `go test -run WAL ./internal/raft/` tras cada cambio; el original se restauró y se comprobó byte a byte.
+
+| # | Mutante | Lo detecta |
+|---|---|---|
+| W1 | Cualquier `pcrc` malo se toma por cola rota | `TestWALBitFlipBeforeLastRecordRefusesToStart` |
+| W2 | Un `len` dañado (`hcrc` malo) se toma por cola rota | `TestWALBitFlipBeforeLastRecordRefusesToStart`, `TestWALLastRecordDamage`, `TestWALZeroAndGarbageTail` |
+| W3 | `Save` no escribe el registro de truncado | `TestWALRoundTripAndTruncate`, `TestChaosWithFileWAL` |
+| W4 | `replay` no exige índices contiguos | `TestWALReplayRejectsStructuralDamage` |
+| W5 | No se trunca el fichero al descartar la cola | `TestWALTornTailEveryCut` |
+| W6 | No se comprueba el conjunto de pares | `TestWALRefusesDifferentPeerSetOrNode` |
+| W7 | `Save` no valida que el mandato no baje | `TestWALSaveRejectsBadArgumentsWithoutTouchingTheFile` |
+
+**No mutables con tests de proceso (límite declarado):** quitar el `fsync` de `Save` o el `fsync` del directorio al crear el fichero. Ver RAFT.md §5.

@@ -108,34 +108,42 @@ func (n *Node) Stop()
 
 ## 5. Formato del WAL y recuperación
 
-Un solo fichero `meta.wal` en `STORM_DATA_DIR/meta/`, solo se añade al final. Registro:
+Un solo fichero `meta.wal` en `STORM_DATA_DIR/meta/`, solo se añade al final. Registro (**formato v1, enmendado en el entregable 3**: dos CRC en vez de uno, ver abajo):
 
 ```
-+---------+---------+------+-----------+
-| len u32 | crc u32 | type | payload   |      little endian
-+---------+---------+------+-----------+
-len = 1 + len(payload)  (type + payload; len >= 1)
-crc = CRC-32C (hash/crc32, Castagnoli) sobre type || payload
++---------+----------+----------+------+-----------+
+| len u32 | hcrc u32 | pcrc u32 | type | payload   |      little endian
++---------+----------+----------+------+-----------+
+len  = 1 + len(payload)           (type + payload; len >= 1)
+hcrc = CRC-32C(len, 4 bytes)      protege el campo len
+pcrc = CRC-32C(type || payload)   (hash/crc32, Castagnoli)
 ```
 
 | type | Registro | Payload |
 |---|---|---|
-| 1 | Cabecera | magia `STORMWAL`, versión, `node_id`, pares |
+| 1 | Cabecera | magia `STORMWAL`, versión, `node_id`, pares ordenados |
 | 2 | Estado duro | `term u64`, `votedFor` (cadena, vacía = nadie) |
 | 3 | Entrada | `index u64`, `term u64`, `kind u8` (0 no-op, 1 comando), `data` |
 | 4 | Truncado | `fromIndex u64`: descarta las entradas con índice ≥ `fromIndex` |
 
-**Escritura.** Un `Save` serializa **todos** sus registros en un único buffer, hace un `write` y un `fsync`. Orden dentro del lote: truncado, entradas, estado duro. **[Decisión]** El truncado es un registro más (solo se añade al final): evita `ftruncate` de la parte confirmada del fichero. Coste: el fichero crece con basura sin snapshots; aceptable para los experimentos de este proyecto (**[Suposición]** del orden de miles de entradas; se declara en DECISIONES si se recorta el entregable 8). Al crear el fichero se hace `fsync` también del directorio padre.
+**Escritura [Hecho, `internal/raft/wal.go`].** Un `Save` serializa **todos** sus registros en un único buffer, hace un `write` y un `fsync`. Orden dentro del lote: truncado, entradas, estado duro. Un `Save` sin cambios no hace `fsync`. Los argumentos inválidos (hueco de índices, truncado fuera de rango, mandato que baja) se rechazan **sin tocar el fichero**; un fallo de E/S deja el almacenamiento inutilizable y el nodo se detiene (§3). El truncado es un registro más (solo se añade al final), lo que evita `ftruncate` de la parte confirmada. Coste: el fichero crece con basura sin snapshots. Al crear el fichero se hace `fsync` del fichero **y** del directorio padre. Un fichero sin cabecera durable (caída durante la creación) se reinicia: la cabecera precede a cualquier `Save`, así que no se había confirmado nada.
 
-**Reapertura (`Load`).** Se leen registros en orden y se reconstruye el log (aplicando truncados). Reglas, en este orden:
+**Reapertura (`OpenFileStorage`).** Se leen los registros en orden y se reconstruye el log (aplicando truncados). Reglas, en este orden:
 
-1. Registro completo, CRC válido, índice = último+1 (o tras un truncado) ⇒ se aplica.
-2. **Cola rota:** el primer registro inválido se trata como cola dañada **solo si** (a) falta parte de él (cabecera o payload cortados por el EOF), o (b) su `len` declarado termina **exactamente** en el EOF y el CRC falla, o (c) desde ese punto hasta el EOF todo son ceros. Se **trunca el fichero** en el inicio de ese registro (`ftruncate` + `fsync`), se registra `wal_tail_truncated` con el número de bytes descartados y se continúa.
-3. **Corrupción en medio:** registro con CRC inválido que **no** cumple (a)–(c) (hay bytes válidos después), hueco de índices o tipo desconocido ⇒ `Load` devuelve error `wal_corrupt` y el proceso **no arranca**.
+1. Registro completo, con `hcrc` y `pcrc` válidos y coherente con lo anterior (índice = último+1, mandatos que no bajan, cabecera primero y única) ⇒ se aplica.
+2. **Cola rota ⇒ se descarta** (`ftruncate` + `fsync`, se registra `wal_tail_truncated` con los bytes descartados). Solo en estos cuatro casos, todos al final del fichero: (a) quedan menos de 12 bytes (cabecera cortada); (b) `hcrc` válido y el payload llega más allá del EOF; (c) `pcrc` inválido **y** el registro termina exactamente en el EOF; (d) `hcrc` inválido pero desde ahí hasta el EOF todo son ceros (relleno al extender el fichero).
+3. **Todo lo demás ⇒ `wal_corrupt` y el proceso no arranca:** `hcrc` inválido sin ser ceros, `len` implausible (0 o > 8 MiB), `pcrc` inválido con más bytes detrás, hueco o repetición de índices, mandato que baja, tipo desconocido, cabecera repetida o ausente. Un WAL de otro `node_id` u otro conjunto de pares ⇒ `wal_peer_set_mismatch`.
 
-**Por qué esa frontera [Decisión].** Con `fsync` antes de responder, lo que puede estar a medio escribir al caer es solo lo **no confirmado**, siempre al final; descartarlo es seguro (nadie contó con ello). Descartar un registro del medio, en cambio, tiraría entradas que pudieron estar en un quórum. Un nodo con su WAL roto en medio debe reconstruirse desde cero **y** volver como réplica vacía; eso exige cambios de membresía, fuera de alcance. Falla en vez de mentir.
+**Por qué esa frontera [Decisión].** Con `fsync` antes de responder, lo que puede estar a medio escribir al caer es solo lo **no confirmado**, siempre al final; descartarlo es seguro (nadie contó con ello). Descartar un registro del medio tiraría entradas que pudieron estar en un quórum. Falla en vez de mentir.
 
-**Tests de recuperación (entregable 3):** reabrir y obtener el mismo estado; cola cortada en cada desplazamiento posible dentro del último registro (bucle sobre todos los cortes); CRC mal en el último registro con `len` correcto; cola de ceros; bit volteado en un registro intermedio ⇒ `wal_corrupt`; truncado + reescritura de entradas; `currentTerm`/`votedFor` persistidos tras reabrir; peer set distinto.
+**Enmienda: por qué dos CRC.** El diseño inicial tenía un solo CRC sobre `type || payload`. Al escribir la regla de recuperación se vio el defecto: un bit volteado en el campo `len` de un registro **intermedio** que lo haga sobrepasar el EOF es indistinguible de una cola cortada, y se descartarían en silencio todas las entradas posteriores, quizá confirmadas. `hcrc` protege `len` aparte: si no cuadra y no son ceros, se rechaza. Verificado exhaustivamente: `TestWALBitFlipBeforeLastRecordRefusesToStart` voltea un bit en **cada** byte anterior al último registro y exige rechazo.
+
+**Límites honestos del WAL.**
+- **Conservador en el último registro:** un `len`/`hcrc` dañado, o basura no nula con forma de cabecera al final, se **rechaza** aunque pudiera ser una cola rota. Es mejor no arrancar que adivinar. *Consecuencia:* una réplica con `wal_corrupt` queda fuera hasta que se reconstruya, y sin cambios de membresía (fuera de alcance) cuenta como un fallo **permanente** de uno de los cinco nodos durante el experimento; el presupuesto de dos fallos simultáneos se reduce a uno.
+- **`fsync` no es verificable en un test de proceso:** quitar el `fsync` no rompe ningún test, porque la caché de página sobrevive a la caída del proceso. Solo se protege por revisión, por el contador `Syncs()` y por la medida de latencia (`TestWALFsyncLatencyReport`: si la mediana de `Save` es de decenas de µs, el disco **no** sincroniza). Una prueba real exige cortar la energía; no se hace.
+- Sin bloqueo de fichero: dos procesos sobre el mismo directorio corromperían el WAL. `nodeinit` mata el grupo de procesos antes de reiniciar; no se verifica aquí.
+
+**Tests de recuperación [Hecho]:** `TestWALRoundTripAndTruncate`, `TestWALTornTailEveryCut` (corte en **cada** desplazamiento del fichero; luego se vuelve a escribir y reabrir), `TestWALBitFlipBeforeLastRecordRefusesToStart`, `TestWALLastRecordDamage`, `TestWALZeroAndGarbageTail`, `TestWALRefusesDifferentPeerSetOrNode`, `TestWALReplayRejectsStructuralDamage`, `TestWALSaveRejectsBadArgumentsWithoutTouchingTheFile`, `TestNodeVoteSurvivesRestartOnFileWAL` y, sobre ficheros reales en el clúster simulado, `TestRestartRecoversWithFileWAL` y `TestChaosWithFileWAL`.
 
 ---
 

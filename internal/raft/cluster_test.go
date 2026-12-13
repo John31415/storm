@@ -3,6 +3,7 @@ package raft_test
 import (
 	"fmt"
 	"math/rand"
+	"path/filepath"
 	"sort"
 	"testing"
 	"time"
@@ -399,5 +400,63 @@ func TestFailoverTimeDistribution(t *testing.T) {
 	// Nota: «estable» incluye que la mayoría reconozca al líder y que su no-op esté confirmado.
 	if med > time.Second || max > 3*time.Second {
 		t.Fatalf("la predicción de RAFT.md §6 no se cumple: mediana=%v (<=1s) max=%v (<=3s)", med, max)
+	}
+}
+
+// --- los mismos escenarios, con el WAL en ficheros reales ----------------------
+
+func fileCluster(t *testing.T, seed int64, link simnet.LinkConfig, check int) *raftsim.Cluster {
+	root := t.TempDir()
+	peers := []string{"n1", "n2", "n3", "n4", "n5"}
+	return raftsim.NewCluster(t, raftsim.Options{Seed: seed, Link: link, CheckEvery: check,
+		NewStore: func(id string) (raft.DurableView, error) {
+			return raft.OpenFileStorage(filepath.Join(root, id), id, peers, nil)
+		}})
+}
+
+func TestRestartRecoversWithFileWAL(t *testing.T) {
+	if testing.Short() {
+		t.Skip("usa ficheros y fsync reales")
+	}
+	for _, seed := range seeds(4) {
+		c := fileCluster(t, seed, calm, 1)
+		c.WaitLeader(10 * time.Second)
+		for i := 0; i < 3; i++ {
+			proposeUntilAcked(t, c, fmt.Sprintf("antes-%d", i), 5*time.Second)
+		}
+		termBefore := c.Nodes[c.Leader()].Inspect().Term
+		for _, id := range c.IDs {
+			c.Crash(id)
+		}
+		c.Run(time.Second)
+		for _, id := range c.IDs {
+			c.Restart(id) // reabre cada WAL desde disco
+		}
+		l := c.WaitLeader(20 * time.Second)
+		if in := c.Nodes[l].Inspect(); in.Term <= termBefore {
+			t.Fatalf("[seed %d] el mandato no creció tras reiniciar todo: %d -> %d", seed, termBefore, in.Term)
+		}
+		proposeUntilAcked(t, c, "despues", 5*time.Second)
+		c.Run(2 * time.Second)
+		for _, id := range c.IDs {
+			for _, d := range []string{"antes-0", "antes-1", "antes-2", "despues"} {
+				if !c.SMs[id].Has(d) {
+					t.Fatalf("[seed %d] %s perdió %q tras reiniciar todo con WAL en fichero", seed, id, d)
+				}
+			}
+		}
+	}
+}
+
+func TestChaosWithFileWAL(t *testing.T) {
+	if testing.Short() {
+		t.Skip("usa ficheros y fsync reales")
+	}
+	for _, seed := range seeds(3) {
+		seed := seed
+		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
+			link := simnet.LinkConfig{Latency: time.Millisecond, Jitter: 8 * time.Millisecond, Loss: 0.05, Duplicate: 0.05}
+			chaos(t, fileCluster(t, seed, link, 5), seed, 12*time.Second)
+		})
 	}
 }

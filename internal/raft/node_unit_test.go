@@ -40,11 +40,11 @@ type unit struct {
 	n   *Node
 	clk *clock.Manual
 	tr  *stubTransport
-	st  *MemStorage
+	st  DurableView
 	sm  *nopSM
 }
 
-func newUnit(t *testing.T, st *MemStorage) *unit {
+func newUnit(t *testing.T, st DurableView) *unit {
 	t.Helper()
 	clk := clock.NewManual(time.Unix(0, 0))
 	tr := &stubTransport{}

@@ -26,6 +26,9 @@ type Options struct {
 	Link       simnet.LinkConfig
 	CheckEvery int // cada cuántos pasos de 1 ms corre el comprobador (1 = siempre)
 	Tune       func(*raft.Config)
+	// NewStore abre el almacenamiento de una réplica (se llama al crear y en cada
+	// Restart). Si es nil se usa MemStorage, que conserva lo durable entre reinicios.
+	NewStore func(id string) (raft.DurableView, error)
 }
 
 // Applied es lo que una réplica aplicó a su máquina de estados.
@@ -67,7 +70,7 @@ type Cluster struct {
 	Net    *simnet.Network
 	IDs    []string
 	Nodes  map[string]*raft.Node
-	Stores map[string]*raft.MemStorage
+	Stores map[string]raft.DurableView
 	SMs    map[string]*RecSM
 	Down   map[string]bool
 
@@ -106,7 +109,7 @@ func NewCluster(t testing.TB, o Options) *Cluster {
 	c := &Cluster{
 		T: t, Seed: o.Seed, Clk: clk, opts: o,
 		Net:   simnet.New(clk, o.Seed, o.Link),
-		Nodes: map[string]*raft.Node{}, Stores: map[string]*raft.MemStorage{},
+		Nodes: map[string]*raft.Node{}, Stores: map[string]raft.DurableView{},
 		SMs: map[string]*RecSM{}, Down: map[string]bool{}, restarts: map[string]int{},
 		chk: newChecker(),
 	}
@@ -115,7 +118,7 @@ func NewCluster(t testing.TB, o Options) *Cluster {
 	}
 	for _, id := range c.IDs {
 		id := id
-		c.Stores[id] = raft.NewMemStorage()
+		c.Stores[id] = c.openStore(id)
 		c.Net.Register(id, func(from string, msg any) {
 			var m raft.Message
 			if err := json.Unmarshal(msg.([]byte), &m); err != nil {
@@ -126,6 +129,20 @@ func NewCluster(t testing.TB, o Options) *Cluster {
 		c.start(id)
 	}
 	return c
+}
+
+func (c *Cluster) openStore(id string) raft.DurableView {
+	if c.opts.NewStore != nil {
+		st, err := c.opts.NewStore(id)
+		if err != nil {
+			c.T.Fatalf("abriendo el almacenamiento de %s: %v", id, err)
+		}
+		return st
+	}
+	if st, ok := c.Stores[id]; ok {
+		return st
+	}
+	return raft.NewMemStorage()
 }
 
 func (c *Cluster) start(id string) {
@@ -154,6 +171,7 @@ func (c *Cluster) Crash(id string) {
 	c.Down[id] = true
 	c.Net.SetDown(id, true)
 	c.Nodes[id].Stop()
+	c.Stores[id].Close()
 }
 
 // Restart reconstruye la réplica desde su almacenamiento durable.
@@ -161,6 +179,7 @@ func (c *Cluster) Restart(id string) {
 	c.restarts[id]++
 	c.Down[id] = false
 	c.Net.SetDown(id, false)
+	c.Stores[id] = c.openStore(id)
 	c.start(id)
 }
 

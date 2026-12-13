@@ -66,7 +66,7 @@ func (n *Node) Stop()
 - **Límite honesto.** El cerrojo garantiza atomicidad de cada evento, **no** un orden determinista en producción (ahí lo decide el planificador). La reproducibilidad es propiedad del arnés (`Manual` + `simnet`), no del binario.
 - **Qué NO cubre `simnet`** **[Hecho]**: no serializa. Por eso `raftsim` pasa cada mensaje por `json.Marshal`/`Unmarshal` al enviar, y el transporte HTTP tiene su propio test con `httptest` (reloj real, no determinista).
 
-**Mensajes** (JSON; rutas internas `POST /raft/v1/{vote,append}`, rol `node`):
+**Mensajes** (JSON; ruta interna única `POST /raft/v1/message`, rol `node`, cabecera `X-Storm-Node` con el emisor; el receptor responde `204`). **[Hecho, `internal/raft/raftnet`]** El transporte HTTP es **simétrico y de un solo sentido**: las respuestas de Raft (`vote_resp`, `append_resp`) son mensajes aparte que el receptor envía por el mismo mecanismo, igual que en `simnet`, de modo que el núcleo no distingue una red de la otra. Una goroutine de E/S por par con una cola de 64: si se llena, **se descarta el mensaje más viejo** (un latido atrasado no sirve) y Raft lo trata como cualquier pérdida. Límite honesto: el token de rol `node` es compartido, así que autentica «un nodo», no «este nodo»; `X-Storm-Node` lo declara el emisor.
 
 | Mensaje | Campos |
 |---|---|
@@ -162,7 +162,7 @@ pcrc = CRC-32C(type || payload)   (hash/crc32, Castagnoli)
 
 **Criterio (artículo):** tiempo de difusión ≪ timeout de elección ≪ tiempo medio entre fallos. Cómo se concreta aquí:
 
-1. **Tiempo de difusión [Suposición, a medir].** Misma máquina, red bridge de Docker: RTT ≈ 0,2–1 ms, más ~1–3 ms de HTTP+JSON y 1–10 ms de `fsync` del seguidor ⇒ ~5–15 ms. `H = 100 ms` es ~10× eso: el latido no domina la red (4 pares × 10 msg/s = 40 msg/s por líder).
+1. **Tiempo de difusión [`fsync` medido; el resto, suposición].** **Medido en el disco del host (12 dic): `Save` de 1 entrada de 200 B + estado duro = mediana 6,0 ms, p95 6,3 ms, máx 9,9 ms (n=500)** (`TestWALFsyncLatencyReport`), dentro del rango supuesto de 1–10 ms; falta medirlo en el volumen Docker. Misma máquina, red bridge de Docker: RTT ≈ 0,2–1 ms y ~1–3 ms de HTTP+JSON (suposiciones) ⇒ una réplica tarda ~8–10 ms en confirmar un `AppendEntries`, y un commit (fsync del líder + el del seguidor más rápido de la mayoría) ≈ **12–15 ms** ⇒ ~70–80 escrituras/s en serie. Mantiene la decisión O3 (sin agrupar: umbral 10 ms). `H = 100 ms` es ~10× eso: el latido no domina la red (4 pares × 10 msg/s = 40 msg/s por líder).
 2. **Mínimo de 500 ms = 5 latidos [Decisión].** Tolera perder o retrasar 4 latidos seguidos antes de sospechar. Hay una razón concreta además de la pérdida: cada nodo tiene `cpus: 2` y comparte CPU con el entrenamiento Python (`mlp`). **[Suposición]** Con una cuota CFS de Docker, un contenedor que agota su cuota queda congelado hasta el final del periodo (100 ms por defecto), es decir, todos sus procesos, también `meta`. Con 500 ms hacen falta ≥ 5 periodos de congelación seguidos para provocar una elección falsa. Esto se contrasta en el entregable 7 con un `mlp` real en el mismo nodo.
 3. **Anchura del rango 500 ms [Estimación].** Dos seguidores sacan sus temporizadores con diferencia < `δ ≈ 15 ms` (≈ tiempo de que llegue un `RequestVote` y se persista el voto) con probabilidad `1 − (1 − δ/W)^n`. Con `n = 4` seguidores vivos tras caer el líder y `W = 500 ms`: **≈ 11 %**. Solo una parte de esos choques termina en voto dividido (≤ la mitad), así que ≈ 5 % de elecciones con una segunda ronda, coste esperado extra ≈ 0,05 × 750 ms ≈ **40 ms**.
 4. **Latencia de conmutación esperada [Estimación]:** el primer seguidor en vencer es el mínimo de 4 uniformes en [500,1000): media `500 + 500/5 = 600 ms`; menos el tiempo transcurrido desde el último latido (≈ 50 ms de media) ⇒ ≈ 550 ms; más ronda de voto (~15 ms) y confirmación del no-op (~15 ms) ⇒ **≈ 0,6 s hasta poder escribir**. Predicción para el entregable 7: **mediana 0,55–0,7 s; p95 < 1,1 s; máximo con una ronda dividida < 2,2 s**.
@@ -285,6 +285,8 @@ Un comando **rechazado se confirma igual**: ocupa una entrada del log, no cambia
 
 ---
 
+**Evidencia (entregable 6, clúster real de 5 réplicas sobre `net/http` con WAL en ficheros, `TestHTTPClusterWithoutQuorumRejectsWritesAndRecovers`).** Con 3 de 5 réplicas caídas se enviaron ~100 escrituras a las 2 vivas durante 3 s. En tres ejecuciones: **ninguna** confirmada (2xx); **todas** las respondidas `not_leader` (118, 99 y 97) **jamás aparecieron** después; y las respondidas `no_quorum` con `outcome: unknown` (0, 1 y 1) **sí** aparecieron cuando volvió la mayoría, **una sola vez** cada una (esa réplica seguía siendo líder unos instantes sin mayoría, anexó la entrada sin poder confirmarla y la confirmó al ganar la elección con el log más largo). Esto es Raft correcto, y confirma que el cliente **no puede** interpretar un `503 no_quorum` como «no tuvo efecto». *Mi primera versión de ese test afirmaba lo contrario y fallaba; el error era de la aserción, no del sistema.*
+
 ## 12. Cambios a `docs/PROTOCOLO.md` que implica este bloque
 
 | Cambio | Razón |
@@ -294,7 +296,8 @@ Un comando **rechazado se confirma igual**: ocupa una entrada del log, no cambia
 | `assign{job_id, worker, from_attempt}`: comando interno de `meta`, sin ruta HTTP | Idempotente por compare-and-set (§9) |
 | `no_quorum` se documenta como **resultado desconocido** si viene de una escritura propuesta (§11) | Corrección del Bloque 1 |
 | `Seq`, `MatchIndex`, `ConflictIndex/Term` en los mensajes internos de Raft | No son parte de la frontera Python↔Go; se documentan en este archivo, no en PROTOCOLO |
-| Rutas internas `/raft/v1/vote` y `/raft/v1/append` (rol `node`) | Solo `meta`↔`meta` |
+| Ruta interna `POST /raft/v1/message` (rol `node`) | Solo `meta`↔`meta` (sustituye a las dos rutas previstas: las respuestas son mensajes aparte) |
+| Códigos de la API de `meta`: `no_quorum` lleva `"outcome":"unknown"` en escrituras; `command_too_large` (413) y `node_unavailable` (503) nuevos; `GET /v1/workers` devuelve `[]` hasta el Bloque 3 | Ver §11 |
 
 ---
 

@@ -62,3 +62,25 @@ Se ejecuta `go test ./internal/meta/` completo (sin `-failfast`, para ver **todo
 **Defectos de los propios tests que se encontraron al hacer esto:**
 - El generador aleatorio de la primera versión casi solo producía rechazos (22 jobs en `SUCCEEDED` en 40 secuencias). Un resguardo del test lo detectó (falla si no se llega a estados profundos); se rehízo el generador (ahora 188 jobs en `SUCCEEDED`, 5 270 comandos aceptados frente a 4 730 rechazados).
 - La primera versión del test replicado producía una sola entrada duplicada en los logs (casi vacío). Se ajustó la ventana del fallo (matar al líder 0–4 ms después de proponer); ahora 71 líderes caídos y 20 duplicados confirmados, y el test **falla** si no se produce ninguno.
+
+
+## Capa HTTP y transporte (`internal/meta/server.go`, `internal/raft/raftnet`), verificado el 12 dic 2026
+
+`go test -short ./internal/meta/ ./internal/raft/raftnet/`, un mutante cada vez, original restaurado y comprobado byte a byte.
+
+| # | Mutante | Lo detectan |
+|---|---|---|
+| S1 | `not_leader` sin pista de líder | `TestNotLeaderCarriesLeaderHintOnWritesAndReads`, `TestHTTPClusterRedirectsToLeaderAndIsIdempotent` |
+| S2 | Un reintento idempotente responde 201 en vez de 200 | `TestDatasetAndJobContractOverHTTP`, `TestHTTPClusterRedirectsToLeaderAndIsIdempotent` |
+| S3 | No declara `outcome: unknown` en escrituras | `TestUnknownOutcomeIsDeclaredOnlyForWrites` |
+| S4 | Las lecturas se sirven siempre sin ReadIndex | 5 tests, entre ellos `TestHTTPClusterWithoutQuorumRejectsWritesAndRecovers` (una réplica sin mayoría sirvió una lectura) |
+| S5 | Las rutas exigen el rol `node` en vez de `client` | 12 tests |
+| S6 | Un error de la máquina de estados se responde como éxito | `TestDatasetAndJobContractOverHTTP`, `TestModelsListActivateAndEmptyArrays`, `TestHTTPClusterRedirectsToLeaderAndIsIdempotent` |
+| S7 | El manejador de Raft acepta cualquier emisor | `TestHandlerRejectsBadAuthUnknownSenderAndBadBodies` |
+| S8 | `Send` bloquea con la cola llena | `TestSendNeverBlocksAndDropsOldestWhenPeerIsDown` |
+| S9 | Una lectura sin mayoría nunca da `not_leader` | 5 tests |
+| S10 | No se valida `size_bytes` negativo | `TestRequestValidation` |
+
+**Defectos encontrados al hacer esto:**
+- `cmd/meta` leía los temporizadores con `os.Getenv` y `config.Load` con el `getenv` de `service.Run`: dos fuentes distintas, y el test de arranque con ajustes inválidos pasaba sin querer. Corregido con `service.Deps.Getenv`.
+- La primera versión del test «sin mayoría» afirmaba que ninguna escritura rechazada podía aparecer después; era falso para `no_quorum` (resultado desconocido, RAFT.md §11). Reescrito distinguiendo `not_leader` (jamás aparece) de `no_quorum` (puede aparecer, una vez).

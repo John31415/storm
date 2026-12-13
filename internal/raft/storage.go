@@ -73,3 +73,10 @@ func (s *MemStorage) FailNextSave(err error) {
 	defer s.mu.Unlock()
 	s.failNext = err
 }
+
+// DurableView es un Storage cuyo contenido durable se puede inspeccionar
+// (tests y comprobadores). MemStorage y FileStorage lo cumplen.
+type DurableView interface {
+	Storage
+	Snapshot() (HardState, []Entry)
+}

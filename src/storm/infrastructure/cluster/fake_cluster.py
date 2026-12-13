@@ -112,7 +112,7 @@ class FakeCluster:
             raise UnknownJob(job_id) from None
 
     def _check_attempt(self, job: Job, attempt: int) -> None:
-        if attempt != job.attempt:
+        if attempt < 1 or attempt != job.attempt:
             raise StaleAttempt(f"{job.id}: attempt {attempt}, actual {job.attempt}")
 
     def _create_model(self, name, job_id, artifact_path, metrics) -> Model:
@@ -136,9 +136,22 @@ class FakeCluster:
 
     # --- protocolo worker -> meta (PROTOCOLO §5) --------------------------
 
-    def assign(self, job_id: str, worker: str = "w1") -> Job:
+    def assign(
+        self, job_id: str, worker: str = "w1", from_attempt: int | None = None
+    ) -> Job:
         with self._lock:
-            assigned = self._job(job_id).assign(worker)
+            job = self._job(job_id)
+            if from_attempt is not None and job.status in (
+                JobStatus.PENDING,
+                JobStatus.RUNNING,
+            ):
+                if job.attempt == from_attempt + 1 and job.worker == worker:
+                    return _copy(job)  # reintento de esta misma asignación
+                if job.attempt != from_attempt:
+                    raise StaleAttempt(
+                        f"{job_id}: from_attempt {from_attempt}, actual {job.attempt}"
+                    )
+            assigned = job.assign(worker)
             self._jobs[job_id] = assigned
             return _copy(assigned)
 
@@ -192,6 +205,8 @@ class FakeCluster:
         with self._lock:
             job = self._job(job_id)
             self._check_attempt(job, attempt)
+            if job.status == JobStatus.FAILED and job.error_code == error_code:
+                return _copy(job)  # idempotente
             if job.status in (JobStatus.SUCCEEDED, JobStatus.FAILED):
                 raise JobAlreadyTerminal(job_id)
             failed = job.fail(error, at, error_code)
@@ -239,8 +254,16 @@ class _Jobs(JobRepository):
         if not self._c.available:
             raise ClusterUnavailable("sin quórum (simulado)")
         with self._c._lock:
-            if job.id in self._c._jobs:
-                raise JobAlreadyExists(job.id)
+            existing = self._c._jobs.get(job.id)
+            if existing is not None:
+                same = (existing.dataset_id, existing.algorithm, existing.params) == (
+                    job.dataset_id,
+                    job.algorithm,
+                    job.params,
+                )
+                if same:
+                    return  # mismo id y cuerpo: el mismo job
+                raise JobAlreadyExists(job.id)  # job_id_conflict
             self._c._jobs[job.id] = _copy(job)
             self._c._register(job.id)
 
@@ -314,6 +337,11 @@ class _Datasets(DatasetRepository):
 
     def add(self, dataset: Dataset) -> None:
         with self._c._lock:
+            prev = self._c._datasets.get(dataset.id)
+            if prev is not None and (
+                prev.name, prev.path, prev.format, prev.size_bytes
+            ) == (dataset.name, dataset.path, dataset.format, dataset.size_bytes):
+                return  # mismo id y cuerpo: el mismo dataset
             taken = dataset.id in self._c._datasets or any(
                 d.name == dataset.name for d in self._c._datasets.values()
             )

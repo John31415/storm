@@ -162,3 +162,54 @@ def test_returned_entities_are_copies(cluster):
     model = cluster.models.list()[0]
     model.metrics["r2"] = 99
     assert cluster.models.list()[0].metrics["r2"] == 0.5
+\n
+
+# --- Alineación con la máquina de estados de Go (RAFT.md §9, filas ★) -----------
+
+
+def test_attempt_zero_is_never_valid(cluster):
+    job = submit(cluster)
+    with pytest.raises(StaleAttempt):
+        cluster.report_started(job.id, 0)
+    assert cluster.jobs.get(job.id).status is JobStatus.PENDING
+
+
+def test_failure_report_is_idempotent_for_same_attempt_and_code(cluster):
+    job = submit(cluster)
+    cluster.run(job.id)
+    first = cluster.report_failed(job.id, 1, "x", JobErrorCode.RUNNER_CRASHED, at=T)
+    again = cluster.report_failed(job.id, 1, "x", JobErrorCode.RUNNER_CRASHED)
+    assert again.finished_at == first.finished_at
+    with pytest.raises(JobAlreadyTerminal):
+        cluster.report_failed(job.id, 1, "x", JobErrorCode.TRAINING_ERROR)
+
+
+def test_assign_with_from_attempt_is_idempotent_and_compare_and_set(cluster):
+    job = submit(cluster)
+    assert cluster.assign(job.id, "n1", from_attempt=0).attempt == 1
+    assert cluster.assign(job.id, "n1", from_attempt=0).attempt == 1  # reintento
+    with pytest.raises(StaleAttempt):
+        cluster.assign(job.id, "n2", from_attempt=0)  # perdió la carrera
+    assert cluster.assign(job.id, "n2", from_attempt=1).attempt == 2
+
+
+def test_create_job_is_idempotent_by_id_and_conflicts_on_different_body(cluster):
+    from storm.application.interfaces.job_repository import JobAlreadyExists
+
+    job = submit(cluster)
+    cluster.jobs.add(job)  # mismo id y cuerpo: no-op
+    assert len(cluster.jobs.list()) == 1
+    other = Job(id=job.id, dataset_id="d-1", algorithm=Algorithm.MLP)
+    with pytest.raises(JobAlreadyExists):
+        cluster.jobs.add(other)
+
+
+def test_create_dataset_is_idempotent_by_id_and_body(cluster):
+    from storm.application.interfaces.dataset_repository import DatasetAlreadyExists
+
+    cluster.datasets.add(Dataset("auto-mpg", "mpg.csv", DatasetFormat.CSV, 8, id="d-1"))
+    assert len(cluster.datasets.list()) == 1
+    with pytest.raises(DatasetAlreadyExists):
+        cluster.datasets.add(Dataset("auto-mpg", "otro.csv", DatasetFormat.CSV, 8, id="d-1"))
+    with pytest.raises(DatasetAlreadyExists):
+        cluster.datasets.add(Dataset("auto-mpg", "mpg.csv", DatasetFormat.CSV, 8, id="d-2"))

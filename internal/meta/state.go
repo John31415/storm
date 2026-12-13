@@ -311,7 +311,7 @@ func (s *State) Model(id string) (ModelView, bool) {
 
 // Models lista en orden de creación; name != "" filtra por nombre.
 func (s *State) Models(name string) []ModelView {
-	var out []ModelView
+	out := []ModelView{}
 	for _, id := range s.modelOrder {
 		if m := s.models[id]; name == "" || m.Name == name {
 			out = append(out, *s.view(m))

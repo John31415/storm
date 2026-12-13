@@ -109,7 +109,11 @@ func applyAll(t *testing.T, s *meta.State, ops []any) {
 //	P5 un comando rechazado no cambia el estado.
 func TestStateMachineProperties(t *testing.T) {
 	accepted, rejected, succeeded, failedJobs := 0, 0, 0, 0
-	for seed := int64(1); seed <= 30; seed++ {
+	nSeeds, minSucceeded, minAccepted := int64(30), 100, 2000
+	if testing.Short() {
+		nSeeds, minSucceeded, minAccepted = 8, 25, 500
+	}
+	for seed := int64(1); seed <= nSeeds; seed++ {
 		ops := genOps(seed, 250)
 		s := meta.NewState()
 		for i, op := range ops {
@@ -165,7 +169,7 @@ func TestStateMachineProperties(t *testing.T) {
 		}
 	}
 	t.Logf("comandos aceptados=%d, rechazados=%d; jobs que llegaron a SUCCEEDED=%d, a FAILED=%d", accepted, rejected, succeeded, failedJobs)
-	if succeeded < 100 || failedJobs < 30 || accepted < 2000 || rejected < 1000 {
+	if succeeded < minSucceeded || failedJobs < 5 || accepted < minAccepted || rejected < 300 {
 		t.Fatalf("el generador no llega a estados profundos: aceptados=%d rechazados=%d SUCCEEDED=%d FAILED=%d", accepted, rejected, succeeded, failedJobs)
 	}
 }

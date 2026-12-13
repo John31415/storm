@@ -15,6 +15,14 @@ import (
 
 var calm = simnet.LinkConfig{Latency: time.Millisecond, Jitter: 2 * time.Millisecond}
 
+// scaled: la suite completa usa `full` semillas; con -short, `short`.
+func scaled(full, short int) []int64 {
+	if testing.Short() {
+		return seeds(short)
+	}
+	return seeds(full)
+}
+
 func seeds(n int) []int64 {
 	s := make([]int64, n)
 	for i := range s {
@@ -50,7 +58,7 @@ func proposeUntilAcked(t *testing.T, c *raftsim.Cluster, data string, max time.D
 // --- R1: a lo sumo un líder por mandato, con fallos aleatorios ---------------
 
 func TestSingleLeaderPerTerm(t *testing.T) {
-	for _, seed := range seeds(30) {
+	for _, seed := range scaled(30, 6) {
 		seed := seed
 		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
 			link := simnet.LinkConfig{Latency: time.Millisecond, Jitter: 8 * time.Millisecond, Loss: 0.05, Duplicate: 0.05}
@@ -129,7 +137,7 @@ func chaos(t *testing.T, c *raftsim.Cluster, seed int64, d time.Duration) {
 // --- progreso con mayoría ----------------------------------------------------
 
 func TestProgressWithMajority(t *testing.T) {
-	for _, seed := range seeds(10) {
+	for _, seed := range scaled(10, 3) {
 		c := newCluster(t, seed, calm)
 		l := c.WaitLeader(10 * time.Second)
 		// Caen dos réplicas, una de ellas el líder: quedan 3 = quórum.
@@ -167,7 +175,7 @@ func TestProgressWithMajority(t *testing.T) {
 // --- un líder aislado no confirma --------------------------------------------
 
 func TestIsolatedLeaderCannotCommit(t *testing.T) {
-	for _, seed := range seeds(10) {
+	for _, seed := range scaled(10, 3) {
 		c := newCluster(t, seed, calm)
 		l := c.WaitLeader(10 * time.Second)
 		var rest []string
@@ -232,7 +240,7 @@ func TestIsolatedLeaderCannotCommit(t *testing.T) {
 // --- logs divergentes se reparan tras Heal -----------------------------------
 
 func TestDivergentLogsRepairedAfterHeal(t *testing.T) {
-	for _, seed := range seeds(10) {
+	for _, seed := range scaled(10, 3) {
 		c := newCluster(t, seed, calm)
 		l := c.WaitLeader(10 * time.Second)
 		proposeUntilAcked(t, c, "base-1", 5*time.Second)
@@ -297,7 +305,7 @@ func TestDivergentLogsRepairedAfterHeal(t *testing.T) {
 
 func TestLossAndDuplicatesStillConverge(t *testing.T) {
 	link := simnet.LinkConfig{Latency: time.Millisecond, Jitter: 20 * time.Millisecond, Loss: 0.3, Duplicate: 0.3}
-	for _, seed := range seeds(15) {
+	for _, seed := range scaled(15, 4) {
 		c := raftsim.NewCluster(t, raftsim.Options{Seed: seed, Link: link, CheckEvery: 5})
 		c.WaitLeader(60 * time.Second)
 		for i := 0; i < 10; i++ {
@@ -317,7 +325,7 @@ func TestLossAndDuplicatesStillConverge(t *testing.T) {
 // --- reinicio de todas las réplicas ------------------------------------------
 
 func TestRestartRecoversTermVoteAndLog(t *testing.T) {
-	for _, seed := range seeds(10) {
+	for _, seed := range scaled(10, 3) {
 		c := newCluster(t, seed, calm)
 		c.WaitLeader(10 * time.Second)
 		for i := 0; i < 3; i++ {

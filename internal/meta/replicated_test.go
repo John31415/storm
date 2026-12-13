@@ -86,7 +86,7 @@ func (cl *client) ok(cmd any, chaos bool) meta.Result {
 // id, todo el ciclo termina, y las cinco réplicas tienen el MISMO estado.
 func TestReplicatedJobLifecycleExactlyOnceAcrossLeaderCrashes(t *testing.T) {
 	dupEntries, crashes := 0, 0
-	for _, seed := range seeds(10) {
+	for _, seed := range scaledSeeds(10, 4) {
 		c := metaCluster(t, seed)
 		c.WaitLeader(15 * time.Second)
 		cl := &client{t: t, c: c, rnd: rand.New(rand.NewSource(seed))}
@@ -152,6 +152,13 @@ func TestReplicatedJobLifecycleExactlyOnceAcrossLeaderCrashes(t *testing.T) {
 	if crashes == 0 || dupEntries == 0 {
 		t.Fatalf("el escenario no produjo reintentos con resultado desconocido (crashes=%d, duplicados=%d): el test sería vacío", crashes, dupEntries)
 	}
+}
+
+func scaledSeeds(full, short int) []int64 {
+	if testing.Short() {
+		return seeds(short)
+	}
+	return seeds(full)
 }
 
 func seeds(n int) []int64 {

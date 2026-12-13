@@ -1,9 +1,86 @@
-// Comando meta: proceso del nodo. Hoy solo arranca, valida su configuración y
-// responde /healthz; la lógica llega en los Bloques 2-4.
+// Comando meta: réplica del grupo Raft que guarda datasets, jobs y modelos
+// (docs/RAFT.md). Abre su WAL, arranca el nodo Raft, monta las rutas de
+// PROTOCOLO §4 (rol client) y la ruta interna de Raft (rol node).
 package main
 
-import "github.com/John31415/storm/internal/service"
+import (
+	"context"
+	crand "crypto/rand"
+	"encoding/binary"
+	"fmt"
+	mrand "math/rand"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+
+	"github.com/John31415/storm/internal/clock"
+	"github.com/John31415/storm/internal/httpx"
+	"github.com/John31415/storm/internal/meta"
+	"github.com/John31415/storm/internal/raft"
+	"github.com/John31415/storm/internal/raft/raftnet"
+	"github.com/John31415/storm/internal/service"
+)
 
 func main() {
-	service.Main(service.Options{Component: "meta"})
+	service.Main(service.Options{Component: "meta", Setup: setup})
+}
+
+// setup crea el estado del proceso. Devuelve la limpieza, que service.Run ejecuta
+// DESPUÉS de apagar el servidor HTTP: ninguna petición en vuelo usa un nodo parado.
+func setup(ctx context.Context, mux *http.ServeMux, d service.Deps) (func(), error) {
+	cfg := d.Config
+	settings, err := meta.LoadSettings(d.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(cfg.MetaPeers))
+	for id := range cfg.MetaPeers {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+
+	// Si el WAL está dañado en medio, o es de otro nodo/conjunto de pares, el proceso
+	// NO arranca (RAFT.md §5): mejor caído que mintiendo.
+	st, err := raft.OpenFileStorage(filepath.Join(cfg.DataDir, "meta"), cfg.NodeID, ids, d.Log)
+	if err != nil {
+		return nil, err
+	}
+	var seed [8]byte
+	if _, err := crand.Read(seed[:]); err != nil {
+		st.Close()
+		return nil, err
+	}
+	rcfg := raft.DefaultConfig(cfg.NodeID, ids, mrand.New(mrand.NewSource(int64(binary.LittleEndian.Uint64(seed[:])))))
+	settings.Apply(&rcfg)
+	// Un fallo de disco es irrecuperable para esta réplica: parada segura (fail-stop).
+	// nodeinit no reinicia por defecto, así que queda como un fallo real de proceso.
+	rcfg.OnHalt = func(err error) {
+		d.Log.Error("meta_halted_exiting", "error", err.Error())
+		os.Exit(3)
+	}
+
+	state := meta.NewState()
+	tr := raftnet.NewTransport(cfg.NodeID, cfg.MetaPeers, cfg.Tokens.Node, settings.RPCTimeout, d.Log)
+	node, err := raft.New(rcfg, st, tr, state, clock.Real{}, d.Log)
+	if err != nil {
+		tr.Close()
+		st.Close()
+		return nil, err
+	}
+	mux.Handle("POST "+raftnet.Path, d.Auth.Require(httpx.RoleNode)(
+		raftnet.Handler(cfg.NodeID, cfg.MetaPeers, func(from string, m raft.Message) { node.Step(from, m) }, d.Log)))
+	(&meta.Server{Rep: meta.RaftReplica{Node: node}, State: state, Self: cfg.NodeID, Addrs: cfg.MetaPeers,
+		Clock: clock.Real{}, Log: d.Log}).Register(mux, d.Auth)
+
+	node.Start()
+	hs, es, _ := st.Load()
+	d.Log.Info("meta_started", "peers", ids, "term", hs.Term, "log_entries", len(es),
+		"heartbeat_ms", settings.Heartbeat.Milliseconds(),
+		"election_ms", fmt.Sprintf("%d-%d", settings.ElectionMin.Milliseconds(), settings.ElectionMax.Milliseconds()))
+	return func() {
+		node.Stop()
+		tr.Close()
+		st.Close()
+	}, nil
 }

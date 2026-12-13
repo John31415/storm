@@ -162,7 +162,6 @@ def test_returned_entities_are_copies(cluster):
     model = cluster.models.list()[0]
     model.metrics["r2"] = 99
     assert cluster.models.list()[0].metrics["r2"] == 0.5
-\n
 
 # --- Alineación con la máquina de estados de Go (RAFT.md §9, filas ★) -----------
 

@@ -26,12 +26,20 @@ type Deps struct {
 	Config config.Config
 	Log    *slog.Logger
 	Auth   *httpx.Authenticator
+	// Getenv es el MISMO acceso al entorno con el que se cargó Config: un proceso no
+	// debe leer variables por otra vía (en tests, un mapa).
+	Getenv func(string) string
 }
 
 type Options struct {
 	Component string
 	// Register añade las rutas del proceso. Puede ser nil.
 	Register func(mux *http.ServeMux, d Deps)
+	// Setup arranca el estado del proceso (abrir el WAL, iniciar el nodo Raft...) y
+	// registra rutas. Se llama antes de escuchar. Devuelve una función de limpieza
+	// que Run invoca DESPUÉS del apagado ordenado del servidor HTTP (así ninguna
+	// petición en vuelo usa un nodo ya parado). Puede ser nil.
+	Setup func(ctx context.Context, mux *http.ServeMux, d Deps) (cleanup func(), err error)
 	// OnListen se llama con la dirección real (útil con puerto 0 en tests).
 	OnListen func(net.Addr)
 }
@@ -43,7 +51,7 @@ func Run(ctx context.Context, opts Options, getenv func(string) string, stderr i
 		return fmt.Errorf("configuración inválida: %w", err)
 	}
 	log := logx.New(stderr, cfg.LogLevel, cfg.NodeID, cfg.Component)
-	d := Deps{Config: cfg, Log: log, Auth: httpx.NewAuthenticator(cfg.Tokens.Client, cfg.Tokens.Worker, cfg.Tokens.Node)}
+	d := Deps{Config: cfg, Log: log, Getenv: getenv, Auth: httpx.NewAuthenticator(cfg.Tokens.Client, cfg.Tokens.Worker, cfg.Tokens.Node)}
 
 	started := time.Now()
 	mux := http.NewServeMux()
@@ -59,6 +67,15 @@ func Run(ctx context.Context, opts Options, getenv func(string) string, stderr i
 		opts.Register(mux, d)
 	}
 
+	if opts.Setup != nil {
+		cleanup, err := opts.Setup(ctx, mux, d)
+		if err != nil {
+			return fmt.Errorf("arranque de %s: %w", opts.Component, err)
+		}
+		if cleanup != nil {
+			defer cleanup()
+		}
+	}
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		return fmt.Errorf("no se pudo escuchar en %s: %w", cfg.Listen, err)

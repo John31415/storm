@@ -34,6 +34,35 @@ type Inspection struct {
 	Halted      bool
 }
 
+// Status es una vista ligera del estado (sin copiar el log), para la capa HTTP.
+type Status struct {
+	ID          string
+	State       State
+	Term        uint64
+	LeaderID    string // "" si no se conoce
+	CommitIndex uint64
+	LastApplied uint64
+	LastIndex   uint64
+	Halted      bool
+}
+
+// Status devuelve el estado actual sin copiar el log.
+func (n *Node) Status() Status {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return Status{ID: n.cfg.ID, State: n.state, Term: n.term, LeaderID: n.leaderID,
+		CommitIndex: n.commitIndex, LastApplied: n.lastApplied, LastIndex: n.lastIndex(), Halted: n.halted}
+}
+
+// ReadStale ejecuta fn bajo el cerrojo sobre el estado LOCAL, sin confirmar el
+// liderazgo: sirve cualquier rol y puede devolver datos obsoletos. Solo para
+// diagnóstico (PROTOCOLO §3, ?consistency=stale).
+func (n *Node) ReadStale(fn func()) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	fn()
+}
+
 type proposal struct {
 	term  uint64
 	cb    func(any, error)

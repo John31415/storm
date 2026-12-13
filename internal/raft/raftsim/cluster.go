@@ -29,6 +29,9 @@ type Options struct {
 	// NewStore abre el almacenamiento de una réplica (se llama al crear y en cada
 	// Restart). Si es nil se usa MemStorage, que conserva lo durable entre reinicios.
 	NewStore func(id string) (raft.DurableView, error)
+	// NewSM crea la máquina de estados de una réplica (en cada arranque). Si es nil,
+	// la réplica solo registra lo aplicado. RecSM envuelve a la real y comprueba R5.
+	NewSM func(id string) raft.StateMachine
 }
 
 // Applied es lo que una réplica aplicó a su máquina de estados.
@@ -42,6 +45,7 @@ type RecSM struct {
 	id      string
 	c       *Cluster
 	Applied []Applied
+	Inner   raft.StateMachine // máquina de estados real (opcional)
 }
 
 func (s *RecSM) Apply(index uint64, data []byte) any {
@@ -50,6 +54,9 @@ func (s *RecSM) Apply(index uint64, data []byte) any {
 	}
 	s.Applied = append(s.Applied, Applied{index, string(data)})
 	s.c.chk.onApply(s.c, s.id, index, data)
+	if s.Inner != nil {
+		return s.Inner.Apply(index, data)
+	}
 	return string(data)
 }
 
@@ -158,6 +165,9 @@ func (c *Cluster) start(id string) {
 		c.opts.Tune(&cfg)
 	}
 	c.SMs[id] = &RecSM{id: id, c: c}
+	if c.opts.NewSM != nil {
+		c.SMs[id].Inner = c.opts.NewSM(id)
+	}
 	n, err := raft.New(cfg, c.Stores[id], simTransport{c, id}, c.SMs[id], c.Clk, discard())
 	if err != nil {
 		c.T.Fatalf("New(%s): %v", id, err)

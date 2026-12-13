@@ -234,7 +234,7 @@ pcrc = CRC-32C(type || payload)   (hash/crc32, Castagnoli)
 |---|---|
 | `create_dataset` | Id nuevo y nombre libre ⇒ crea. ★ Mismo `id` **y** mismo cuerpo ⇒ devuelve el existente (200). Mismo nombre con otro id ⇒ `dataset_already_exists` |
 | `create_job` | Dataset inexistente ⇒ `dataset_not_found`. Id nuevo ⇒ `PENDING`, `attempt=0`. ★ Mismo `id` y mismo cuerpo (`dataset_id, algorithm, params`; sin `at`) ⇒ el job existente; cuerpo distinto ⇒ `job_id_conflict` (cierra D2) |
-| `assign{job_id, worker}` | **No está en la lista del entregable 5, pero los tests de fencing de `FakeCluster` lo necesitan.** `PENDING` o `RUNNING` ⇒ `attempt+1`, `worker`; estado no cambia. Terminal ⇒ `job_already_terminal`. Sin ruta HTTP: lo usará el planificador (Bloque 3) |
+| `assign{job_id, worker, from_attempt}` | **No estaba en la lista del entregable 5, pero los tests de fencing de `FakeCluster` lo necesitan.** `PENDING` o `RUNNING` ⇒ `attempt+1` y `worker`; el estado no cambia. ★ **`from_attempt` lo hace compare-and-set e idempotente**: sin él, un reintento tras un resultado desconocido (§11) saltaría de `attempt` 1 a 3. Mismo `worker` y `attempt = from_attempt+1` ⇒ el job existente (`Existing`); `attempt ≠ from_attempt` ⇒ `stale_attempt`. Job terminal ⇒ `invalid_transition` (como `InvalidJobTransition` de Python; no `job_already_terminal`). Sin ruta HTTP: lo usará el planificador (Bloque 3) |
 | `started{job_id, attempt, at}` | ★ `attempt < 1` ⇒ `stale_attempt` (`FakeCluster` acepta `attempt=0` en un job nunca asignado). `attempt ≠ actual` ⇒ `stale_attempt`. Ya `RUNNING` ⇒ no-op (conserva el primer `started_at`). `PENDING` ⇒ `RUNNING`. Terminal ⇒ `job_already_terminal` |
 | `commit{job_id, attempt, artifact, metrics, at}` | Orden de comprobación: job existe ⇒ `attempt` ⇒ estado. `SUCCEEDED` con la misma clave **y checksum** ⇒ idempotente (★ `FakeCluster` solo compara la clave). `SUCCEEDED` distinto o `FAILED` ⇒ `job_already_terminal`. `PENDING` ⇒ `invalid_transition` (★ código interno nuevo, ver §12). `RUNNING` ⇒ **en una sola aplicación**: job `SUCCEEDED` + modelo (versión `max+1` del nombre `dataset.name-algoritmo`, nuevo activo) + artefacto registrado |
 | `fail{job_id, attempt, error_code, error, at}` | `attempt` ⇒ estado. `RUNNING`/`PENDING` ⇒ `FAILED`. ★ `FAILED` con el mismo `attempt` y `error_code` ⇒ idempotente (un worker que reintenta tras perder la respuesta, F8). Otro caso terminal ⇒ `job_already_terminal` |
@@ -242,7 +242,7 @@ pcrc = CRC-32C(type || payload)   (hash/crc32, Castagnoli)
 
 Un comando **rechazado se confirma igual**: ocupa una entrada del log, no cambia el estado, y su error es el mismo en todas las réplicas.
 
-**Divergencias a resolver con Python (en el mismo commit que los tests Go).** `FakeCluster` y `tests/unit/test_fake_cluster.py` deben alinearse con las filas ★ para que sigan siendo la especificación. Son cuatro cambios pequeños: `started` con `attempt<1`, checksum en commit idempotente, `fail` idempotente, `create_dataset` idempotente. Pediré los archivos cuando lleguemos a ese punto.
+**Divergencias a resolver con Python (en el mismo commit que los tests Go).** `FakeCluster` y `tests/unit/test_fake_cluster.py` deben alinearse con las filas ★ para que sigan siendo la especificación. Son pequeños: `started`/`commit`/`fail` con `attempt<1`, `fail` idempotente, `create_dataset` y `create_job` idempotentes, `assign` con `from_attempt`. El checksum del commit idempotente **no** se porta a Python (el dominio Python no lo modela hasta el Bloque 5). `scripts/align_fake_cluster.py` aplica los cambios.
 
 **Dedup de clientes [Decisión].** No hay tabla de sesiones de cliente: cada comando tiene clave natural (`dataset.id`, `job.id`, `(job_id, attempt)`, `model_id`) y es idempotente o se rechaza determinísticamente (tabla arriba). **Límite honesto:** `set_active` es idempotente en estado pero no «exactamente una vez»: si el cliente reintenta `activate(A)` tras perder la respuesta, y entre medias alguien activó B, el reintento vuelve a activar A. Es una historia linealizable válida (A, B, A), pero no es la que el cliente creía haber enviado. Se declara.
 
@@ -289,7 +289,9 @@ Un comando **rechazado se confirma igual**: ocupa una entrada del log, no cambia
 
 | Cambio | Razón |
 |---|---|
-| Código interno `invalid_transition` (409): `commit`/`fail` sobre job en estado que no lo admite | `FakeCluster` ya distingue `InvalidJobTransition`; el protocolo no lo nombra |
+| Código interno `invalid_transition` (409): `commit` sobre un job `PENDING`, `assign` sobre un job terminal | `FakeCluster` ya distingue `InvalidJobTransition`; el protocolo no lo nombra |
+| Código interno `invalid_command` (422): comando ilegible, tipo desconocido, campos obligatorios vacíos o `error_code` que no es de job | Un comando inválido se confirma igual en el log; debe rechazarse de forma determinista |
+| `assign{job_id, worker, from_attempt}`: comando interno de `meta`, sin ruta HTTP | Idempotente por compare-and-set (§9) |
 | `no_quorum` se documenta como **resultado desconocido** si viene de una escritura propuesta (§11) | Corrección del Bloque 1 |
 | `Seq`, `MatchIndex`, `ConflictIndex/Term` en los mensajes internos de Raft | No son parte de la frontera Python↔Go; se documentan en este archivo, no en PROTOCOLO |
 | Rutas internas `/raft/v1/vote` y `/raft/v1/append` (rol `node`) | Solo `meta`↔`meta` |

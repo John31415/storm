@@ -303,3 +303,26 @@ func mustEncode(t *testing.T, cmd any) []byte {
 	}
 	return b
 }
+
+func TestStatusIsLocalDiagnosticNotLinearizable(t *testing.T) {
+	h := newHarness(t)
+	h.rep.readErr, h.rep.proposeErr = raft.ErrNotLeader, raft.ErrNotLeader // no debe usarlos
+	h.rep.status = raft.Status{ID: "n1", State: raft.Follower, Term: 7, LeaderID: "n3", CommitIndex: 5, LastApplied: 5, LastIndex: 6}
+	r := h.c("GET", "/v1/status", nil)
+	h.want(r, 200, "")
+	j := r.json()
+	leader := j["leader"].(map[string]any)
+	if j["node_id"] != "n1" || j["role"] != "follower" || j["term"] != float64(7) || leader["node_id"] != "n3" ||
+		j["commit_index"] != float64(5) || j["last_index"] != float64(6) || j["consistency"] != "local" {
+		t.Fatalf("estado: %s", r.Raw)
+	}
+	h.rep.status = raft.Status{ID: "n1", State: raft.Leader, Term: 8, LeaderID: "n1"}
+	if h.c("GET", "/v1/status", nil).json()["role"] != "leader" {
+		t.Fatal("rol de líder")
+	}
+	h.rep.status.LeaderID = ""
+	if h.c("GET", "/v1/status", nil).json()["leader"] != nil {
+		t.Fatal("sin líder conocido, leader debe ser null")
+	}
+	h.want(h.do("GET", "/v1/status", "", nil), 401, "unauthenticated")
+}

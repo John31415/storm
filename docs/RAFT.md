@@ -292,6 +292,7 @@ Un comando **rechazado se confirma igual**: ocupa una entrada del log, no cambia
 | Cambio | Razón |
 |---|---|
 | Código interno `invalid_transition` (409): `commit` sobre un job `PENDING`, `assign` sobre un job terminal | `FakeCluster` ya distingue `InvalidJobTransition`; el protocolo no lo nombra |
+| `GET /v1/status` (rol client): vista **local** de la réplica (`role`, `term`, `leader`, `commit_index`, `last_index`). **Diagnóstico, no contrato v1, no linealizable** | Medir elecciones desde fuera sin escribir |
 | Código interno `invalid_command` (422): comando ilegible, tipo desconocido, campos obligatorios vacíos o `error_code` que no es de job | Un comando inválido se confirma igual en el log; debe rechazarse de forma determinista |
 | `assign{job_id, worker, from_attempt}`: comando interno de `meta`, sin ruta HTTP | Idempotente por compare-and-set (§9) |
 | `no_quorum` se documenta como **resultado desconocido** si viene de una escritura propuesta (§11) | Corrección del Bloque 1 |

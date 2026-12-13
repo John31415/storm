@@ -275,6 +275,18 @@ func TestHTTPClusterRedirectsToLeaderAndIsIdempotent(t *testing.T) {
 			break
 		}
 	}
+	// /v1/status: exactamente un líder y todos de acuerdo (vista local de cada réplica).
+	roles := map[string]int{}
+	for _, id := range c.ids {
+		st, err := c.rawTo(id, "GET", "/v1/status", nil)
+		if err != nil || st.status != 200 {
+			t.Fatalf("status de %s: %v %d", id, err, st.status)
+		}
+		roles[st.json()["role"].(string)]++
+	}
+	if roles["leader"] != 1 || roles["follower"] != 4 {
+		t.Fatalf("roles: %v", roles)
+	}
 	// Un seguidor rechaza la escritura y señala al líder.
 	r, err := c.rawTo(follower, "POST", "/v1/datasets", ds)
 	if err != nil || r.status != 503 || r.json()["error"] != "not_leader" {

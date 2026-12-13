@@ -139,7 +139,7 @@ func New(cfg Config, st Storage, tr Transport, sm StateMachine, clk clock.Clock,
 	}
 	n := &Node{
 		cfg: cfg, st: st, tr: tr, sm: sm, clk: clk,
-		log:    log.With("component", "raft", "node_id", cfg.ID),
+		log:    log.With("module", "raft"), // node_id y component ya vienen del logger del proceso
 		quorum: len(cfg.Peers)/2 + 1,
 		term:   hs.Term, votedFor: hs.VotedFor,
 		entries: es,

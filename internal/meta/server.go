@@ -38,6 +38,7 @@ func (s *Server) Register(mux *http.ServeMux, auth *httpx.Authenticator) {
 	mux.Handle("GET /v1/models/{id}", h(s.getModel))
 	mux.Handle("POST /v1/models/{id}/activate", h(s.activate))
 	mux.Handle("GET /v1/workers", h(s.listWorkers))
+	mux.Handle("GET /v1/status", h(s.status))
 }
 
 // --- errores -------------------------------------------------------------------
@@ -266,4 +267,20 @@ func (s *Server) listWorkers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, []struct{}{})
+}
+
+// status es DIAGNÓSTICO, no contrato v1: la vista LOCAL de esta réplica (rol, mandato,
+// líder conocido, índices). No es linealizable y no cuesta una ronda de Raft, así que
+// sirve para medir elecciones desde fuera sin escribir ni alterar el sistema.
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	st := s.Rep.Status()
+	var leader any
+	if addr, ok := s.Addrs[st.LeaderID]; ok && st.LeaderID != "" {
+		leader = map[string]string{"node_id": st.LeaderID, "addr": addr}
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"node_id": s.Self, "role": st.State.String(), "term": st.Term, "leader": leader,
+		"commit_index": st.CommitIndex, "last_applied": st.LastApplied, "last_index": st.LastIndex, "halted": st.Halted,
+		"consistency": "local",
+	})
 }

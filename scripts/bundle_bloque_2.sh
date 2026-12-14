@@ -17,7 +17,6 @@ FILES=(
   internal/logx/logx.go
   internal/ids/ids.go
   internal/nodeinit/layout.go
-  docker-compose.yml
   src/storm/infrastructure/cluster/fake_cluster.py
   tests/unit/test_fake_cluster.py
   src/storm/domain/job.py src/storm/domain/model.py src/storm/domain/dataset.py

@@ -8,7 +8,7 @@ source "$(dirname "$0")/lib.sh"
 covers "F7 (Heal and reconcile: reparación de la comunicación)"
 trigger "heal"
 for n in "${NODES[@]}"; do
-  id=$(docker compose ps -a -q "$n" 2>/dev/null || true)
+  id=$(docker inspect -f "{{.Id}}" "$(ctr_name "$n")" 2>/dev/null || true)
   [ -n "$id" ] || continue
   docker unpause "$id" >/dev/null 2>&1 || true
   if [ "$(docker inspect -f '{{.State.Running}}' "$id")" != "true" ]; then

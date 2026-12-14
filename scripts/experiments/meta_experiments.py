@@ -140,7 +140,7 @@ class DockerBackend(Backend):
     def logs(self, since):
         out = []
         for n in NODES:
-            p = subprocess.run(["docker", "compose", "logs", "--no-color", "--no-log-prefix", "--since", iso(since), n],
+            p = subprocess.run(["docker", "logs", "--since", iso(since), f"storm-{n}-1"],
                                cwd=ROOT, capture_output=True, text=True)
             out += self.parse_logs(p.stdout + p.stderr, n)
         return out
@@ -149,7 +149,7 @@ class DockerBackend(Backend):
         code = ("import os,urllib.request;r=urllib.request.Request('http://127.0.0.1:7001/v1/status',"
                 "headers={'Authorization':'Bearer '+os.environ['STORM_TOKEN_CLIENT']});"
                 "print(urllib.request.urlopen(r,timeout=1).read().decode())")
-        p = subprocess.run(["docker", "compose", "exec", "-T", node, "python3", "-c", code],
+        p = subprocess.run(["docker", "exec", f"storm-{node}-1", "python3", "-c", code],
                            cwd=ROOT, capture_output=True, text=True, timeout=10)
         try:
             return json.loads(p.stdout)

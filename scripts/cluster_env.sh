@@ -1,0 +1,38 @@
+# Definiciones COMPARTIDAS del clúster STORM (Fase 2). Se hace `source` desde cluster_up.sh,
+# cluster_down.sh y (en el siguiente paso de la migración) scripts/faults/lib.sh.
+# Sin docker compose: el profesor lo prohíbe; todo se hace con `docker run` y `docker network`.
+#
+# Un solo sitio define cómo se llaman los contenedores, los volúmenes y los puertos, para que
+# los scripts de fallo y los de experimentos no tengan que adivinarlo.
+
+STORM_NET="${STORM_NET:-storm-net}"
+STORM_IMAGE="${STORM_IMAGE:-storm:native}"
+NODES=(n1 n2 n3 n4 n5)
+
+# Nombre del contenedor de un nodo. Se conserva `storm-<nodo>-1` (el que daba compose) para no
+# romper nada que ya lo use.
+ctr_name() { echo "storm-$1-1"; }
+# Volumen de datos de un nodo (WAL de meta, estado de la API). Se conserva el nombre que ya existía.
+vol_name() { echo "storm_$1-data"; }
+# Puertos publicados en el host: API en 800N, meta en 900N (diagnóstico y experimentos).
+api_port()  { echo $((8000 + ${1#n})); }
+meta_port() { echo $((9000 + ${1#n})); }
+
+# "n1=n1:7001,n2=n2:7001,..." para el puerto de un proceso.
+peers_for() {
+  local port="$1" out="" n
+  for n in "${NODES[@]}"; do out+="${out:+,}$n=$n:$port"; done
+  echo "$out"
+}
+
+# Temporizadores de Raft que se dejan pasar al contenedor SOLO si están definidos en el entorno.
+META_TIMER_VARS=(STORM_META_HEARTBEAT_MS STORM_META_ELECTION_MIN_MS STORM_META_ELECTION_MAX_MS
+                 STORM_META_RPC_TIMEOUT_MS STORM_META_PROPOSE_TIMEOUT_MS STORM_META_READ_TIMEOUT_MS)
+
+# DRY_RUN=1 imprime los comandos docker en vez de ejecutarlos (para revisar o probar sin Docker).
+d() {
+  if [ -n "${DRY_RUN:-}" ]; then { printf 'docker'; printf ' %q' "$@"; echo; } >&2; else docker "$@"; fi
+}
+# dq: como d, pero silencioso al ejecutar de verdad (en DRY_RUN sí muestra el comando).
+dq() { if [ -n "${DRY_RUN:-}" ]; then d "$@"; else docker "$@" >/dev/null 2>&1; fi; }
+log() { echo "[$(date +%T)] $*"; }

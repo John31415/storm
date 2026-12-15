@@ -77,8 +77,11 @@ wait_healthy() {
 
 kill_target() {  # usa NODE y PROC; devuelve != 0 si no pudo matarlo (p. ej. ya estaba caído)
   if [ -n "$PROC" ]; then
-    trigger "kill -9 $NODE:$PROC"
-    docker exec "$(ctr_name "$NODE")" sh -c "kill -9 \"\$(cat /run/storm/${PROC}.pid)\"" 2>/dev/null
+    # El instante se toma DENTRO del contenedor, justo antes del kill: así no incluye los
+    # ~0,25 s de latencia de `docker exec` (medidos), que sesgaban los experimentos.
+    local ts
+    ts=$(docker exec "$(ctr_name "$NODE")" sh -c "date +%s%3N; kill -9 \"\$(cat /run/storm/${PROC}.pid)\"" 2>/dev/null) || return 1
+    echo "TRIGGER epoch_ms=${ts%%$'\n'*} kill -9 $NODE:$PROC (reloj tomado dentro del contenedor)"
   else
     trigger "docker kill $NODE"
     docker kill "$(ctr "$NODE")" >/dev/null

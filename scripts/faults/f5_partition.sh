@@ -9,6 +9,8 @@ covers "F5 (Minority partition)"
 [ $# -eq 1 ] || die "uso: f5_partition.sh <nodo>"
 node="$1"; is_node "$node" || die "nodo inválido '$node'"
 id=$(ctr "$node")
-trigger "network disconnect $node"
 docker network disconnect "$NET" "$id"
+# El instante se toma al volver `disconnect`: cota superior del aislamiento real (la red
+# ya estaba cortada), no incluye latencia previa a la acción.
+trigger "network disconnect $node (instante tomado tras volver docker)"
 log "$node aislado. Repara con: bash scripts/faults/f7_heal.sh"

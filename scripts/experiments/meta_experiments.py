@@ -88,6 +88,7 @@ class Backend:
     def heal(self): raise NotImplementedError
     def logs(self, since): raise NotImplementedError           # -> [dict]
     def inside_status(self, node): return None                 # vista desde DENTRO del nodo
+    def inside_stream(self, node): return None                 # muestreo continuo desde dentro
 
     def parse_logs(self, text, node):
         out = []
@@ -144,6 +145,21 @@ class DockerBackend(Backend):
                                cwd=ROOT, capture_output=True, text=True)
             out += self.parse_logs(p.stdout + p.stderr, n)
         return out
+
+    def inside_stream(self, node):
+        """Un único `docker exec` que imprime {t,role,term} cada 50 ms (t = epoch ms del host)."""
+        code = ("import os,time,json,urllib.request\n"
+                "tok=os.environ['STORM_TOKEN_CLIENT']\n"
+                "while True:\n"
+                " t=int(time.time()*1000)\n"
+                " try:\n"
+                "  r=urllib.request.Request('http://127.0.0.1:7001/v1/status',headers={'Authorization':'Bearer '+tok})\n"
+                "  x=json.loads(urllib.request.urlopen(r,timeout=0.3).read())\n"
+                "  print(json.dumps({'t':t,'role':x['role'],'term':x['term']}),flush=True)\n"
+                " except Exception: pass\n"
+                " time.sleep(0.05)\n")
+        return subprocess.Popen(["docker", "exec", f"storm-{node}-1", "python3", "-u", "-c", code],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 
     def inside_status(self, node):
         code = ("import os,urllib.request;r=urllib.request.Request('http://127.0.0.1:7001/v1/status',"
@@ -421,17 +437,37 @@ def trial_partition(be, kind, n, isolate_s, tag):
     w = Writer(be, f"{tag}{n}", ds)
     w.start()
     time.sleep(1.0)
+    samples, stream = [], be.inside_stream(victim)
+    if stream:
+        import threading
+        def _read():
+            for line in stream.stdout:
+                try: samples.append(json.loads(line))
+                except ValueError: pass
+        threading.Thread(target=_read, daemon=True).start()
+        time.sleep(0.6)          # el muestreador ya corre antes de aislar
     t0, exact = be.partition(victim)
     inside, t_step_down = [], None
     end = t0 + isolate_s
-    while time.time() < end:
-        s = be.inside_status(victim)
-        now = time.time()
-        if s:
-            inside.append({"t": round(now - t0, 3), "role": s["role"], "term": s["term"]})
-            if kind == "leader" and t_step_down is None and s["role"] != "leader":
-                t_step_down = now - t0
-        time.sleep(0.1)
+    if stream:
+        while time.time() < end:
+            time.sleep(0.1)
+        stream.kill()
+        for x in list(samples):
+            ts = x["t"] / 1000.0
+            if ts >= t0:
+                inside.append({"t": round(ts - t0, 3), "role": x["role"], "term": x["term"]})
+                if kind == "leader" and t_step_down is None and x["role"] != "leader":
+                    t_step_down = ts - t0
+    else:
+        while time.time() < end:
+            s = be.inside_status(victim)
+            now = time.time()
+            if s:
+                inside.append({"t": round(now - t0, 3), "role": s["role"], "term": s["term"]})
+                if kind == "leader" and t_step_down is None and s["role"] != "leader":
+                    t_step_down = now - t0
+            time.sleep(0.1)
     others = [x for x in NODES if x != victim]
     l_mid, term_mid = leader_of(status_all(be, others))
     t_heal0 = time.time()

@@ -429,6 +429,7 @@ func (n *Node) Step(from string, m Message) {
 
 func (n *Node) handleVote(from string, m Message) {
 	if m.Term < n.term {
+		n.log.Info("vote_denied", "term", n.term, "peer", from, "reason", "stale_term", "cand_term", m.Term)
 		n.send(from, Message{Type: MsgVoteResp, Term: n.term})
 		return
 	}
@@ -443,9 +444,17 @@ func (n *Node) handleVote(from string, m Message) {
 			return
 		}
 		n.resetElection()
+		n.log.Info("vote_granted", "term", n.term, "peer", from)
 		n.send(from, Message{Type: MsgVoteResp, Term: n.term, VoteGranted: true})
 		return
 	}
+	reason := "log_behind"
+	if !(n.votedFor == "" || n.votedFor == from) {
+		reason = "already_voted"
+	}
+	n.log.Info("vote_denied", "term", n.term, "peer", from, "reason", reason,
+		"cand_last_term", m.LastLogTerm, "cand_last_index", m.LastLogIndex,
+		"my_last_term", lastTerm, "my_last_index", last)
 	if !n.persist() {
 		return
 	}

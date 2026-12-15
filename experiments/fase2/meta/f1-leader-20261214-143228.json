@@ -1,0 +1,80 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-14T14:32:28.562446Z",
+  "parametros": {
+    "scenario": "f1-leader",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 2,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "lider_inicial": "n3",
+      "mandato_inicial": 177,
+      "objetivos": [
+        "n3:meta"
+      ],
+      "disparo_exacto": true,
+      "separacion_disparos_s": 0.0,
+      "nuevo_lider_visto_s": 1.6859989166259766,
+      "nuevo_lider_en_logs_s": 0.9088075160980225,
+      "apagon_escrituras_s": 0.059958457946777344,
+      "mayor_hueco_entre_acks_s": 0.625725269317627,
+      "elecciones_iniciadas": 2,
+      "mandatos_consumidos": 2,
+      "nuevo_lider": "n4",
+      "intentos": {
+        "ack": 211,
+        "conn_error": 25,
+        "not_leader": 22
+      },
+      "puesta_al_dia_s": {
+        "n3": 0.009191036224365234
+      },
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 211,
+        "en_el_estado": 211,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lider_inicial": "n4",
+      "mandato_inicial": 179,
+      "objetivos": [
+        "n4:meta"
+      ],
+      "disparo_exacto": true,
+      "separacion_disparos_s": 0.0,
+      "nuevo_lider_visto_s": 1.7692627906799316,
+      "nuevo_lider_en_logs_s": 0.9787516593933105,
+      "apagon_escrituras_s": 0.018907546997070312,
+      "mayor_hueco_entre_acks_s": 0.6418373584747314,
+      "elecciones_iniciadas": 1,
+      "mandatos_consumidos": 1,
+      "nuevo_lider": "n1",
+      "intentos": {
+        "ack": 218,
+        "conn_error": 25,
+        "not_leader": 20
+      },
+      "puesta_al_dia_s": {
+        "n4": 0.008599281311035156
+      },
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 218,
+        "en_el_estado": 218,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

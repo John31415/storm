@@ -1,0 +1,47 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-15T03:43:12.890259Z",
+  "parametros": {
+    "scenario": "f1-leader",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 1,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "lider_inicial": "n2",
+      "mandato_inicial": 26,
+      "objetivos": [
+        "n2:meta"
+      ],
+      "disparo_exacto": true,
+      "separacion_disparos_s": 0.0,
+      "nuevo_lider_visto_s": 1.3397555351257324,
+      "nuevo_lider_en_logs_s": 0.8623297214508057,
+      "apagon_escrituras_s": 0.9073405265808105,
+      "mayor_hueco_entre_acks_s": 0.9339792728424072,
+      "elecciones_iniciadas": 2,
+      "mandatos_consumidos": 2,
+      "nuevo_lider": "n1",
+      "intentos": {
+        "ack": 228,
+        "conn_error": 35,
+        "not_leader": 38
+      },
+      "puesta_al_dia_s": {
+        "n2": 0.012024641036987305
+      },
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 228,
+        "en_el_estado": 228,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

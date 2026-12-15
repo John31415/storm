@@ -1,0 +1,204 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-15T04:13:30.945737Z",
+  "parametros": {
+    "scenario": "f5-follower",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 5,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "victima": "n2",
+      "era_lider": false,
+      "lider_inicial": "n1",
+      "mandato_inicial": 48,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n1",
+      "mandato_durante": 48,
+      "lider_tras_reparar": "n1",
+      "mandato_final": 58,
+      "el_aislado_dejo_de_ser_lider_s": null,
+      "mandato_max_visto_en_el_aislado": 55,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.014702081680297852,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.6655974388122559,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.032877445220947266,
+      "elecciones_iniciadas_total": 11,
+      "lideres_elegidos": [
+        [
+          7.551,
+          "n1",
+          58
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": 0.019434690475463867,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 959,
+        "en_el_estado": 959,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "victima": "n3",
+      "era_lider": false,
+      "lider_inicial": "n1",
+      "mandato_inicial": 58,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n1",
+      "mandato_durante": 58,
+      "lider_tras_reparar": "n4",
+      "mandato_final": 71,
+      "el_aislado_dejo_de_ser_lider_s": null,
+      "mandato_max_visto_en_el_aislado": 67,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.002092123031616211,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.7599012851715088,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.042421817779541016,
+      "elecciones_iniciadas_total": 13,
+      "lideres_elegidos": [
+        [
+          8.237,
+          "n4",
+          71
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": null,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2354,
+        "en_el_estado": 2354,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "victima": "n3",
+      "era_lider": false,
+      "lider_inicial": "n4",
+      "mandato_inicial": 71,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n4",
+      "mandato_durante": 71,
+      "lider_tras_reparar": "n4",
+      "mandato_final": 81,
+      "el_aislado_dejo_de_ser_lider_s": null,
+      "mandato_max_visto_en_el_aislado": 78,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.0003161430358886719,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.6780045032501221,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.03434944152832031,
+      "elecciones_iniciadas_total": 10,
+      "lideres_elegidos": [
+        [
+          8.07,
+          "n4",
+          81
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": 0.018264293670654297,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 890,
+        "en_el_estado": 890,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "victima": "n5",
+      "era_lider": false,
+      "lider_inicial": "n4",
+      "mandato_inicial": 81,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n4",
+      "mandato_durante": 81,
+      "lider_tras_reparar": "n2",
+      "mandato_final": 93,
+      "el_aislado_dejo_de_ser_lider_s": null,
+      "mandato_max_visto_en_el_aislado": 88,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.019701480865478516,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.601675271987915,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.04270672798156738,
+      "elecciones_iniciadas_total": 12,
+      "lideres_elegidos": [
+        [
+          8.836,
+          "n2",
+          93
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": null,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2385,
+        "en_el_estado": 2385,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "victima": "n1",
+      "era_lider": false,
+      "lider_inicial": "n2",
+      "mandato_inicial": 93,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n2",
+      "mandato_durante": 93,
+      "lider_tras_reparar": "n2",
+      "mandato_final": 103,
+      "el_aislado_dejo_de_ser_lider_s": null,
+      "mandato_max_visto_en_el_aislado": 101,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.004426479339599609,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.6118488311767578,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.03150773048400879,
+      "elecciones_iniciadas_total": 10,
+      "lideres_elegidos": [
+        [
+          7.208,
+          "n2",
+          103
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": null,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2329,
+        "en_el_estado": 2329,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

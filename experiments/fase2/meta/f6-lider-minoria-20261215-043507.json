@@ -1,0 +1,314 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-15T04:35:07.671623Z",
+  "parametros": {
+    "scenario": "f6-lider-minoria",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 5,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "lado_del_lider": "minoria",
+      "lider_inicial": "n3",
+      "mandato_inicial": 170,
+      "minoria": [
+        "n3",
+        "n1"
+      ],
+      "mayoria": [
+        "n2",
+        "n4",
+        "n5"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n3": true,
+        "n1": true
+      },
+      "lider_mayoria_durante": "n4",
+      "mandato_durante": 174,
+      "nuevo_lider_en_mayoria_s": 10.067,
+      "lideres_en_mayoria": [
+        [
+          10.067,
+          "n2",
+          192
+        ],
+        [
+          12.192,
+          "n2",
+          195
+        ]
+      ],
+      "lider_abdica_s": 0.04900002479553223,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 185,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 113
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n2",
+      "mandato_final": 195,
+      "mayor_hueco_al_partir_s": 0.06920218467712402,
+      "mayor_hueco_entre_acks_al_reparar_s": 1.712129831314087,
+      "puesta_al_dia_tras_reparar_s": {
+        "n3": 0.26833128929138184,
+        "n1": null
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2044,
+        "en_el_estado": 2044,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lado_del_lider": "minoria",
+      "lider_inicial": "n2",
+      "mandato_inicial": 195,
+      "minoria": [
+        "n2",
+        "n3"
+      ],
+      "mayoria": [
+        "n1",
+        "n4",
+        "n5"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n2": true,
+        "n3": true
+      },
+      "lider_mayoria_durante": "n4",
+      "mandato_durante": 199,
+      "nuevo_lider_en_mayoria_s": 9.615,
+      "lideres_en_mayoria": [
+        [
+          9.615,
+          "n1",
+          216
+        ]
+      ],
+      "lider_abdica_s": 0.0409998893737793,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 209,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 113
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n2",
+      "mandato_final": 218,
+      "mayor_hueco_al_partir_s": 0.05697441101074219,
+      "mayor_hueco_entre_acks_al_reparar_s": 2.759524345397949,
+      "puesta_al_dia_tras_reparar_s": {
+        "n2": null,
+        "n3": 0.016842365264892578
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2050,
+        "en_el_estado": 2050,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lado_del_lider": "minoria",
+      "lider_inicial": "n2",
+      "mandato_inicial": 218,
+      "minoria": [
+        "n2",
+        "n4"
+      ],
+      "mayoria": [
+        "n1",
+        "n3",
+        "n5"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n2": true,
+        "n4": true
+      },
+      "lider_mayoria_durante": "n5",
+      "mandato_durante": 221,
+      "nuevo_lider_en_mayoria_s": 10.02,
+      "lideres_en_mayoria": [
+        [
+          10.02,
+          "n3",
+          243
+        ]
+      ],
+      "lider_abdica_s": 0.0,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 234,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 114
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n4",
+      "mandato_final": 247,
+      "mayor_hueco_al_partir_s": 0.07917380332946777,
+      "mayor_hueco_entre_acks_al_reparar_s": 2.7995412349700928,
+      "puesta_al_dia_tras_reparar_s": {
+        "n2": null,
+        "n4": null
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2997,
+        "en_el_estado": 2997,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lado_del_lider": "minoria",
+      "lider_inicial": "n4",
+      "mandato_inicial": 247,
+      "minoria": [
+        "n4",
+        "n5"
+      ],
+      "mayoria": [
+        "n1",
+        "n2",
+        "n3"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n4": true,
+        "n5": true
+      },
+      "lider_mayoria_durante": "n2",
+      "mandato_durante": 250,
+      "nuevo_lider_en_mayoria_s": 11.374,
+      "lideres_en_mayoria": [
+        [
+          11.374,
+          "n2",
+          275
+        ]
+      ],
+      "lider_abdica_s": 0.01699995994567871,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 265,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 113
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n2",
+      "mandato_final": 275,
+      "mayor_hueco_al_partir_s": 0.07018542289733887,
+      "mayor_hueco_entre_acks_al_reparar_s": 3.9929239749908447,
+      "puesta_al_dia_tras_reparar_s": {
+        "n4": null,
+        "n5": null
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2683,
+        "en_el_estado": 2683,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lado_del_lider": "minoria",
+      "lider_inicial": "n2",
+      "mandato_inicial": 275,
+      "minoria": [
+        "n2",
+        "n1"
+      ],
+      "mayoria": [
+        "n3",
+        "n4",
+        "n5"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n2": true,
+        "n1": true
+      },
+      "lider_mayoria_durante": "n4",
+      "mandato_durante": 281,
+      "nuevo_lider_en_mayoria_s": 0.016,
+      "lideres_en_mayoria": [
+        [
+          0.016,
+          "n4",
+          281
+        ],
+        [
+          10.773,
+          "n3",
+          295
+        ]
+      ],
+      "lider_abdica_s": 0.03299999237060547,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 287,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 113
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n3",
+      "mandato_final": 295,
+      "mayor_hueco_al_partir_s": 0.09299421310424805,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.9072716236114502,
+      "puesta_al_dia_tras_reparar_s": {
+        "n2": null,
+        "n1": 0.16293859481811523
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 1800,
+        "en_el_estado": 1800,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,234 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-15T04:18:32.566335Z",
+  "parametros": {
+    "scenario": "f5-leader",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 5,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "victima": "n2",
+      "era_lider": true,
+      "lider_inicial": "n2",
+      "mandato_inicial": 103,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n4",
+      "mandato_durante": 104,
+      "lider_tras_reparar": "n3",
+      "mandato_final": 112,
+      "el_aislado_dejo_de_ser_lider_s": 0.6000001430511475,
+      "mandato_max_visto_en_el_aislado": 109,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower",
+        "leader"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.6074869632720947,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.6587285995483398,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.03109598159790039,
+      "elecciones_iniciadas_total": 10,
+      "lideres_elegidos": [
+        [
+          0.572,
+          "n4",
+          104
+        ],
+        [
+          7.622,
+          "n3",
+          112
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": null,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2243,
+        "en_el_estado": 2243,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "victima": "n3",
+      "era_lider": true,
+      "lider_inicial": "n3",
+      "mandato_inicial": 112,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n1",
+      "mandato_durante": 113,
+      "lider_tras_reparar": "n1",
+      "mandato_final": 121,
+      "el_aislado_dejo_de_ser_lider_s": 0.9110000133514404,
+      "mandato_max_visto_en_el_aislado": 118,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower",
+        "leader"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.595017671585083,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.6726131439208984,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.03161168098449707,
+      "elecciones_iniciadas_total": 11,
+      "lideres_elegidos": [
+        [
+          0.536,
+          "n1",
+          113
+        ],
+        [
+          8.082,
+          "n1",
+          121
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": null,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2210,
+        "en_el_estado": 2210,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "victima": "n1",
+      "era_lider": true,
+      "lider_inicial": "n1",
+      "mandato_inicial": 121,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n2",
+      "mandato_durante": 122,
+      "lider_tras_reparar": "n2",
+      "mandato_final": 130,
+      "el_aislado_dejo_de_ser_lider_s": 0.4779999256134033,
+      "mandato_max_visto_en_el_aislado": 128,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower",
+        "leader"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.4819622039794922,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.6560463905334473,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.032980918884277344,
+      "elecciones_iniciadas_total": 10,
+      "lideres_elegidos": [
+        [
+          0.444,
+          "n2",
+          122
+        ],
+        [
+          7.17,
+          "n2",
+          130
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": 0.014882087707519531,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 834,
+        "en_el_estado": 834,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "victima": "n2",
+      "era_lider": true,
+      "lider_inicial": "n2",
+      "mandato_inicial": 130,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n1",
+      "mandato_durante": 131,
+      "lider_tras_reparar": "n1",
+      "mandato_final": 140,
+      "el_aislado_dejo_de_ser_lider_s": 0.5130000114440918,
+      "mandato_max_visto_en_el_aislado": 137,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower",
+        "leader"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.5170910358428955,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.7294285297393799,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.03167223930358887,
+      "elecciones_iniciadas_total": 11,
+      "lideres_elegidos": [
+        [
+          0.479,
+          "n1",
+          131
+        ],
+        [
+          7.743,
+          "n1",
+          140
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": null,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2125,
+        "en_el_estado": 2125,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "victima": "n1",
+      "era_lider": true,
+      "lider_inicial": "n1",
+      "mandato_inicial": 140,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n3",
+      "mandato_durante": 141,
+      "lider_tras_reparar": "n4",
+      "mandato_final": 150,
+      "el_aislado_dejo_de_ser_lider_s": 0.5429999828338623,
+      "mandato_max_visto_en_el_aislado": 147,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower",
+        "leader"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.46216773986816406,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.7799508571624756,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.07291889190673828,
+      "elecciones_iniciadas_total": 11,
+      "lideres_elegidos": [
+        [
+          0.441,
+          "n3",
+          141
+        ],
+        [
+          7.391,
+          "n4",
+          150
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": null,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 1892,
+        "en_el_estado": 1892,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

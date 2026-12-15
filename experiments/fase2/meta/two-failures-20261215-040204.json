@@ -1,0 +1,189 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-15T04:02:04.155616Z",
+  "parametros": {
+    "scenario": "two-failures",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 5,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "lider_inicial": "n2",
+      "mandato_inicial": 16,
+      "objetivos": [
+        "n2:meta",
+        "n1:meta"
+      ],
+      "disparo_exacto": true,
+      "separacion_disparos_s": 0.021,
+      "nuevo_lider_visto_s": 1.3548424243927002,
+      "nuevo_lider_en_logs_s": 0.6051681041717529,
+      "apagon_escrituras_s": 0.6327803134918213,
+      "mayor_hueco_entre_acks_s": 0.6350653171539307,
+      "elecciones_iniciadas": 1,
+      "mandatos_consumidos": 1,
+      "nuevo_lider": "n3",
+      "intentos": {
+        "ack": 245,
+        "conn_error": 32,
+        "not_leader": 19
+      },
+      "puesta_al_dia_s": {
+        "n1": 0.008654117584228516,
+        "n2": 0.008279085159301758
+      },
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 245,
+        "en_el_estado": 245,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lider_inicial": "n3",
+      "mandato_inicial": 17,
+      "objetivos": [
+        "n3:meta",
+        "n2:meta"
+      ],
+      "disparo_exacto": true,
+      "separacion_disparos_s": 0.049,
+      "nuevo_lider_visto_s": 1.4253599643707275,
+      "nuevo_lider_en_logs_s": 0.6052231788635254,
+      "apagon_escrituras_s": 0.016331195831298828,
+      "mayor_hueco_entre_acks_s": 0.5949759483337402,
+      "elecciones_iniciadas": 1,
+      "mandatos_consumidos": 1,
+      "nuevo_lider": "n4",
+      "intentos": {
+        "ack": 244,
+        "conn_error": 28,
+        "not_leader": 18
+      },
+      "puesta_al_dia_s": {
+        "n2": 0.009061813354492188,
+        "n3": 0.008469343185424805
+      },
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 244,
+        "en_el_estado": 244,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lider_inicial": "n4",
+      "mandato_inicial": 18,
+      "objetivos": [
+        "n4:meta",
+        "n3:meta"
+      ],
+      "disparo_exacto": true,
+      "separacion_disparos_s": 0.069,
+      "nuevo_lider_visto_s": 1.4209730625152588,
+      "nuevo_lider_en_logs_s": 0.7458288669586182,
+      "apagon_escrituras_s": 0.002741098403930664,
+      "mayor_hueco_entre_acks_s": 0.7203454971313477,
+      "elecciones_iniciadas": 1,
+      "mandatos_consumidos": 1,
+      "nuevo_lider": "n2",
+      "intentos": {
+        "ack": 235,
+        "conn_error": 35,
+        "not_leader": 22
+      },
+      "puesta_al_dia_s": {
+        "n3": 0.009400129318237305,
+        "n4": 0.008699655532836914
+      },
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 235,
+        "en_el_estado": 235,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lider_inicial": "n2",
+      "mandato_inicial": 19,
+      "objetivos": [
+        "n2:meta",
+        "n5:meta"
+      ],
+      "disparo_exacto": true,
+      "separacion_disparos_s": 0.008,
+      "nuevo_lider_visto_s": 1.3898940086364746,
+      "nuevo_lider_en_logs_s": 0.560288667678833,
+      "apagon_escrituras_s": 0.006453514099121094,
+      "mayor_hueco_entre_acks_s": 0.6028833389282227,
+      "elecciones_iniciadas": 1,
+      "mandatos_consumidos": 1,
+      "nuevo_lider": "n3",
+      "intentos": {
+        "ack": 260,
+        "conn_error": 29,
+        "not_leader": 19
+      },
+      "puesta_al_dia_s": {
+        "n2": 0.008855342864990234,
+        "n5": 0.008034706115722656
+      },
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 260,
+        "en_el_estado": 260,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lider_inicial": "n3",
+      "mandato_inicial": 20,
+      "objetivos": [
+        "n3:meta",
+        "n1:meta"
+      ],
+      "disparo_exacto": true,
+      "separacion_disparos_s": 0.18,
+      "nuevo_lider_visto_s": 1.5469138622283936,
+      "nuevo_lider_en_logs_s": 0.9274849891662598,
+      "apagon_escrituras_s": 0.02326345443725586,
+      "mayor_hueco_entre_acks_s": 0.7383852005004883,
+      "elecciones_iniciadas": 1,
+      "mandatos_consumidos": 1,
+      "nuevo_lider": "n4",
+      "intentos": {
+        "ack": 234,
+        "conn_error": 36,
+        "not_leader": 23
+      },
+      "puesta_al_dia_s": {
+        "n1": 0.008962869644165039,
+        "n3": 0.00834512710571289
+      },
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 234,
+        "en_el_estado": 234,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,339 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-15T04:43:55.762498Z",
+  "parametros": {
+    "scenario": "f6-lider-mayoria",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 5,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "lado_del_lider": "mayoria",
+      "lider_inicial": "n3",
+      "mandato_inicial": 295,
+      "minoria": [
+        "n1",
+        "n2"
+      ],
+      "mayoria": [
+        "n3",
+        "n4",
+        "n5"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n1": true,
+        "n2": true
+      },
+      "lider_mayoria_durante": "n4",
+      "mandato_durante": 299,
+      "nuevo_lider_en_mayoria_s": 0.14,
+      "lideres_en_mayoria": [
+        [
+          0.14,
+          "n4",
+          299
+        ],
+        [
+          10.333,
+          "n3",
+          320
+        ],
+        [
+          12.769,
+          "n4",
+          325
+        ]
+      ],
+      "lider_abdica_s": null,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 314,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 114
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n4",
+      "mandato_final": 325,
+      "mayor_hueco_al_partir_s": 0.08461880683898926,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.89784836769104,
+      "puesta_al_dia_tras_reparar_s": {
+        "n1": 0.2718322277069092,
+        "n2": null
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 1731,
+        "en_el_estado": 1731,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lado_del_lider": "mayoria",
+      "lider_inicial": "n4",
+      "mandato_inicial": 325,
+      "minoria": [
+        "n2",
+        "n3"
+      ],
+      "mayoria": [
+        "n1",
+        "n4",
+        "n5"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n2": true,
+        "n3": true
+      },
+      "lider_mayoria_durante": "n1",
+      "mandato_durante": 326,
+      "nuevo_lider_en_mayoria_s": 0.283,
+      "lideres_en_mayoria": [
+        [
+          0.283,
+          "n1",
+          326
+        ],
+        [
+          9.874,
+          "n1",
+          350
+        ]
+      ],
+      "lider_abdica_s": null,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 343,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 113
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n3",
+      "mandato_final": 353,
+      "mayor_hueco_al_partir_s": 0.09480690956115723,
+      "mayor_hueco_entre_acks_al_reparar_s": 3.4955124855041504,
+      "puesta_al_dia_tras_reparar_s": {
+        "n2": null,
+        "n3": null
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2547,
+        "en_el_estado": 2547,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lado_del_lider": "mayoria",
+      "lider_inicial": "n3",
+      "mandato_inicial": 353,
+      "minoria": [
+        "n4",
+        "n5"
+      ],
+      "mayoria": [
+        "n1",
+        "n2",
+        "n3"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n4": true,
+        "n5": true
+      },
+      "lider_mayoria_durante": "n1",
+      "mandato_durante": 357,
+      "nuevo_lider_en_mayoria_s": 9.598,
+      "lideres_en_mayoria": [
+        [
+          9.598,
+          "n1",
+          361
+        ],
+        [
+          11.137,
+          "n1",
+          379
+        ]
+      ],
+      "lider_abdica_s": null,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 370,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 114
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n1",
+      "mandato_final": 379,
+      "mayor_hueco_al_partir_s": 0.10411739349365234,
+      "mayor_hueco_entre_acks_al_reparar_s": 2.9903531074523926,
+      "puesta_al_dia_tras_reparar_s": {
+        "n4": 0.1815035343170166,
+        "n5": 3.358159303665161
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 837,
+        "en_el_estado": 837,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lado_del_lider": "mayoria",
+      "lider_inicial": "n1",
+      "mandato_inicial": 379,
+      "minoria": [
+        "n5",
+        "n2"
+      ],
+      "mayoria": [
+        "n1",
+        "n3",
+        "n4"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n5": true,
+        "n2": true
+      },
+      "lider_mayoria_durante": "n1",
+      "mandato_durante": 382,
+      "nuevo_lider_en_mayoria_s": 1.045,
+      "lideres_en_mayoria": [
+        [
+          1.045,
+          "n1",
+          382
+        ],
+        [
+          9.364,
+          "n3",
+          400
+        ]
+      ],
+      "lider_abdica_s": null,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 394,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 114
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n2",
+      "mandato_final": 403,
+      "mayor_hueco_al_partir_s": 0.10494208335876465,
+      "mayor_hueco_entre_acks_al_reparar_s": 2.80039381980896,
+      "puesta_al_dia_tras_reparar_s": {
+        "n5": 23.98142647743225,
+        "n2": null
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2123,
+        "en_el_estado": 2123,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    },
+    {
+      "lado_del_lider": "mayoria",
+      "lider_inicial": "n2",
+      "mandato_inicial": 403,
+      "minoria": [
+        "n1",
+        "n3"
+      ],
+      "mayoria": [
+        "n2",
+        "n4",
+        "n5"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n1": true,
+        "n3": true
+      },
+      "lider_mayoria_durante": "n2",
+      "mandato_durante": 411,
+      "nuevo_lider_en_mayoria_s": 0.635,
+      "lideres_en_mayoria": [
+        [
+          0.635,
+          "n2",
+          411
+        ],
+        [
+          9.659,
+          "n2",
+          426
+        ],
+        [
+          12.462,
+          "n4",
+          430
+        ]
+      ],
+      "lider_abdica_s": null,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 421,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 114
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n4",
+      "mandato_final": 430,
+      "mayor_hueco_al_partir_s": 0.09521007537841797,
+      "mayor_hueco_entre_acks_al_reparar_s": 2.2242350578308105,
+      "puesta_al_dia_tras_reparar_s": {
+        "n1": 0.44208240509033203,
+        "n3": null
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 1532,
+        "en_el_estado": 1532,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

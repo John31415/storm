@@ -1,0 +1,78 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-13T18:57:57.577332Z",
+  "lider": "n2",
+  "mandato": 2,
+  "estados": {
+    "n1": {
+      "commit_index": 1,
+      "consistency": "local",
+      "halted": false,
+      "last_applied": 1,
+      "last_index": 1,
+      "leader": {
+        "addr": "n2:7001",
+        "node_id": "n2"
+      },
+      "node_id": "n1",
+      "role": "follower",
+      "term": 2
+    },
+    "n2": {
+      "commit_index": 1,
+      "consistency": "local",
+      "halted": false,
+      "last_applied": 1,
+      "last_index": 1,
+      "leader": {
+        "addr": "n2:7001",
+        "node_id": "n2"
+      },
+      "node_id": "n2",
+      "role": "leader",
+      "term": 2
+    },
+    "n3": {
+      "commit_index": 1,
+      "consistency": "local",
+      "halted": false,
+      "last_applied": 1,
+      "last_index": 1,
+      "leader": {
+        "addr": "n2:7001",
+        "node_id": "n2"
+      },
+      "node_id": "n3",
+      "role": "follower",
+      "term": 2
+    },
+    "n4": {
+      "commit_index": 1,
+      "consistency": "local",
+      "halted": false,
+      "last_applied": 1,
+      "last_index": 1,
+      "leader": {
+        "addr": "n2:7001",
+        "node_id": "n2"
+      },
+      "node_id": "n4",
+      "role": "follower",
+      "term": 2
+    },
+    "n5": {
+      "commit_index": 1,
+      "consistency": "local",
+      "halted": false,
+      "last_applied": 1,
+      "last_index": 1,
+      "leader": {
+        "addr": "n2:7001",
+        "node_id": "n2"
+      },
+      "node_id": "n5",
+      "role": "follower",
+      "term": 2
+    }
+  }
+}

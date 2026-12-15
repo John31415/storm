@@ -1,0 +1,58 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-15T04:09:18.294218Z",
+  "parametros": {
+    "scenario": "f5-leader",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 1,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "victima": "n4",
+      "era_lider": true,
+      "lider_inicial": "n4",
+      "mandato_inicial": 35,
+      "disparo_exacto": true,
+      "lider_durante_el_aislamiento": "n3",
+      "mandato_durante": 36,
+      "lider_tras_reparar": "n1",
+      "mandato_final": 48,
+      "el_aislado_dejo_de_ser_lider_s": 0.3710000514984131,
+      "mandato_max_visto_en_el_aislado": 43,
+      "roles_vistos_en_el_aislado": [
+        "candidate",
+        "follower",
+        "leader"
+      ],
+      "apagon_escrituras_al_aislar_s": 0.468658447265625,
+      "mayor_hueco_entre_acks_al_reparar_s": 0.7418487071990967,
+      "mayor_hueco_entre_acks_al_aislar_s": 0.034227609634399414,
+      "elecciones_iniciadas_total": 14,
+      "lideres_elegidos": [
+        [
+          0.427,
+          "n3",
+          36
+        ],
+        [
+          8.613,
+          "n1",
+          48
+        ]
+      ],
+      "puesta_al_dia_tras_reparar_s": null,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2305,
+        "en_el_estado": 2305,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

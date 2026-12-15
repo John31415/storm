@@ -1,0 +1,77 @@
+{
+  "backend": "docker",
+  "fecha": "2026-12-15T04:26:24.227066Z",
+  "parametros": {
+    "scenario": "f6-lider-minoria",
+    "backend": "docker",
+    "local_binary": "",
+    "trials": 1,
+    "variant": "procesos",
+    "isolate_s": 6.0
+  },
+  "pruebas": [
+    {
+      "lado_del_lider": "minoria",
+      "lider_inicial": "n4",
+      "mandato_inicial": 150,
+      "minoria": [
+        "n4",
+        "n1"
+      ],
+      "mayoria": [
+        "n2",
+        "n3",
+        "n5"
+      ],
+      "disparo_exacto": true,
+      "minoria_alcanzable_desde_host": {
+        "n4": true,
+        "n1": true
+      },
+      "lider_mayoria_durante": "n5",
+      "mandato_durante": 156,
+      "nuevo_lider_en_mayoria_s": 1.343,
+      "lideres_en_mayoria": [
+        [
+          1.343,
+          "n5",
+          156
+        ],
+        [
+          10.317,
+          "n3",
+          170
+        ]
+      ],
+      "lider_abdica_s": 0.039999961853027344,
+      "roles_vistos_en_A0": [
+        "candidate",
+        "follower"
+      ],
+      "mandato_max_visto_en_A0": 162,
+      "acks_de_la_minoria": 0,
+      "intentos_minoria_por_clase": {
+        "not_leader": 114
+      },
+      "ids_de_la_minoria_presentes_tras_reparar": [],
+      "lider_tras_reparar": "n3",
+      "mandato_final": 170,
+      "mayor_hueco_al_partir_s": 0.05343341827392578,
+      "mayor_hueco_entre_acks_al_reparar_s": 2.8528757095336914,
+      "puesta_al_dia_tras_reparar_s": {
+        "n4": null,
+        "n1": null
+      },
+      "p2_ok": true,
+      "comprobacion_exactamente_una_vez": {
+        "ok": true,
+        "confirmados": 2909,
+        "en_el_estado": 2909,
+        "perdidos": [],
+        "no_confirmados_presentes": [],
+        "duplicados": 0,
+        "en_vuelo_aplicado": false
+      }
+    }
+  ]
+}

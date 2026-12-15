@@ -43,3 +43,27 @@ Actualizado al cierre del Bloque 1 (11 dic 2026).
 
 1. ¿Se acepta `api` en Python y entrenamiento en un subproceso Python, con toda la coordinación distribuida en Go propio?
 2. ¿Se acepta la subida del dataset a `store` en el registro del dataset (Bloques 4 y 5)?
+
+## Actualización del Bloque 2 (15 dic 2026)
+
+Las filas siguientes **sustituyen** a las del Bloque 1 con el mismo requisito (Partición, Consistencia de lecturas, Detección de fallos —valores—, Almacenamiento local, Recuperación al volver) y añaden las nuevas.
+
+| Requisito | Fase 1 (Ray) | Alternativas | Diseño elegido | Razón y compromiso | Estado |
+|---|---|---|---|---|---|
+| Consenso de `meta` | SQLite en la API | Primario/respaldo, Paxos, Raft | **Raft propio**, 5 réplicas, quórum 3, núcleo dirigido por eventos con `Transport`, `Storage` y `clock.Clock` inyectados | Tolera 2 caídas; reproducible con `simnet` + `clock.Manual`. Coste: implementar elección, replicación, WAL y recuperación | hecho (B2) |
+| Temporizadores de Raft (cierra D8) | Heartbeats internos de Ray (~30 s) | Valores menores o mayores | Latido 100 ms; elección uniforme en [500, 1000) ms; RPC 300 ms < `ElectionMin`; CheckQuorum cada 500 ms | Medido en el clúster: nuevo líder mediana 0,64–0,66 s (n = 8 y 12); abdicación del líder aislado mediana 0,54 s, máx 0,91 s; `fsync` 6 ms. Coste: ~13 % de pruebas con una elección extra (voto dividido y `log_behind`) | hecho (B2) |
+| Partición | Ray no lo declara | AP con reconciliación, CP | **CP**: la mayoría continúa; la minoría responde 503 `not_leader`/`no_quorum`; el líder en minoría abdica por CheckQuorum | Evita reconciliar jobs y modelos divergentes. Evidencia: F6, 0 acks de la minoría y 0 ids suyos en el estado (10/10) | hecho (B2) |
+| Lecturas | SQLite local | Líder, ReadIndex, lease, seguidor | **ReadIndex** para jobs, modelos y datasets (una ronda de latidos); `?consistency=stale` solo diagnóstico | Una lectura obsoleta del modelo activo sería visible al cliente. Test `TestReadIndexRejectsStaleHeartbeatAck`. Lecturas para inferencia: se decide en el Bloque 5 | hecho (B2) |
+| Almacenamiento local | SQLite | bbolt, SQLite, ficheros | **WAL propio**: registro con longitud + CRC, `fsync` antes de responder, truncado de cola dañada, `votedFor` y `currentTerm` persistidos | Lo exige la regla de dependencias. Un CRC malo antes del último registro impide arrancar (mejor caído que mintiendo) | hecho (B2) |
+| Recuperación | Reinicio manual | Snapshot | Reabrir el WAL; el nodo vuelve como seguidor y el líder lo pone al día (medido: 0,01–0,6 s) | — | hecho (B2) |
+| **Snapshots e InstallSnapshot** | — | Implementar, no implementar | **Recortado** (entregable 8 recortable por el propio plan) | El estado es pequeño y los experimentos son cortos. Coste: el log crece sin compactar (~160 entradas por prueba de F1) y un nodo muy atrasado se pone al día reenviando el log entero | **diferido** (B6 si hace falta) |
+| **Pre-Vote** | — | Implementar, diferir | **Diferido** | Criterio fijado antes de medir: hueco medio al reparar > 1,2 s. F5 dio 0,67 s (0,60–0,76 y 0,66–0,78). Un seguidor aislado infla su mandato (+9 a +12) y al volver puede deponer al líder, sin riesgo de safety. F6 no sirve (el script de heal dura 3,6 s) | diferido, reabrir si el Bloque 6 lo contradice |
+| Deduplicación de clientes | — | Cache de respuestas, clave natural | `POST /v1/jobs` idempotente por `job_id`: mismo id y cuerpo ⇒ el mismo job; cuerpo distinto ⇒ `job_id_conflict` (cierra D2) | Reintentar tras respuesta perdida no duplica. Probado: `TestCreateJobIsIdempotentBySameBody...` y «exactamente una vez» OK en todas las pruebas de las campañas | hecho (B2) |
+| Observabilidad de Raft | Dashboard | Métricas, trazas | Logs JSON con `term`; eventos `became_candidate/leader/follower` y `vote_granted`/`vote_denied` con razón (`stale_term`, `already_voted`, `log_behind`); `GET /v1/status` (rol, mandato, líder, índices) | Sin los eventos de voto no se podían explicar las elecciones dobles. `/v1/status` es diagnóstico local, **no linealizable y no parte del contrato v1** | hecho (B2) |
+| Orquestación del clúster | `docker run` suelto | docker compose (**prohibido por el profesor**), Kubernetes | `docker run` en `scripts/cluster_up.sh` con nombres, puertos y alias DNS `nX` en `scripts/cluster_env.sh`; sin reinicio automático; volúmenes `storm_nX-data` | Restricción del profesor. Sin `depends_on`, el script espera la salud. Los alias se pasan en cada `network connect` (F6/F7) para que los nodos se resuelvan tras reparar | hecho (B2) |
+| Medida de fallos en experimentos | `TRIGGER` previo a la acción | Reloj dentro del nodo | El instante del kill se toma **dentro** del contenedor justo antes del `kill -9`; el de F5/F6 al volver `docker network ...`. Se declara como cota | `docker exec` tarda 0,25–0,29 s y sesgaba las latencias. Las dos series se conservan | hecho (B2) |
+
+## Preguntas abiertas para el profesor (siguen sin respuesta)
+
+1. ¿Se acepta `api` en Python y entrenamiento en subproceso Python, con toda la coordinación distribuida en Go propio?
+2. ¿Se acepta la subida del dataset a `store` en el registro?

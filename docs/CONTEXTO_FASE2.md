@@ -19,12 +19,12 @@
 
 Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 
-## 2. Estado real del repo (al cierre del Bloque 1)
+## 2. Estado real del repo (al cierre del Bloque 2)
 
 - **Python 3.11** (FastAPI, SQLAlchemy/SQLite solo para tests y logs de inferencia, scikit-learn, pandas). **Ray ya no es dependencia.** **316 tests**.
 - Arquitectura por capas: `domain/` → `application/{interfaces,services}` → `infrastructure/` + `serving/` + `ml/` + `worker/` → `api/`. Raíz de composición única: `create_app(settings, cluster)` en `api/app.py`; `api/main.py` expone `create_node_app` (fábrica para uvicorn).
 - **Puerto del clúster en Python:** `ClusterPorts` (datasets, jobs, modelos, artefactos, workers). Hoy lo implementa `FakeCluster` (en `src/`, estado en memoria, semántica atómica de `meta`); en el Bloque 5, clientes HTTP.
-- **Go (stdlib):** `go.mod` (go 1.22), `cmd/{meta,store,worker,nodeinit}`, `internal/{clock,config,httpx,ids,logx,nodeinit,proto,service,simnet}`. **63 tests**, ~1 580 líneas. `meta`, `store` y `worker` **solo responden `/healthz`**; no tienen lógica distribuida todavía.
+- **Go (stdlib):** `go.mod`, `cmd/{meta,store,worker,nodeinit}`, `internal/{clock,config,httpx,ids,logx,nodeinit,proto,service,simnet,raft,meta}`. **`meta` es un grupo Raft propio de 5 réplicas** (elección, replicación, WAL, ReadIndex, CheckQuorum) con la máquina de estados de datasets, jobs y modelos; probado en `simnet` y en el clúster real. `store` y `worker` **siguen respondiendo solo `/healthz`**. `go test -race -short ./...` verde.
 - **Infraestructura:** imagen `storm:native` (multi-etapa Go + Python), clúster de 5 nodos con `docker run` (2 CPU y 2,5 GB por nodo, sin reinicio automático; definiciones en `scripts/cluster_env.sh`), `scripts/{build_image,cluster_up,cluster_down}.sh`, `scripts/faults/` (F1, F2, F3, F4, F5, F6, F7, F16).
 - **Runner de entrenamiento:** `python -m storm.worker.run` (PROTOCOLO §7), probado.
 
@@ -112,7 +112,9 @@ Todo por `net/http` + JSON, con token por rol. **Fijado en el Bloque 1 en `docs/
 - Almacenamiento local: **ficheros propios con WAL** (sin bbolt, SQLite ni equivalentes para el estado de Raft).
 - 5 nodos, siempre que se cumpla doble tolerancia tanto a nodos como a procesos.
 
-**Por defecto** (cambiables sin coste hasta el Bloque 2):
+**Fijados en el Bloque 2** (ver `docs/DECISIONES.md`): Raft propio con latido 100 ms, elección [500, 1000) ms, RPC 300 ms, CheckQuorum 500 ms; CP en partición; lecturas ReadIndex; WAL propio; Pre-Vote y snapshots diferidos; `docker compose` prohibido (se usa `docker run`).
+
+\1
 - Transporte `net/http` + JSON. Seguridad mínima explícita: tokens por rol (cliente, worker, nodo).
 - Lecturas de `meta`: linealizables para jobs y modelos; para inferencia se evaluará lectura con lease de líder (decidir en el Bloque 2).
 - Límites por nodo: 2 CPU y ~2,5 GB (5 nodos caben en 15 GiB).
@@ -136,7 +138,7 @@ Todo por `net/http` + JSON, con token por rol. **Fijado en el Bloque 1 en `docs/
 |---|---|---|---|
 | 0 | Plan y contexto (este documento) — **cerrado** | 10 dic | — |
 | 1 | Cimientos y frontera: refactor Python (§7, con `FakeCluster`), esqueleto Go, protocolo, build multi-etapa, clúster de 5 nodos, `nodeinit`, inyección de fallos, harness determinista de Go (reloj y red simulables) | 13 dic | m00, m02, m05 — **cerrado 11 dic** |
-| 2 | `meta`: Raft propio (elección, replicación, WAL, snapshots), máquina de estados de datasets/jobs/modelos, CAS, lecturas linealizables, tests con red simulada | 16 dic | m09, m06, m08 |
+| 2 | `meta`: Raft propio, máquina de estados, CAS, lecturas linealizables, tests con red simulada y en el clúster real (**snapshots recortados**) | 16 dic | m09, m06, m08 — **cerrado 15 dic** |
 | 3 | Workers y scheduling: registro, heartbeats, leases, asignación, `attempt` + fencing, eventos, runner Python, backpressure | 19 dic | m07, m03, m04 |
 | 4 | `store`: RF=3, escritura atómica, checksums, commit del artefacto, reparación, reconciliación de huérfanos, datasets replicados | 22 dic | m08, m11, m07 |
 | 5 | Integración Python real: `Remote*Repository` y `RemoteArtifactStore` contra Go, cliente con lista de endpoints, serving, estadísticas agregadas, tokens | 25 dic | m15, m04 |
@@ -160,4 +162,5 @@ H1 tarea atada al driver → job sobrevive a cualquier proceso salvo el worker. 
 
 - Bloque 0: cerrado.
 - **Bloque 1: cerrado (11 dic).** Ver `docs/RESUMEN_BLOQUE_1.md`, `docs/FICHA_BLOQUE_1.md` y `docs/DECISIONES.md`.
-- Bloque 2: pendiente de abrir (Raft propio y máquina de estados de metadatos; límite 16 dic).
+- **Bloque 2: cerrado (15 dic).** Ver `docs/RESUMEN_BLOQUE_2.md`, `docs/FICHA_BLOQUE_2.md`, `docs/RAFT.md`, `docs/EXPERIMENTOS_BLOQUE_2.md` y `docs/DECISIONES.md`.
+- Bloque 3: pendiente de abrir (workers, leases, scheduling, fencing; límite 19 dic).

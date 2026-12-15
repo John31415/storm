@@ -137,6 +137,7 @@ class DockerBackend(Backend):
     def restart(self, target): self._script("scripts/faults/f2_restart.sh", target)
     def partition(self, node): return self._script("scripts/faults/f5_partition.sh", node)
     def heal(self): self._script("scripts/faults/f7_heal.sh")
+    def partition_groups(self, a, b): return self._script("scripts/faults/f6_partition.sh", ",".join(a), ",".join(b))
 
     def logs(self, since):
         out = []
@@ -495,6 +496,114 @@ def trial_partition(be, kind, n, isolate_s, tag):
     }
 
 
+class GroupWriter(Writer):
+    """Escritor atado a un grupo de nodos: nunca sigue una pista de líder fuera de su grupo
+    (el host llega a todos los puertos aunque la red esté partida; seguirla daría acks espurios)."""
+
+    def __init__(self, be, prefix, dataset_id, nodes, timeout=0.6):
+        super().__init__(be, prefix, dataset_id, timeout)
+        self.nodes = list(nodes)
+        self.target = self.nodes[0]
+
+    def _next(self):
+        self.rr += 1
+        return self.nodes[self.rr % len(self.nodes)]
+
+    def run(self):
+        k = 0
+        while not self.stop_flag.is_set():
+            jid = f"{self.prefix}-{k}"
+            self.inflight = jid
+            body = {"id": jid, "dataset_id": self.ds, "algorithm": "mlp", "params": {"epochs": 1}}
+            while not self.stop_flag.is_set():
+                t = time.time()
+                code, resp = http("POST", self.be.url(self.target) + "/v1/jobs", self.be.token, body, self.timeout)
+                if code in (200, 201):
+                    self.attempts.append((t, jid, "ack"))
+                    self.acks.append((time.time(), jid))
+                    self.inflight = None
+                    break
+                err = resp.get("error") if isinstance(resp, dict) else None
+                cls = f"http_{code}" if code not in (None, 503) else ("conn_error" if code is None else (err or "503"))
+                self.attempts.append((t, jid, cls))
+                hint = (resp.get("leader") or {}).get("node_id") if isinstance(resp, dict) and isinstance(resp.get("leader"), dict) else None
+                self.target = hint if hint in self.nodes else self._next()
+                time.sleep(0.05)
+            k += 1
+
+
+def trial_f6(be, side, n, isolate_s, tag):
+    ds = setup_dataset(be, f"{tag}-{n}")
+    L, term0 = wait_stable_leader(be)
+    others = [x for x in NODES if x != L]
+    A = [L, others[n % 4]] if side == "minoria" else [others[n % 4], others[(n + 1) % 4]]
+    B = [x for x in NODES if x not in A]
+    wmaj = Writer(be, f"{tag}{n}", ds)
+    wmaj.start()
+    time.sleep(1.0)
+    samples, stream = [], be.inside_stream(A[0])
+    if stream:
+        def _read():
+            for line in stream.stdout:
+                try: samples.append(json.loads(line))
+                except ValueError: pass
+        threading.Thread(target=_read, daemon=True).start()
+        time.sleep(0.6)
+    t0, exact = be.partition_groups(A, B)
+    alcanzable = {x: (st is not None) for x, st in status_all(be, A).items()}
+    wmin = GroupWriter(be, f"{tag}{n}m", ds, A)
+    wmin.start()
+    while time.time() < t0 + isolate_s:
+        time.sleep(0.1)
+    l_mid, term_mid = leader_of(status_all(be, B))
+    wmin.stop()
+    inside, t_step = [], None
+    if stream:
+        stream.kill()
+        for x in list(samples):
+            ts = x["t"] / 1000.0
+            if ts >= t0:
+                inside.append({"t": round(ts - t0, 3), "role": x["role"], "term": x["term"]})
+                if A[0] == L and t_step is None and x["role"] != "leader":
+                    t_step = ts - t0
+    t_heal0 = time.time()
+    be.heal()
+    time.sleep(0.3)
+    t_healed = time.time()
+    time.sleep(6.0)
+    l_after, term_after = leader_of(status_all(be))
+    catch = {x: wait_caught_up(be, x, 30) for x in A}
+    wmaj.stop()
+    leaders, cands = election_events(be.logs(t0 - 5), t0)
+    lb = [(round(t - t0, 3), nn, term) for t, nn, term in leaders if nn in B and term > term0]
+    # seguridad: nada enviado a la minoría puede existir en el estado final
+    l, _ = wait_stable_leader(be, 30, settle=0.5)
+    code, body = http("GET", be.url(l) + "/v1/jobs", be.token, timeout=5)
+    present = {j.get("id") for j in (body or [])} if code == 200 and isinstance(body, list) else None
+    min_ids = {jid for _, jid, _ in wmin.attempts}
+    leaked = sorted(min_ids & present) if present is not None else None
+    classes = {}
+    for _, _, c in wmin.attempts:
+        classes[c] = classes.get(c, 0) + 1
+    return {
+        "lado_del_lider": side, "lider_inicial": L, "mandato_inicial": term0, "minoria": A, "mayoria": B,
+        "disparo_exacto": exact, "minoria_alcanzable_desde_host": alcanzable,
+        "lider_mayoria_durante": l_mid, "mandato_durante": term_mid,
+        "nuevo_lider_en_mayoria_s": (lb[0][0] if lb else None), "lideres_en_mayoria": lb,
+        "lider_abdica_s": t_step, "roles_vistos_en_A0": sorted({x["role"] for x in inside}),
+        "mandato_max_visto_en_A0": max((x["term"] for x in inside), default=None),
+        "acks_de_la_minoria": len(wmin.acks), "intentos_minoria_por_clase": classes,
+        "ids_de_la_minoria_presentes_tras_reparar": leaked,
+        "lider_tras_reparar": l_after, "mandato_final": term_after,
+        "mayor_hueco_al_partir_s": max_gap(wmaj.acks, t0 - 0.5, t0 + 4),
+        "mayor_hueco_entre_acks_al_reparar_s": max_gap(wmaj.acks, t_heal0 - 0.2, t_healed + 6),
+        "puesta_al_dia_tras_reparar_s": {k: v for k, v in catch.items()},
+        "p2_ok": len(wmin.acks) == 0 and leaked == [],
+        "comprobacion_exactamente_una_vez": final_check(be, wmaj),
+    }
+
+
+
 def summarize(trials, key, label, pred=""):
     xs = [t[key] for t in trials if isinstance(t.get(key), (int, float))]
     if not xs:
@@ -513,7 +622,7 @@ def save(be, name, data):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("scenario", choices=["form", "f1-leader", "two-failures", "f5-follower", "f5-leader"])
+    ap.add_argument("scenario", choices=["form", "f1-leader", "two-failures", "f5-follower", "f5-leader", "f6-lider-minoria", "f6-lider-mayoria"])
     ap.add_argument("--backend", choices=["docker", "local"], default="docker")
     ap.add_argument("--local-binary", default="")
     ap.add_argument("--trials", type=int, default=5)
@@ -539,6 +648,8 @@ def main():
                 t = trial_kill(be, None, n, tag)
             elif a.scenario == "two-failures":
                 t = trial_kill(be, a.variant, n, tag)
+            elif a.scenario.startswith("f6"):
+                t = trial_f6(be, "minoria" if a.scenario == "f6-lider-minoria" else "mayoria", n, a.isolate_s, tag)
             else:
                 t = trial_partition(be, "leader" if a.scenario == "f5-leader" else "follower", n, a.isolate_s, tag)
             trials.append(t)
@@ -552,6 +663,13 @@ def main():
                       "[predicción: mediana 0,58–0,72; p95 <1,1; máx <2,2]" if one else "[predicción: mediana 0,62–0,85; p95 <1,8; máx <3,0]")
             summarize(trials, "apagon_escrituras_s", "apagón de escrituras", "[predicción: ≈ nuevo líder + 0,03–0,06]")
             summarize(trials, "elecciones_iniciadas", "elecciones iniciadas", "[predicción: 1 en ≥90 % de pruebas]" if one else "[predicción: 1 en ≈85 %; con 3 vivos un voto dividido obliga a repetir]")
+        elif a.scenario.startswith("f6"):
+            summarize(trials, "nuevo_lider_en_mayoria_s", "nuevo líder en la mayoría", "[P1: mediana 0,5–0,9; máx ≤ 1,1 si el líder estaba en la minoría]")
+            summarize(trials, "lider_abdica_s", "el líder de la minoría abdica", "[P3: máx ≤ 1,0; mediana ≈ 0,5]")
+            summarize(trials, "mayor_hueco_entre_acks_al_reparar_s", "mayor hueco al reparar", "[P6: 0,6–1,2 si la minoría depone al líder]")
+            print(f"  P2 (0 acks de la minoría y ningún id suyo en el estado): {sum(1 for t in trials if t['p2_ok'])}/{len(trials)} pruebas")
+            print(f"  acks de la minoría en total: {sum(t['acks_de_la_minoria'] for t in trials)}")
+            print(f"  minoría alcanzable desde el host: {all(all(t['minoria_alcanzable_desde_host'].values()) for t in trials)}")
         else:
             summarize(trials, "el_aislado_dejo_de_ser_lider_s", "el líder aislado abdica", "[predicción: mediana ≈ 0,75; máx ≤ 1,05]")
             summarize(trials, "mayor_hueco_entre_acks_al_reparar_s", "mayor hueco de escrituras al reparar", "[sin Pre-Vote: 0,6–1,2 si el aislado depone al líder]")

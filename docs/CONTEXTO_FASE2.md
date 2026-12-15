@@ -2,7 +2,7 @@
 
 > Documento vivo. Se pega (o adjunta) en cada chat de bloque. Al cerrar un bloque se actualizan las secciones 9 y 10.
 > Creado en el Bloque 0 (10 dic 2026). Base: repo en commit `ad0935a`, Fase 1 congelada (rama `ray-prototype`).
-> **Actualizado al cierre del Bloque 1 (11 dic 2026).** Trabajo en la rama `native-go-runtime`.
+> **Actualizado durante el cierre del Bloque 2 (15 dic 2026).** Trabajo en la rama `native-go-runtime`.
 
 ## 1. Reglas del juego (no negociables)
 
@@ -14,6 +14,7 @@
 | Contrato observable v1 congelado | Mismas rutas, ciclo `PENDING→RUNNING→SUCCEEDED\|FAILED`, un modelo activo por nombre, rollback con `deploy`, errores `{"error","detail"}`. Solo mejoras de FASE1 §4.7: tiempos reales, campo `worker`, errores normalizados |
 | Defensa individual | Cada bloque cierra con una ficha de defensa (invariantes, dónde vive cada garantía, predicción ante cada fallo) |
 | Entrega del informe de arquitectura | **1 ene 2027, 23:59 UTC−04:00** |
+| **Prohibido `docker compose`** (el profesor) | Todo se orquesta con `docker run`/`docker network` desde `scripts/cluster_env.sh`; los nodos se resuelven por `--network-alias nX` |
 | Terminología | Nuestras unidades son **BLOQUES**. "Fase 1/2/3" son solo las del curso |
 
 Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
@@ -24,7 +25,7 @@ Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 - Arquitectura por capas: `domain/` → `application/{interfaces,services}` → `infrastructure/` + `serving/` + `ml/` + `worker/` → `api/`. Raíz de composición única: `create_app(settings, cluster)` en `api/app.py`; `api/main.py` expone `create_node_app` (fábrica para uvicorn).
 - **Puerto del clúster en Python:** `ClusterPorts` (datasets, jobs, modelos, artefactos, workers). Hoy lo implementa `FakeCluster` (en `src/`, estado en memoria, semántica atómica de `meta`); en el Bloque 5, clientes HTTP.
 - **Go (stdlib):** `go.mod` (go 1.22), `cmd/{meta,store,worker,nodeinit}`, `internal/{clock,config,httpx,ids,logx,nodeinit,proto,service,simnet}`. **63 tests**, ~1 580 líneas. `meta`, `store` y `worker` **solo responden `/healthz`**; no tienen lógica distribuida todavía.
-- **Infraestructura:** imagen `storm:native` (multi-etapa Go + Python), `docker-compose.yml` de 5 nodos (2 CPU y 2,5 GB por nodo, sin reinicio automático), `scripts/{build_image,cluster_up,cluster_down}.sh`, `scripts/faults/` (F1, F2, F3, F4, F5, F6, F7, F16).
+- **Infraestructura:** imagen `storm:native` (multi-etapa Go + Python), clúster de 5 nodos con `docker run` (2 CPU y 2,5 GB por nodo, sin reinicio automático; definiciones en `scripts/cluster_env.sh`), `scripts/{build_image,cluster_up,cluster_down}.sh`, `scripts/faults/` (F1, F2, F3, F4, F5, F6, F7, F16).
 - **Runner de entrenamiento:** `python -m storm.worker.run` (PROTOCOLO §7), probado.
 
 ## 3. El corte: qué se queda y qué se sustituye
@@ -40,12 +41,12 @@ Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 | `SqliteJobRepository`, `SqliteModelRepository`, `SqliteDatasetRepository` | Se sustituyen por clientes `Remote*Repository` que hablan con `meta` (Go, Raft) |
 | `FilesystemArtifactStore` | Se sustituye por `RemoteArtifactStore` (cliente de `store`, RF=3). Misma interfaz |
 | `SqliteInferenceLogRepository` | Se mantiene **local por nodo**. Las estadísticas se agregan consultando a todos los nodos (consistencia eventual declarada) |
-| `scripts/cluster_up.sh`, Dockerfile | Se reescriben (compose de 5 nodos, build multi-etapa Go + Python) |
+| `scripts/cluster_up.sh`, Dockerfile | Se reescriben (`docker run` de 5 nodos, build multi-etapa Go + Python) |
 | `scripts/huerfanos.py` | Su función pasa al reconciliador de `meta` |
 
 Lo nuevo en Go: `meta` (Raft + máquina de estados), `store` (blobs replicados), `worker` (agente), `nodeinit` (arranque de procesos en el nodo).
 
-**Estado del corte tras el Bloque 1:** hecho `JobService` de solo lectura, `Job` con `attempt`/`worker`/`error_code`, `FakeCluster`, `WorkerDirectory`, contrato parametrizado, `create_app` sin Ray, Dockerfile y compose, `nodeinit`, runner, scripts de fallo, retirada de `Executor` y `RayExecutor`. **Pendiente:** `Remote*Repository` y `RemoteArtifactStore` (Bloque 5), `store` (Bloque 4), agente `worker` y reconciliador (Bloques 3-4); `training_tasks`/`task_registry` son código muerto hasta su retirada (Bloque 3).
+**Estado del corte tras el Bloque 1:** hecho `JobService` de solo lectura, `Job` con `attempt`/`worker`/`error_code`, `FakeCluster`, `WorkerDirectory`, contrato parametrizado, `create_app` sin Ray, Dockerfile y clúster por `docker run`, `nodeinit`, runner, scripts de fallo, retirada de `Executor` y `RayExecutor`. **Pendiente:** `Remote*Repository` y `RemoteArtifactStore` (Bloque 5), `store` (Bloque 4), agente `worker` y reconciliador (Bloques 3-4); `training_tasks`/`task_registry` son código muerto hasta su retirada (Bloque 3).
 
 ## 4. Arquitectura objetivo
 
@@ -134,7 +135,7 @@ Todo por `net/http` + JSON, con token por rol. **Fijado en el Bloque 1 en `docs/
 | Bloque | Contenido | Límite | Conferencias |
 |---|---|---|---|
 | 0 | Plan y contexto (este documento) — **cerrado** | 10 dic | — |
-| 1 | Cimientos y frontera: refactor Python (§7, con `FakeCluster`), esqueleto Go, protocolo, build multi-etapa, compose de 5 nodos, `nodeinit`, inyección de fallos, harness determinista de Go (reloj y red simulables) | 13 dic | m00, m02, m05 — **cerrado 11 dic** |
+| 1 | Cimientos y frontera: refactor Python (§7, con `FakeCluster`), esqueleto Go, protocolo, build multi-etapa, clúster de 5 nodos, `nodeinit`, inyección de fallos, harness determinista de Go (reloj y red simulables) | 13 dic | m00, m02, m05 — **cerrado 11 dic** |
 | 2 | `meta`: Raft propio (elección, replicación, WAL, snapshots), máquina de estados de datasets/jobs/modelos, CAS, lecturas linealizables, tests con red simulada | 16 dic | m09, m06, m08 |
 | 3 | Workers y scheduling: registro, heartbeats, leases, asignación, `attempt` + fencing, eventos, runner Python, backpressure | 19 dic | m07, m03, m04 |
 | 4 | `store`: RF=3, escritura atómica, checksums, commit del artefacto, reparación, reconciliación de huérfanos, datasets replicados | 22 dic | m08, m11, m07 |

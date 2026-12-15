@@ -18,7 +18,6 @@ done
 
 docker network inspect storm-partA >/dev/null 2>&1 || docker network create storm-partA >/dev/null
 docker network inspect storm-partB >/dev/null 2>&1 || docker network create storm-partB >/dev/null
-trigger "partition [${A[*]}] | [${B[*]}]"
 for pair in "storm-partA:${A[*]}" "storm-partB:${B[*]}"; do
   net="${pair%%:*}"
   for n in ${pair#*:}; do
@@ -27,4 +26,6 @@ for pair in "storm-partA:${A[*]}" "storm-partB:${B[*]}"; do
     docker network disconnect "$NET" "$id"
   done
 done
+# Instante tomado al completar los 10 connect/disconnect (cota superior del corte real).
+trigger "partition [${A[*]}] | [${B[*]}] (instante tomado al completarla)"
 log "Partición activa: [${A[*]}] | [${B[*]}]. Repara con: bash scripts/faults/f7_heal.sh"

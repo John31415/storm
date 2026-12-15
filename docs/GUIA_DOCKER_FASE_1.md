@@ -1,3 +1,5 @@
+> **Nota:** esta guía es válida solo en la rama `ray-prototype`. En `native-go-runtime`, `scripts/cluster_up.sh` levanta el clúster de la Fase 2.
+
 # STORM — Guía de montaje y operación (Fase 1)
 
 Esta guía explica cómo levantar, usar y parar el sistema. El diseño, el contrato y los hallazgos están en `docs/FASE1.md`; los experimentos, en `docs/EXPERIMENTOS_FASE_1.md`.

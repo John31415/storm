@@ -1,6 +1,7 @@
 package meta_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ type env struct {
 	t   *testing.T
 	s   *meta.State
 	idx uint64
+	n   int // contador de nonces
 }
 
 func newEnv(t *testing.T) *env {
@@ -25,8 +27,62 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
+// register registra (o re-registra) un worker con un nonce nuevo y devuelve su estado.
+func (e *env) register(node string) meta.Worker {
+	e.t.Helper()
+	e.n++
+	return *e.ok(meta.Register{NodeID: node, Addr: node + ":7003", CPUs: 2, Slots: 1,
+		Nonce: fmt.Sprintf("%s-%d", node, e.n), At: T0}).Worker
+}
+
+// holder devuelve (worker, incarnation) a quien está asignado el job ahora.
+func (e *env) holder(jobID string) (string, int) {
+	if j, ok := e.s.Job(jobID); ok && j.Worker != nil {
+		return *j.Worker, j.WorkerIncarnation
+	}
+	return "", 0
+}
+
+// fill completa la identidad que los tests antiguos no conocían (D-2 de WORKERS.md):
+// una asignación sin incarnation usa la del worker ALIVE (registrándolo si hace falta) y
+// started/commit/fail sin identidad usan la del worker al que está asignado el job.
+// Un comando con identidad explícita NO se toca: así los tests de zombis la fijan a mano.
+func (e *env) fill(cmd any) any {
+	switch c := cmd.(type) {
+	case meta.Assign:
+		if _, exists := e.s.Job(c.JobID); !exists {
+			return c // job inexistente: que Apply lo rechace sin que el helper toque el estado
+		}
+		if c.WorkerIncarnation == 0 {
+			w, ok := e.s.Worker(c.Worker)
+			if !ok || w.Status != meta.WorkerAlive {
+				w = e.register(c.Worker)
+			}
+			c.WorkerIncarnation = w.Incarnation
+		}
+		return c
+	case meta.Started:
+		if c.NodeID == "" && c.Incarnation == 0 {
+			c.NodeID, c.Incarnation = e.holder(c.JobID)
+		}
+		return c
+	case meta.Commit:
+		if c.NodeID == "" && c.Incarnation == 0 {
+			c.NodeID, c.Incarnation = e.holder(c.JobID)
+		}
+		return c
+	case meta.Fail:
+		if c.NodeID == "" && c.Incarnation == 0 {
+			c.NodeID, c.Incarnation = e.holder(c.JobID)
+		}
+		return c
+	}
+	return cmd
+}
+
 func (e *env) do(cmd any) meta.Result {
 	e.t.Helper()
+	cmd = e.fill(cmd)
 	data, err := meta.Encode(cmd)
 	if err != nil {
 		e.t.Fatal(err)

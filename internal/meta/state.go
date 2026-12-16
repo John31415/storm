@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"time"
 )
 
 // State es la máquina de estados. NO es segura para uso concurrente: raft.Node
@@ -24,6 +25,14 @@ type State struct {
 	modelByJob   map[string]string
 	modelsByName map[string][]string // por nombre, en orden de versión
 	activeByName map[string]string   // un solo activo por nombre: invariante por construcción
+
+	// Membresía (docs/WORKERS.md §2). Un worker por node_id: los muertos no se acumulan.
+	workers map[string]*Worker
+	// incarnations[node] solo crece y NUNCA se borra, ni al retirar el worker (invariante W1).
+	incarnations map[string]int
+	// regNonces[node+"\x00"+nonce] = incarnation asignada: hace idempotente a Register
+	// frente a duplicados y mensajes retrasados (F9).
+	regNonces map[string]int
 }
 
 func NewState() *State {
@@ -31,6 +40,7 @@ func NewState() *State {
 		datasets: map[string]*Dataset{}, datasetByName: map[string]string{},
 		jobs: map[string]*Job{}, models: map[string]*Model{}, modelByJob: map[string]string{},
 		modelsByName: map[string][]string{}, activeByName: map[string]string{},
+		workers: map[string]*Worker{}, incarnations: map[string]int{}, regNonces: map[string]int{},
 	}
 }
 
@@ -65,6 +75,14 @@ func (s *State) Apply(index uint64, data []byte) any {
 		return run(env.Body, s.fail)
 	case "set_active":
 		return run(env.Body, s.setActive)
+	case "register":
+		return run(env.Body, s.register)
+	case "expire_worker":
+		return run(env.Body, s.expireWorker)
+	case "retire_worker":
+		return run(env.Body, s.retireWorker)
+	case "abandon":
+		return run(env.Body, s.abandon)
 	}
 	return Result{Err: rejected(CodeInvalidCommand, "tipo de comando desconocido %q", env.Type)}
 }
@@ -123,6 +141,10 @@ func (s *State) createJob(c CreateJob) Result {
 	if _, ok := s.datasets[c.DatasetID]; !ok {
 		return fail(CodeDatasetNotFound, "dataset %s", c.DatasetID)
 	}
+	// El reintento de un id ya admitido se resolvió arriba, así que NO consume cola (W6).
+	if c.MaxQueue > 0 && s.Waiting() >= c.MaxQueue {
+		return fail(CodeQueueFull, "la cola de espera ya tiene %d jobs (tope %d)", s.Waiting(), c.MaxQueue)
+	}
 	j := &Job{ID: c.ID, DatasetID: c.DatasetID, Algorithm: c.Algorithm, Params: cloneMap(c.Params),
 		Status: StatusPending, CreatedAt: c.At}
 	s.jobs[j.ID] = j
@@ -130,24 +152,134 @@ func (s *State) createJob(c CreateJob) Result {
 	return Result{Job: j.clone()}
 }
 
+// --- membresía ------------------------------------------------------------------
+
+func (s *State) register(c Register) Result {
+	if c.NodeID == "" || c.Nonce == "" || c.CPUs < 1 || c.Slots < 1 {
+		return fail(CodeInvalidCommand, "register exige node_id, nonce, cpus >= 1 y slots >= 1")
+	}
+	key := c.NodeID + "\x00" + c.Nonce
+	if inc, seen := s.regNonces[key]; seen {
+		// Duplicado o mensaje retrasado: nunca sube la incarnation (W1).
+		if w := s.workers[c.NodeID]; w != nil && w.Incarnation == inc {
+			return Result{Worker: w.clone(), Existing: true}
+		}
+		return fail(CodeStaleIncarnation, "el register de %s (incarnation %d) ya quedó superado o retirado", c.NodeID, inc)
+	}
+	inc := s.incarnations[c.NodeID] + 1
+	s.incarnations[c.NodeID] = inc
+	s.regNonces[key] = inc
+	w := &Worker{NodeID: c.NodeID, Addr: c.Addr, CPUs: c.CPUs, Slots: c.Slots, Incarnation: inc,
+		Status: WorkerAlive, RegisteredAt: c.At}
+	s.workers[c.NodeID] = w
+	return Result{Worker: w.clone()}
+}
+
+func (s *State) expireWorker(c ExpireWorker) Result {
+	w, ok := s.workers[c.NodeID]
+	if !ok {
+		return fail(CodeWorkerNotFound, "worker %s", c.NodeID)
+	}
+	if c.Incarnation != w.Incarnation {
+		return fail(CodeStaleIncarnation, "worker %s: incarnation %d, vigente %d", c.NodeID, c.Incarnation, w.Incarnation)
+	}
+	if w.Status == WorkerDead {
+		return Result{Worker: w.clone(), Existing: true}
+	}
+	n := w.clone()
+	n.Status = WorkerDead
+	at := c.At
+	n.DeadAt = &at
+	s.workers[n.NodeID] = n
+	return Result{Worker: n.clone()}
+}
+
+func (s *State) retireWorker(c RetireWorker) Result {
+	w, ok := s.workers[c.NodeID]
+	if !ok {
+		return Result{Existing: true} // ya retirado: idempotente
+	}
+	if c.Incarnation != w.Incarnation {
+		return fail(CodeStaleIncarnation, "worker %s: incarnation %d, vigente %d", c.NodeID, c.Incarnation, w.Incarnation)
+	}
+	if w.Status != WorkerDead {
+		return fail(CodeInvalidTransition, "un worker %s no se retira", w.Status)
+	}
+	delete(s.workers, c.NodeID) // el contador s.incarnations NO se toca (W1)
+	return Result{}
+}
+
+// validAssignment: el job tiene un attempt asignado a un worker que sigue ALIVE con la
+// misma incarnation. Sin eso, el job está «esperando» (cola) aunque tenga attempt >= 1.
+func (s *State) validAssignment(j *Job) bool {
+	if j.Attempt < 1 || j.Worker == nil {
+		return false
+	}
+	w := s.workers[*j.Worker]
+	return w != nil && w.Status == WorkerAlive && w.Incarnation == j.WorkerIncarnation
+}
+
+// Waiting cuenta los jobs no terminales sin asignación válida (la cola de espera).
+func (s *State) Waiting() int {
+	n := 0
+	for _, j := range s.jobs {
+		if (j.Status == StatusPending || j.Status == StatusRunning) && !s.validAssignment(j) {
+			n++
+		}
+	}
+	return n
+}
+
+// identity: solo el worker ALIVE y vigente al que se asignó el attempt actual puede mutar
+// el job. Para la safety basta el attempt (checkAttempt); esto evita que un zombi actúe
+// entre una expiración falsa y la reasignación (WORKERS.md D-2, W2).
+func (s *State) identity(j *Job, node string, inc int) *Error {
+	if j.Worker == nil || *j.Worker != node {
+		return rejected(CodeStaleAttempt, "job %s no está asignado a %q", j.ID, node)
+	}
+	w := s.workers[node]
+	if inc < 1 || w == nil || inc != w.Incarnation || inc != j.WorkerIncarnation {
+		return rejected(CodeStaleIncarnation, "job %s: incarnation %d de %s no es la vigente", j.ID, inc, node)
+	}
+	if w.Status != WorkerAlive {
+		return rejected(CodeWorkerNotAlive, "el worker %s (incarnation %d) fue expirado: debe re-registrarse", node, inc)
+	}
+	return nil
+}
+
+// --- jobs -----------------------------------------------------------------------
+
 func (s *State) assign(c Assign) Result {
 	j, ok := s.jobs[c.JobID]
 	if !ok {
 		return fail(CodeJobNotFound, "job %s", c.JobID)
 	}
+	if c.WorkerIncarnation < 1 {
+		return fail(CodeInvalidCommand, "assign exige worker_incarnation >= 1")
+	}
 	if j.Status != StatusPending && j.Status != StatusRunning {
 		return fail(CodeInvalidTransition, "un job %s no puede asignarse", j.Status)
 	}
-	if j.Attempt == c.FromAttempt+1 && j.Worker != nil && *j.Worker == c.Worker {
+	if j.Attempt == c.FromAttempt+1 && j.Worker != nil && *j.Worker == c.Worker && j.WorkerIncarnation == c.WorkerIncarnation {
 		return Result{Job: j.clone(), Existing: true} // reintento de esta misma asignación
 	}
 	if j.Attempt != c.FromAttempt {
 		return fail(CodeStaleAttempt, "job %s: from_attempt %d, actual %d", j.ID, c.FromAttempt, j.Attempt)
 	}
+	w := s.workers[c.Worker]
+	switch {
+	case w == nil:
+		return fail(CodeWorkerNotFound, "worker %s", c.Worker)
+	case w.Incarnation != c.WorkerIncarnation:
+		return fail(CodeStaleIncarnation, "worker %s: incarnation %d, vigente %d", c.Worker, c.WorkerIncarnation, w.Incarnation)
+	case w.Status != WorkerAlive:
+		return fail(CodeWorkerNotAlive, "worker %s está %s", c.Worker, w.Status)
+	}
 	n := j.clone()
 	n.Attempt++
-	w := c.Worker
-	n.Worker = &w // el estado no cambia: un job RUNNING reasignado sigue RUNNING
+	wk := c.Worker
+	n.Worker = &wk // el estado no cambia: un job RUNNING reasignado sigue RUNNING
+	n.WorkerIncarnation = c.WorkerIncarnation
 	s.jobs[n.ID] = n
 	return Result{Job: n.clone()}
 }
@@ -170,8 +302,14 @@ func (s *State) started(c Started) Result {
 	}
 	switch j.Status {
 	case StatusRunning:
+		if err := s.identity(j, c.NodeID, c.Incarnation); err != nil {
+			return Result{Err: err} // un zombi no recibe un «ya aplicado»
+		}
 		return Result{Job: j.clone(), Existing: true} // conserva el primer started_at
 	case StatusPending:
+		if err := s.identity(j, c.NodeID, c.Incarnation); err != nil {
+			return Result{Err: err}
+		}
 		n := j.clone()
 		n.Status = StatusRunning
 		at := c.At
@@ -192,14 +330,18 @@ func (s *State) commit(c Commit) Result {
 	}
 	switch j.Status {
 	case StatusSucceeded:
+		// Un reintento idempotente se acepta aunque el worker haya sido expirado después (F8).
 		if m := s.models[s.modelByJob[j.ID]]; m != nil && m.Artifact.Key == c.Artifact.Key && m.Artifact.Checksum == c.Artifact.Checksum {
-			return Result{Job: j.clone(), Model: s.view(m), Existing: true} // idempotente
+			return Result{Job: j.clone(), Model: s.view(m), Existing: true}
 		}
 		return fail(CodeJobAlreadyTerminal, "job %s ya terminó con otro artefacto", j.ID)
 	case StatusFailed:
 		return fail(CodeJobAlreadyTerminal, "job %s ya está FAILED", j.ID)
 	case StatusPending:
 		return fail(CodeInvalidTransition, "job %s: PENDING -> SUCCEEDED sin pasar por RUNNING", j.ID)
+	}
+	if err := s.identity(j, c.NodeID, c.Incarnation); err != nil {
+		return Result{Err: err}
 	}
 	ds := s.datasets[j.DatasetID]
 	if ds == nil {
@@ -229,6 +371,15 @@ func (s *State) commit(c Commit) Result {
 	return Result{Job: n.clone(), Model: s.view(m)}
 }
 
+// failJob pasa un job no terminal a FAILED. Lo comparten fail (worker) y abandon (líder).
+func (s *State) failJob(j *Job, code, msg string, at time.Time) Result {
+	n := j.clone()
+	n.Status = StatusFailed
+	n.FinishedAt, n.Error, n.ErrorCode = &at, &msg, &code
+	s.jobs[n.ID] = n
+	return Result{Job: n.clone()}
+}
+
 func (s *State) fail(c Fail) Result {
 	if !jobErrorCodes[c.ErrorCode] {
 		return fail(CodeInvalidCommand, "error_code %q no es un código de job", c.ErrorCode)
@@ -249,12 +400,36 @@ func (s *State) fail(c Fail) Result {
 		}
 		return fail(CodeJobAlreadyTerminal, "job %s ya está FAILED con otro código", j.ID)
 	}
-	n := j.clone()
-	n.Status = StatusFailed
-	at, msg, code := c.At, c.Error, c.ErrorCode
-	n.FinishedAt, n.Error, n.ErrorCode = &at, &msg, &code
-	s.jobs[n.ID] = n
-	return Result{Job: n.clone()}
+	if err := s.identity(j, c.NodeID, c.Incarnation); err != nil {
+		return Result{Err: err}
+	}
+	return s.failJob(j, c.ErrorCode, c.Error, c.At)
+}
+
+// abandon: el líder da por perdido el job al agotar los attempts. Sin identidad de
+// worker (no la hay), pero con fencing por attempt: no puede abandonar un attempt que ya
+// se reasignó.
+func (s *State) abandon(c Abandon) Result {
+	if c.ErrorCode != "worker_lost" && c.ErrorCode != "max_attempts_exceeded" {
+		return fail(CodeInvalidCommand, "abandon solo admite worker_lost o max_attempts_exceeded, no %q", c.ErrorCode)
+	}
+	j, ok := s.jobs[c.JobID]
+	if !ok {
+		return fail(CodeJobNotFound, "job %s", c.JobID)
+	}
+	if err := checkAttempt(j, c.Attempt); err != nil {
+		return Result{Err: err}
+	}
+	switch j.Status {
+	case StatusSucceeded:
+		return fail(CodeJobAlreadyTerminal, "job %s ya está SUCCEEDED", j.ID)
+	case StatusFailed:
+		if j.ErrorCode != nil && *j.ErrorCode == c.ErrorCode {
+			return Result{Job: j.clone(), Existing: true}
+		}
+		return fail(CodeJobAlreadyTerminal, "job %s ya está FAILED con otro código", j.ID)
+	}
+	return s.failJob(j, c.ErrorCode, c.Error, c.At)
 }
 
 func (s *State) setActive(c SetActive) Result {
@@ -320,6 +495,27 @@ func (s *State) Models(name string) []ModelView {
 	return out
 }
 
+func (s *State) Worker(node string) (Worker, bool) {
+	w, ok := s.workers[node]
+	if !ok {
+		return Worker{}, false
+	}
+	return *w.clone(), true
+}
+
+// Workers lista la membresía ordenada por node_id (orden estable, no de mapa).
+func (s *State) Workers() []Worker {
+	out := make([]Worker, 0, len(s.workers))
+	for _, w := range s.workers {
+		out = append(out, *w.clone())
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].NodeID < out[j].NodeID })
+	return out
+}
+
+// Incarnation devuelve el contador de ese node_id (0 si nunca se registró).
+func (s *State) Incarnation(node string) int { return s.incarnations[node] }
+
 // --- diagnóstico y pruebas ------------------------------------------------------
 
 // Dump serializa TODO el estado de forma canónica (para comparar réplicas).
@@ -329,8 +525,12 @@ func (s *State) Dump() []byte {
 		Jobs     []Job             `json:"jobs"`
 		Models   []ModelView       `json:"models"`
 		Active   map[string]string `json:"active"`
+		Workers  []Worker          `json:"workers"`
+		Incs     map[string]int    `json:"incarnations"`
+		Nonces   map[string]int    `json:"nonces"`
 	}
-	d := dump{Datasets: s.Datasets(), Jobs: s.Jobs(), Models: s.Models(""), Active: s.activeByName}
+	d := dump{Datasets: s.Datasets(), Jobs: s.Jobs(), Models: s.Models(""), Active: s.activeByName,
+		Workers: s.Workers(), Incs: s.incarnations, Nonces: s.regNonces}
 	b, _ := json.Marshal(d) // los mapas se serializan con claves ordenadas
 	return b
 }
@@ -339,6 +539,13 @@ func (s *State) Dump() []byte {
 func (s *State) CheckInvariants() error {
 	for _, id := range s.jobOrder {
 		j := s.jobs[id]
+		if j.Attempt >= 1 { // W: todo attempt tiene un worker y una incarnation que existieron
+			if j.Worker == nil || j.WorkerIncarnation < 1 || j.WorkerIncarnation > s.incarnations[*j.Worker] {
+				return fmt.Errorf("job %s con attempt %d sin identidad de worker válida: %+v", id, j.Attempt, j)
+			}
+		} else if j.Worker != nil || j.WorkerIncarnation != 0 {
+			return fmt.Errorf("job %s sin attempt pero con worker", id)
+		}
 		switch j.Status {
 		case StatusPending:
 			if j.StartedAt != nil || j.FinishedAt != nil || j.ModelID != nil {
@@ -387,6 +594,25 @@ func (s *State) CheckInvariants() error {
 	}
 	if len(s.activeByName) != len(s.modelsByName) || len(s.modelByJob) != len(s.models) {
 		return fmt.Errorf("índices de modelos inconsistentes")
+	}
+	nodes := make([]string, 0, len(s.workers))
+	for n := range s.workers {
+		nodes = append(nodes, n)
+	}
+	sort.Strings(nodes)
+	for _, n := range nodes { // W1: la incarnation de un worker nunca supera su contador
+		w := s.workers[n]
+		if w.NodeID != n || w.Incarnation < 1 || w.Incarnation > s.incarnations[n] {
+			return fmt.Errorf("worker %s con incarnation %d fuera de [1,%d]", n, w.Incarnation, s.incarnations[n])
+		}
+		if (w.Status != WorkerAlive && w.Status != WorkerDead) || (w.Status == WorkerDead) != (w.DeadAt != nil) {
+			return fmt.Errorf("worker %s con estado inconsistente: %+v", n, w)
+		}
+	}
+	for k, v := range s.regNonces {
+		if v < 1 {
+			return fmt.Errorf("nonce %q con incarnation %d", k, v)
+		}
 	}
 	for name, id := range s.datasetByName {
 		if d := s.datasets[id]; d == nil || d.Name != name {

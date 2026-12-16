@@ -197,11 +197,12 @@ func TestModelsListActivateAndEmptyArrays(t *testing.T) {
 		t.Fatal("lista de modelos vacía debe ser []")
 	}
 	h.want(h.c("POST", "/v1/datasets", ds), 201, "")
+	h.rep.state.Apply(99, mustEncode(t, meta.Register{NodeID: "n1", Addr: "n1:7003", CPUs: 2, Slots: 1, Nonce: "n1-a", At: T0}))
 	for _, id := range []string{"a", "b"} {
 		h.want(h.c("POST", "/v1/jobs", map[string]any{"id": id, "dataset_id": "d-1", "algorithm": "linear_regression"}), 201, "")
-		h.rep.state.Apply(100, mustEncode(t, meta.Assign{JobID: id, Worker: "n1", FromAttempt: 0, At: T0}))
-		h.rep.state.Apply(101, mustEncode(t, meta.Started{JobID: id, Attempt: 1, At: T0}))
-		h.rep.state.Apply(102, mustEncode(t, meta.Commit{JobID: id, Attempt: 1, Artifact: art("k-" + id), Metrics: map[string]any{"r2": 0.8}, At: T0}))
+		h.rep.state.Apply(100, mustEncode(t, meta.Assign{JobID: id, Worker: "n1", WorkerIncarnation: 1, FromAttempt: 0, At: T0}))
+		h.rep.state.Apply(101, mustEncode(t, meta.Started{JobID: id, Attempt: 1, NodeID: "n1", Incarnation: 1, At: T0}))
+		h.rep.state.Apply(102, mustEncode(t, meta.Commit{JobID: id, Attempt: 1, NodeID: "n1", Incarnation: 1, Artifact: art("k-" + id), Metrics: map[string]any{"r2": 0.8}, At: T0}))
 	}
 	ms := jsonList(t, h.c("GET", "/v1/models?name=auto-mpg-linear_regression", nil))
 	if len(ms) != 2 || ms[0]["is_active"] != false || ms[1]["is_active"] != true || ms[1]["version"] != float64(2) {

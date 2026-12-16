@@ -91,14 +91,15 @@ func TestReplicatedJobLifecycleExactlyOnceAcrossLeaderCrashes(t *testing.T) {
 		c.WaitLeader(15 * time.Second)
 		cl := &client{t: t, c: c, rnd: rand.New(rand.NewSource(seed))}
 		cl.ok(meta.CreateDataset{ID: "d-1", Name: "auto-mpg", Path: "mpg.csv", Format: "csv", SizeBytes: 8, At: T0}, false)
+		cl.ok(meta.Register{NodeID: "n1", Addr: "n1:7003", CPUs: 2, Slots: 1, Nonce: "n1-a", At: T0}, true) // incarnation 1
 
 		const nJobs = 10
 		for i := 0; i < nJobs; i++ {
 			id := fmt.Sprintf("job-%d", i)
 			cl.ok(meta.CreateJob{ID: id, DatasetID: "d-1", Algorithm: "linear_regression", At: T0}, true)
-			a := cl.ok(meta.Assign{JobID: id, Worker: "n1", FromAttempt: 0, At: T0}, true)
-			cl.ok(meta.Started{JobID: id, Attempt: a.Job.Attempt, At: T0}, true)
-			cl.ok(meta.Commit{JobID: id, Attempt: a.Job.Attempt, Artifact: art("models/" + id + "/1/model.joblib"),
+			a := cl.ok(meta.Assign{JobID: id, Worker: "n1", WorkerIncarnation: 1, FromAttempt: 0, At: T0}, true)
+			cl.ok(meta.Started{JobID: id, Attempt: a.Job.Attempt, NodeID: "n1", Incarnation: 1, At: T0}, true)
+			cl.ok(meta.Commit{JobID: id, Attempt: a.Job.Attempt, NodeID: "n1", Incarnation: 1, Artifact: art("models/" + id + "/1/model.joblib"),
 				Metrics: map[string]any{"r2": 0.8}, At: T0}, true)
 		}
 

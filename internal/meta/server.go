@@ -45,12 +45,15 @@ func (s *Server) Register(mux *http.ServeMux, auth *httpx.Authenticator) {
 
 func statusOf(code string) int {
 	switch code {
-	case CodeDatasetNotFound, CodeJobNotFound, CodeModelNotFound:
+	case CodeDatasetNotFound, CodeJobNotFound, CodeModelNotFound, CodeWorkerNotFound:
 		return http.StatusNotFound
-	case CodeDatasetAlreadyExists, CodeJobIDConflict, CodeStaleAttempt, CodeJobAlreadyTerminal, CodeInvalidTransition:
+	case CodeDatasetAlreadyExists, CodeJobIDConflict, CodeStaleAttempt, CodeJobAlreadyTerminal, CodeInvalidTransition,
+		CodeStaleIncarnation, CodeWorkerNotAlive:
 		return http.StatusConflict
 	case CodeInvalidCommand:
 		return http.StatusUnprocessableEntity
+	case CodeQueueFull:
+		return http.StatusServiceUnavailable
 	}
 	return http.StatusInternalServerError
 }

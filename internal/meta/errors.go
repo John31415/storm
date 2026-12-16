@@ -17,6 +17,12 @@ const (
 	CodeInvalidTransition    = "invalid_transition"
 	CodeModelNotFound        = "model_not_found"
 	CodeInvalidCommand       = "invalid_command"
+
+	// Bloque 3 (docs/WORKERS.md §4).
+	CodeStaleIncarnation = "stale_incarnation" // la incarnation no es la vigente de ese node_id
+	CodeWorkerNotAlive   = "worker_not_alive"  // misma incarnation, pero el worker fue expirado (DEAD)
+	CodeWorkerNotFound   = "worker_not_found"
+	CodeQueueFull        = "queue_full" // la cola de espera alcanzó max_queue
 )
 
 // Error es el error determinista de un comando rechazado.

@@ -26,40 +26,88 @@ type CreateJob struct {
 	DatasetID string         `json:"dataset_id"`
 	Algorithm string         `json:"algorithm"`
 	Params    map[string]any `json:"params"`
-	At        time.Time      `json:"at"`
+	// MaxQueue lo estampa el líder (como At): Apply no lee configuración local, así que
+	// todas las réplicas deciden igual. 0 = sin tope (tests y herramientas).
+	MaxQueue int       `json:"max_queue,omitempty"`
+	At       time.Time `json:"at"`
+}
+
+// Register da de alta (o re-registra) un worker. La incarnation la asigna Apply:
+// anterior+1 para ese node_id. Nonce hace el comando idempotente: un duplicado o un
+// mensaje retrasado (F9) no sube la incarnation de un worker vivo.
+type Register struct {
+	NodeID string    `json:"node_id"`
+	Addr   string    `json:"addr"`
+	CPUs   int       `json:"cpus"`
+	Slots  int       `json:"slots"`
+	Nonce  string    `json:"nonce"`
+	At     time.Time `json:"at"`
+}
+
+// ExpireWorker marca DEAD a un worker. Es un CAS sobre la incarnation: una sospecha
+// basada en una incarnation vieja no puede matar a la vigente (un timeout es sospecha).
+type ExpireWorker struct {
+	NodeID      string    `json:"node_id"`
+	Incarnation int       `json:"incarnation"`
+	At          time.Time `json:"at"`
+}
+
+// RetireWorker borra la entrada de un worker DEAD. NO borra su contador de incarnation.
+type RetireWorker struct {
+	NodeID      string `json:"node_id"`
+	Incarnation int    `json:"incarnation"`
+}
+
+// Abandon lo propone el LÍDER (no un worker) cuando agota los attempts: FAILED con
+// worker_lost o max_attempts_exceeded. Respeta el fencing por attempt.
+type Abandon struct {
+	JobID     string    `json:"job_id"`
+	Attempt   int       `json:"attempt"`
+	ErrorCode string    `json:"error_code"`
+	Error     string    `json:"error"`
+	At        time.Time `json:"at"`
 }
 
 // Assign asigna el job a un worker con attempt+1 (primera asignación o reasignación).
 // FromAttempt lo hace compare-and-set e IDEMPOTENTE: una propuesta con resultado
 // desconocido (RAFT.md §11) puede reintentarse sin saltar dos attempts.
 type Assign struct {
-	JobID       string    `json:"job_id"`
-	Worker      string    `json:"worker"`
-	FromAttempt int       `json:"from_attempt"`
-	At          time.Time `json:"at"`
+	JobID             string    `json:"job_id"`
+	Worker            string    `json:"worker"`
+	WorkerIncarnation int       `json:"worker_incarnation"` // exige un worker ALIVE con esta incarnation
+	FromAttempt       int       `json:"from_attempt"`
+	At                time.Time `json:"at"`
 }
 
+// Started, Commit y Fail llevan la identidad del worker (node_id e incarnation): solo
+// el worker ALIVE al que se asignó el attempt actual puede mutar el job (WORKERS.md D-2).
 type Started struct {
-	JobID   string    `json:"job_id"`
-	Attempt int       `json:"attempt"`
-	At      time.Time `json:"at"`
+	JobID       string    `json:"job_id"`
+	Attempt     int       `json:"attempt"`
+	NodeID      string    `json:"node_id"`
+	Incarnation int       `json:"incarnation"`
+	At          time.Time `json:"at"`
 }
 
 // Commit marca SUCCEEDED, crea el modelo y registra el artefacto: UN solo comando.
 type Commit struct {
-	JobID    string         `json:"job_id"`
-	Attempt  int            `json:"attempt"`
-	Artifact Artifact       `json:"artifact"`
-	Metrics  map[string]any `json:"metrics"`
-	At       time.Time      `json:"at"`
+	JobID       string         `json:"job_id"`
+	Attempt     int            `json:"attempt"`
+	NodeID      string         `json:"node_id"`
+	Incarnation int            `json:"incarnation"`
+	Artifact    Artifact       `json:"artifact"`
+	Metrics     map[string]any `json:"metrics"`
+	At          time.Time      `json:"at"`
 }
 
 type Fail struct {
-	JobID     string    `json:"job_id"`
-	Attempt   int       `json:"attempt"`
-	ErrorCode string    `json:"error_code"`
-	Error     string    `json:"error"`
-	At        time.Time `json:"at"`
+	JobID       string    `json:"job_id"`
+	Attempt     int       `json:"attempt"`
+	NodeID      string    `json:"node_id"`
+	Incarnation int       `json:"incarnation"`
+	ErrorCode   string    `json:"error_code"`
+	Error       string    `json:"error"`
+	At          time.Time `json:"at"`
 }
 
 type SetActive struct {
@@ -89,6 +137,14 @@ func Encode(cmd any) ([]byte, error) {
 		typ = "fail"
 	case SetActive:
 		typ = "set_active"
+	case Register:
+		typ = "register"
+	case ExpireWorker:
+		typ = "expire_worker"
+	case RetireWorker:
+		typ = "retire_worker"
+	case Abandon:
+		typ = "abandon"
 	default:
 		return nil, fmt.Errorf("meta: comando desconocido %T", cmd)
 	}

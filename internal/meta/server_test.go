@@ -222,7 +222,7 @@ func TestModelsListActivateAndEmptyArrays(t *testing.T) {
 	h.want(h.c("GET", "/v1/models/nope", nil), 404, "model_not_found")
 }
 
-func TestWorkersEndpointIsAnEmptyListUntilBlock3(t *testing.T) {
+func TestWorkersEndpointIsAnEmptyListWhenNoWorkerRegistered(t *testing.T) {
 	h := newHarness(t)
 	if l := jsonList(t, h.c("GET", "/v1/workers?status=ALIVE", nil)); len(l) != 0 {
 		t.Fatal("no hay workers registrados")

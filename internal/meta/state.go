@@ -513,6 +513,28 @@ func (s *State) Workers() []Worker {
 	return out
 }
 
+// CheckWorker valida la identidad de un worker en heartbeat y claim: registrado, con la
+// incarnation vigente y ALIVE. Debe llamarse dentro de una lectura linealizable.
+func (s *State) CheckWorker(node string, inc int) *Error {
+	w, ok := s.workers[node]
+	switch {
+	case !ok:
+		return rejected(CodeStaleIncarnation, "worker %s no está registrado: debe registrarse", node)
+	case inc != w.Incarnation:
+		return rejected(CodeStaleIncarnation, "worker %s: incarnation %d, vigente %d", node, inc, w.Incarnation)
+	case w.Status != WorkerAlive:
+		return rejected(CodeWorkerNotAlive, "el worker %s fue expirado: debe re-registrarse", node)
+	}
+	return nil
+}
+
+// Holds dice si el estado atribuye ese intento a ese worker e incarnation (y sigue vivo el job).
+func (s *State) Holds(node string, inc int, ref JobRef) bool {
+	j, ok := s.jobs[ref.JobID]
+	return ok && (j.Status == StatusPending || j.Status == StatusRunning) && j.Attempt == ref.Attempt &&
+		j.Worker != nil && *j.Worker == node && j.WorkerIncarnation == inc
+}
+
 // Incarnation devuelve el contador de ese node_id (0 si nunca se registró).
 func (s *State) Incarnation(node string) int { return s.incarnations[node] }
 

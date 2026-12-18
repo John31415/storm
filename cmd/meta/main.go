@@ -34,6 +34,12 @@ func setup(ctx context.Context, mux *http.ServeMux, d service.Deps) (func(), err
 	if err != nil {
 		return nil, err
 	}
+	// Membresía y scheduling de workers (docs/WORKERS.md §6). Todas las réplicas deben
+	// arrancar con los mismos valores: el líder los impone y los entrega en register.
+	wsettings, err := meta.LoadWorkerSettings(d.Getenv)
+	if err != nil {
+		return nil, err
+	}
 	ids := make([]string, 0, len(cfg.MetaPeers))
 	for id := range cfg.MetaPeers {
 		ids = append(ids, id)
@@ -70,15 +76,25 @@ func setup(ctx context.Context, mux *http.ServeMux, d service.Deps) (func(), err
 	}
 	mux.Handle("POST "+raftnet.Path, d.Auth.Require(httpx.RoleNode)(
 		raftnet.Handler(cfg.NodeID, cfg.MetaPeers, func(from string, m raft.Message) { node.Step(from, m) }, d.Log)))
-	(&meta.Server{Rep: meta.RaftReplica{Node: node}, State: state, Self: cfg.NodeID, Addrs: cfg.MetaPeers,
-		Clock: clock.Real{}, Log: d.Log}).Register(mux, d.Auth)
+	rep := meta.RaftReplica{Node: node}
+	live := meta.NewLiveness() // memoria del líder (D-1): la comparten las rutas y el scheduler
+	(&meta.Server{Rep: rep, State: state, Self: cfg.NodeID, Addrs: cfg.MetaPeers,
+		Clock: clock.Real{}, Log: d.Log, Settings: wsettings, Live: live}).Register(mux, d.Auth)
+	sched := &meta.Scheduler{Rep: rep, State: state, Clock: clock.Real{}, Live: live, Cfg: wsettings,
+		Term: func() uint64 { return uint64(node.Status().Term) }, Log: d.Log}
 
 	node.Start()
+	schedCtx, stopSched := context.WithCancel(context.Background())
+	schedDone := make(chan struct{})
+	go func() { defer close(schedDone); sched.Run(schedCtx) }() // solo actúa mientras este nodo es líder
 	hs, es, _ := st.Load()
 	d.Log.Info("meta_started", "peers", ids, "term", hs.Term, "log_entries", len(es),
+		"worker_lease_ms", wsettings.Lease.Milliseconds(), "max_attempts", wsettings.MaxAttempts, "max_queue", wsettings.MaxQueue,
 		"heartbeat_ms", settings.Heartbeat.Milliseconds(),
 		"election_ms", fmt.Sprintf("%d-%d", settings.ElectionMin.Milliseconds(), settings.ElectionMax.Milliseconds()))
 	return func() {
+		stopSched() // primero el scheduler: ningún tick usa un nodo parado
+		<-schedDone
 		node.Stop()
 		tr.Close()
 		st.Close()

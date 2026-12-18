@@ -22,10 +22,26 @@ type Server struct {
 	Addrs map[string]string // node_id -> host:puerto de cada meta (para la pista de líder)
 	Clock clock.Clock
 	Log   *slog.Logger
+
+	// Bloque 3 (docs/WORKERS.md). Settings.MaxQueue = 0 significa sin tope (tests y
+	// herramientas); cmd/meta siempre lo fija. Live es la memoria del líder (D-1) y debe ser
+	// la MISMA que usa el Scheduler.
+	Settings WorkerSettings
+	Live     *Liveness
 }
 
 // Register monta las rutas. auth debe conocer el token de rol client.
 func (s *Server) Register(mux *http.ServeMux, auth *httpx.Authenticator) {
+	if s.Settings.Heartbeat == 0 {
+		s.Settings.Heartbeat = DefaultWorkerSettings().Heartbeat
+	}
+	if s.Settings.Lease == 0 {
+		s.Settings.Lease = DefaultWorkerSettings().Lease
+	}
+	if s.Live == nil {
+		s.Live = NewLiveness()
+	}
+	s.registerWorkerRoutes(mux, auth)
 	c := auth.Require(httpx.RoleClient)
 	h := func(f http.HandlerFunc) http.Handler { return c(f) }
 	mux.Handle("POST /v1/datasets", h(s.createDataset))
@@ -100,6 +116,12 @@ func (s *Server) raftError(w http.ResponseWriter, err error, proposed bool) {
 // propose replica cmd y escribe la respuesta. entity extrae del Result lo que se
 // devuelve; created es el código si la operación es nueva (200 si ya estaba aplicada).
 func (s *Server) propose(w http.ResponseWriter, r *http.Request, cmd any, created int, entity func(Result) any) {
+	s.proposeThen(w, r, cmd, created, entity, nil)
+}
+
+// proposeThen es propose con un gancho que se ejecuta si el comando se aceptó (fuera del
+// cerrojo de Raft), p. ej. para renovar la liveness del worker que lo envió.
+func (s *Server) proposeThen(w http.ResponseWriter, r *http.Request, cmd any, created int, entity func(Result) any, after func(Result)) {
 	data, err := Encode(cmd)
 	if err != nil {
 		httpx.WriteError(w, http.StatusInternalServerError, "internal_error", err.Error())
@@ -118,6 +140,9 @@ func (s *Server) propose(w http.ResponseWriter, r *http.Request, cmd any, create
 	if res.Err != nil {
 		httpx.WriteError(w, statusOf(res.Err.Code), res.Err.Code, res.Err.Detail)
 		return
+	}
+	if after != nil {
+		after(res)
 	}
 	status := created
 	if res.Existing {
@@ -186,7 +211,7 @@ func (s *Server) createJob(w http.ResponseWriter, r *http.Request) {
 	case tooLong(b.ID, b.DatasetID, b.Algorithm):
 		invalid(w, "un campo supera los 256 caracteres")
 	default:
-		s.propose(w, r, CreateJob{ID: b.ID, DatasetID: b.DatasetID, Algorithm: b.Algorithm, Params: b.Params, At: s.now()},
+		s.propose(w, r, CreateJob{ID: b.ID, DatasetID: b.DatasetID, Algorithm: b.Algorithm, Params: b.Params, MaxQueue: s.Settings.MaxQueue, At: s.now()},
 			http.StatusCreated, func(res Result) any { return res.Job })
 	}
 }
@@ -260,16 +285,6 @@ func (s *Server) getModel(w http.ResponseWriter, r *http.Request) {
 		}
 		return nf(CodeModelNotFound, "modelo "+id)
 	})
-}
-
-// listWorkers: la membresía de workers llega en el Bloque 3. Hasta entonces ningún
-// worker puede registrarse, así que la lista vacía es la respuesta verdadera.
-func (s *Server) listWorkers(w http.ResponseWriter, r *http.Request) {
-	if st := r.URL.Query().Get("status"); st != "" && st != "ALIVE" && st != "DEAD" {
-		invalid(w, "status debe ser ALIVE o DEAD")
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, []struct{}{})
 }
 
 // status es DIAGNÓSTICO, no contrato v1: la vista LOCAL de esta réplica (rol, mandato,

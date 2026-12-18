@@ -412,3 +412,27 @@ func (a *Agent) report(ctx context.Context, r *run, send func() error) {
 		}
 	}
 }
+
+func asErr(err error, target **Error) bool { return errors.As(err, target) }
+
+// Shutdown mata todos los runners (apagado ordenado del proceso). No reporta nada: los
+// jobs en curso se reasignan cuando expire el lease (W10).
+func (a *Agent) Shutdown() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.killAllLocked("shutdown")
+	a.registered = false
+}
+
+// Loop conduce Tick con el reloj inyectado hasta que ctx se cancela; al salir hace Shutdown.
+func (a *Agent) Loop(ctx context.Context, every time.Duration) {
+	defer a.Shutdown()
+	for {
+		a.Tick(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-a.d.Clock.After(every):
+		}
+	}
+}

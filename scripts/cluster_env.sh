@@ -29,6 +29,13 @@ peers_for() {
 META_TIMER_VARS=(STORM_META_HEARTBEAT_MS STORM_META_ELECTION_MIN_MS STORM_META_ELECTION_MAX_MS
                  STORM_META_RPC_TIMEOUT_MS STORM_META_PROPOSE_TIMEOUT_MS STORM_META_READ_TIMEOUT_MS)
 
+# Parámetros de workers y scheduling (docs/WORKERS.md §6). Se pasan SIEMPRE a los 5 nodos, para que
+# todas las réplicas de meta coincidan aunque el código cambie sus defaults. Se pueden sobrescribir
+# exportando la variable antes de cluster_up.sh. Formato: NOMBRE=valor por defecto.
+FIXED_VARS=(STORM_WORKER_HEARTBEAT_MS=1000 STORM_WORKER_SELF_LEASE_MS=5000 STORM_WORKER_CLAIM_MS=500
+            STORM_WORKER_SLOTS=1 STORM_META_LEASE_MS=7000 STORM_META_SCHED_TICK_MS=200
+            STORM_META_MAX_ATTEMPTS=3 STORM_META_MAX_QUEUE=16 STORM_META_RETIRE_MS=300000)
+
 # DRY_RUN=1 imprime los comandos docker en vez de ejecutarlos (para revisar o probar sin Docker).
 d() {
   if [ -n "${DRY_RUN:-}" ]; then { printf 'docker'; printf ' %q' "$@"; echo; } >&2; else docker "$@"; fi

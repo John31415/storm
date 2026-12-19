@@ -58,16 +58,19 @@ for n in "${NODES[@]}"; do
     --health-cmd "storm-nodeinit healthcheck" --health-interval 5s --health-timeout 5s
     --health-retries 3 --health-start-period 20s
     -p "$(api_port "$n"):8000" -p "$(meta_port "$n"):7001"
-    -v "$(vol_name "$n"):/data" -v "$PWD/datasets:/data/datasets:ro"
+    -v "$(vol_name "$n"):/data" -v "$PWD/datasets:/seed/datasets:ro"   # solo para sembrar datasets en store (Bloque 4)
     -e "STORM_NODE_ID=$n"
     -e "STORM_META_PEERS=$(peers_for 7001)" -e "STORM_STORE_PEERS=$(peers_for 7002)"
     -e "STORM_TOKEN_CLIENT=$STORM_TOKEN_CLIENT" -e "STORM_TOKEN_WORKER=$STORM_TOKEN_WORKER" -e "STORM_TOKEN_NODE=$STORM_TOKEN_NODE"
     -e "STORM_NODEINIT_RESTART=${STORM_NODEINIT_RESTART:-never}"
-    -e STORM_DATA_DIR=/data -e STORM_DATASETS_ROOT=/data/datasets -e STORM_ARTIFACTS_ROOT=/data/artifacts
+    -e STORM_DATA_DIR=/data -e STORM_DATASETS_ROOT=/data/dscache -e STORM_ARTIFACTS_ROOT=/data/artifacts
     -e STORM_DATABASE_URL=sqlite:////data/api/storm.db
     -e STORM_API_BACKEND=fake)                # TEMPORAL hasta el Bloque 5
   for v in "${META_TIMER_VARS[@]}"; do
     [ -n "${!v:-}" ] && args+=(-e "$v=${!v}")
+  done
+  for kv in "${FIXED_VARS[@]}"; do
+    k="${kv%%=*}"; args+=(-e "$k=${!k:-${kv#*=}}")
   done
   args+=("$STORM_IMAGE")
   d "${args[@]}" >/dev/null

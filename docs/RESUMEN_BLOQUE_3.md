@@ -17,7 +17,7 @@
 - Defecto del runner (sobrevivía al `kill -9` del worker): corregido y probado.
 
 ## Deudas
-1. **Control positivo de huérfanos:** con un `mlp` corriendo el contador debe dar 1 en exactamente un nodo.
+1. ~~Control positivo de huérfanos~~ **Hecho (19 dic):** 1 en el nodo con un `mlp` en curso, 0 en los demás.
 2. `cluster_env.sh` no fija `STORM_WORKER_*`, `STORM_META_LEASE_MS`, `STORM_META_MAX_*`: valen los defaults del código (coinciden con WORKERS.md §6), pero deben fijarse para que todas las réplicas coincidan.
 3. `internal/proto/proto.go` desalineado con el servidor (`nonce`, `slots`, `cpus` entero, `dataset.path`); el agente usa tipos propios. Una sola fuente de verdad pendiente.
 4. Sink y datasets locales (provisional): un nodo perdido pierde sus artefactos (Bloque 4).

@@ -12,7 +12,7 @@
 | W7 | Tras una elección no se expira a ningún worker sano | `Scheduler.Tick` paso 1 | `lastSeen := now` en el líder nuevo | `TestNewLeaderGivesGraceToAllWorkers`; P8 |
 | W9 | «Menos carga primero», empate por `node_id`, sin pasar de `slots` | scheduler | orden determinista | `TestSchedulerLeastLoadedFirst`; P4 |
 | W10 | Un worker no ejecuta tras perder su lease ni tras `revoke`; un runner matado no reporta | `Agent.Tick` (autoexpiración), `report`, `ExecRunner` | `worker_self_ms (5 s) < lease_ms (7 s)`; medido desde el envío del latido | `TestAgentKillsRunnerAfterSelfLeaseExpires`, `…OnRevoke`; mutantes M1–M4 y M3b detectados; P3: `runner_killed` a +57–66 ms |
-| — | El runner muere con el agente | `ExecRunner` (`Pdeathsig`) | sin hijo directo huérfano | `TestRunnerDiesWhenAgentIsKilled`; sin `Pdeathsig` falla. P1: [0,0,0,0,0] (control positivo pendiente) |
+| — | El runner muere con el agente | `ExecRunner` (`Pdeathsig`) | sin hijo directo huérfano | `TestRunnerDiesWhenAgentIsKilled`; sin `Pdeathsig` falla. P1: [0,0,0,0,0]; control positivo OK (1 con un `mlp` en curso) |
 
 ## Predicción ante cada fallo (medida en el clúster real)
 | Fallo | Qué ocurre | Cifra medida |

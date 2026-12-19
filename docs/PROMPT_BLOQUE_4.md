@@ -27,7 +27,6 @@ ENTREGABLES (en este orden, cada uno compila y pasa tests antes del siguiente)
 7. Cierre: filas de DECISIONES, ficha de defensa, RESUMEN, CONTEXTO actualizado y prompt del Bloque 5.
 
 PRIMERO, COMPRUEBA ESTO (deudas del Bloque 3)
-- Control positivo del contador de huérfanos del arnés (debe dar 1 con un `mlp` en curso).
 - Que `training_tasks`/`task_registry` (código Python muerto) siguen o no: `git --no-pager grep -n "training_tasks\|task_registry" -- src | head`.
 - Que `internal/proto/proto.go` sigue desalineado con el servidor (nonce, slots, dataset.path): decide si se alinea aquí.
 - Que `cluster_env.sh` fija `STORM_WORKER_*` y `STORM_META_LEASE_MS`/`MAX_*` (hoy valen los defaults).

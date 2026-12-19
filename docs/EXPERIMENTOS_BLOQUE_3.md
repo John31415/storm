@@ -19,7 +19,7 @@
 |---|---|---|---|
 | P1 | F1 sobre worker con `mlp`: kill→`attempt 2` mediana 6,8 s, rango 6,0–7,6; 1 modelo | Serie 1 (n=5): mediana 6,73 s (6,34–6,86). **Serie corregida** (n=5): 6,27 s (6,26–6,38). `SUCCEEDED attempt=2`, 1 modelo en 10/10 | **Cumple**; mediana 0,5 s por debajo (predicción pesimista) |
 | P1b | kill→`started` del attempt 2 | `started_at` conserva el primer inicio (ciclo v1) | **No evaluable** |
-| P1c (18 dic, añadida) | 0 runners huérfanos a +3 s | Serie corregida: [0,0,0,0,0] | **Cumple, pendiente de control positivo** |
+| P1c (18 dic, añadida) | 0 runners huérfanos a +3 s | Serie corregida: [0,0,0,0,0] | **Cumple.** Control positivo (19 dic): con un `mlp` en curso el contador da 1 en el nodo que lo ejecuta y 0 en los demás |
 | P2 | F2: incarnation +1; `register`→`assign` ≤ 0,6 s | n=3: (1→2), (2→3), (3→4); mediana 0,12 s (0,11–0,15); `attempt=2`, 1 modelo | **Cumple** |
 | P3 | F3 > 7 s: otro worker; el zombi mata su runner ≤ 1 s; 0 duplicados | **Serie corregida** (n=3): pausa→`attempt 2` mediana 6,92 s (6,80–7,81); `runner_killed` a +57/+63/+66 ms; re-registro a +0,17/+0,70/+0,82 s; 1 modelo | **Cumple**, con otro mecanismo (§2) |
 | P4 | 8 `tfidf_logreg`: reparto {2,2,2,1,1}; lote 58–75 s | {n1:1, n2:2, n3:2, n4:2, n5:1}; 73,8 s; 8 `SUCCEEDED` | **Cumple**, cerca del tope. «Los 5 primeros en 5 workers distintos» **no evaluada** (el arnés solo guarda el primer worker visto por job) |

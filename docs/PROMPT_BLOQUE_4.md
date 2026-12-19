@@ -4,12 +4,9 @@ CONTEXTO
 Proyecto final de Sistemas Distribuidos (Universidad de La Habana), tema P01. Repo STORM en Python (Fase 1 con Ray); la Fase 2 sustituye solo la parte distribuida por Go nativo. Nuestras unidades son BLOQUES (no fases). Este es el Bloque 4 de 7. Límite: 22 de diciembre de 2026. Informe de arquitectura: 1 de enero de 2027. Bloques 1, 2 y 3 CERRADOS. Rama `native-go-runtime`.
 Estado: `meta` es Raft propio de 5 réplicas con datasets, jobs, modelos, membresía de workers, leases, scheduling y fencing; el agente `worker` en Go funciona en el clúster real. `store` solo responde /healthz. El artefacto y el dataset son LOCALES al nodo (`LocalSink`, `LocalDatasets`, provisionales: replicas=[node_id]). Prohibido docker compose: `scripts/cluster_up.sh` (docker run). Los binarios Go van dentro de la imagen: tras cambiar Go, `bash scripts/build_image.sh`.
 
-ADJUNTOS (en este orden)
-1. docs/CONTEXTO_FASE2.md (manda sobre este prompt; avísame de contradicciones), Orientacion.md, Metodologia.md.
-2. docs/PROTOCOLO.md (§5.5, §6), docs/DECISIONES.md, docs/WORKERS.md, docs/RESUMEN_BLOQUE_3.md, docs/FICHA_BLOQUE_3.md, docs/EXPERIMENTOS_BLOQUE_3.md.
-3. FASE1.md (H2, H9) y EXPERIMENTOS_FASE_1.md si hace falta.
-4. Código: `bash scripts/bundle_bloque_4.sh` genera `bloque4_codigo.tar.gz`; adjúntalo.
-5. Conferencias m08, m11 y m07 (basa el diseño en ellas; no les atribuyas decisiones que no estén).
+ADJUNTOS
+Ya están en el proyecto (no los adjunto): CONTEXTO_FASE2.md, DECISIONES.md, PROTOCOLO.md, Orientacion.md, Metodologia.md. CONTEXTO_FASE2.md manda sobre este prompt; avísame de contradicciones.
+En este chat: docs/WORKERS.md, docs/RESUMEN_BLOQUE_3.md, bloque4_codigo.tar.gz (lo genera `bash scripts/bundle_bloque_4.sh`) y las conferencias m08, m11 y m07 (basa el diseño en ellas; no les atribuyas decisiones que no estén). Si necesitas FASE1.md (H2, H9), EXPERIMENTOS_BLOQUE_3.md, FICHA_BLOQUE_3.md o RAFT.md, pídemelos y los subo.
 
 REGLAS DURAS
 Ray prohibido. Go solo stdlib; net/http + JSON; ninguna librería que oculte una operación distribuida. Tolerar DOS fallos simultáneos (5 nodos, RF=3). Contrato v1 y PROTOCOLO congelados salvo cambio justificado por escrito. La lógica no llama a time.Now(): todo por clock.Clock.

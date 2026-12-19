@@ -1,7 +1,6 @@
 // Package store es el núcleo de disco del proceso `store` (docs/STORE.md §7): blobs
 // inmutables con checksum SHA-256. Sin red y sin tiempo propio: el reloj es inyectado.
 //
-//
 // Formato en disco (Root/blobs/<key>): cabecera fija de 83 bytes («STORMBLOB1\n» + checksum
 // «sha256:<64 hex>» + «\n») seguida del cuerpo. Así el checksum viaja en el MISMO fichero que se
 // publica con link(2) y sobrevive a un reinicio: sin ficheros auxiliares que puedan quedar
@@ -34,7 +33,6 @@ var (
 	// ErrSimulatedCrash lo devuelve un Hook para simular la muerte del proceso: Put sale
 	// de inmediato SIN limpiar nada, como haría un kill -9.
 	ErrSimulatedCrash = errors.New("caída simulada")
-
 )
 
 // Puntos de inyección de Put, en orden.
@@ -65,7 +63,6 @@ type Entry struct {
 	Info
 	AgeMS int64 `json:"age_ms"`
 }
-
 
 const (
 	magic     = "STORMBLOB1\n"
@@ -390,4 +387,20 @@ func (s *Store) Inventory(prefix string) ([]Entry, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out, nil
+}
+
+var keyRe = regexp.MustCompile(`^[a-z0-9._-]+(/[a-z0-9._-]+)*$`)
+
+// ValidKey aplica PROTOCOLO §6: segmentos [a-z0-9._-] separados por «/», sin «.» ni «..»,
+// y ningún segmento empieza por «.tmp-» o «.corrupt-» (nombres reservados del núcleo).
+func ValidKey(key string) bool {
+	if !keyRe.MatchString(key) {
+		return false
+	}
+	for _, seg := range strings.Split(key, "/") {
+		if seg == "." || seg == ".." || strings.HasPrefix(seg, ".tmp-") || strings.HasPrefix(seg, ".corrupt-") {
+			return false
+		}
+	}
+	return true
 }

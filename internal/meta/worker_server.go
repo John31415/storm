@@ -122,7 +122,9 @@ type assignmentView struct {
 		BlobKey  string `json:"blob_key"`
 		Checksum string `json:"checksum"`
 		Format   string `json:"format"`
-		Path     string `json:"path"` // provisional hasta que exista `store` (Bloque 4)
+		Path     string `json:"path"` // ruta lógica del registro; el contenido se lee de `store` por blob_key
+		// Replicas: los store registrados para el blob (STORE.md §9); el worker los prueba primero.
+		Replicas []string `json:"replicas,omitempty"`
 	} `json:"dataset"`
 	Algorithm      string         `json:"algorithm"`
 	Params         map[string]any `json:"params"`
@@ -161,6 +163,7 @@ func (s *Server) workerClaim(w http.ResponseWriter, r *http.Request) {
 			a := assignmentView{JobID: j.ID, Attempt: j.Attempt, Algorithm: j.Algorithm, Params: j.Params, LeaseExpiresAt: lease}
 			if d, found := s.State.Dataset(j.DatasetID); found {
 				a.Dataset.ID, a.Dataset.BlobKey, a.Dataset.Checksum, a.Dataset.Format, a.Dataset.Path = d.ID, d.BlobKey, d.Checksum, d.Format, d.Path
+				a.Dataset.Replicas = d.Replicas
 			} else {
 				a.Dataset.ID = j.DatasetID
 			}

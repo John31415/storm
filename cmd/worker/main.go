@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/John31415/storm/internal/blobclient"
 	"github.com/John31415/storm/internal/clock"
 	"github.com/John31415/storm/internal/httpx"
 	"github.com/John31415/storm/internal/service"
@@ -29,6 +30,15 @@ func setup(ctx context.Context, _ *http.ServeMux, d service.Deps) (func(), error
 	if err != nil {
 		return nil, err
 	}
+	bs, err := blobclient.LoadSettings(d.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	blobs := &blobclient.Client{Self: cfg.NodeID, Peers: cfg.StorePeers, Token: cfg.Tokens.Worker, RF: bs.RF,
+		Transfer: bs.Transfer, Deadline: bs.Deadline, Retry: bs.Retry, Clock: clock.Real{}}
+	if err := blobs.Validate(); err != nil {
+		return nil, err
+	}
 	meta := &worker.HTTPMeta{
 		Endpoints: worker.OrderEndpoints(cfg.NodeID, cfg.MetaPeers),
 		Client:    httpx.NewClient(s.RPCTimeout, cfg.Tokens.Worker),
@@ -36,8 +46,8 @@ func setup(ctx context.Context, _ *http.ServeMux, d service.Deps) (func(), error
 	agent := worker.New(s.AgentConfig(cfg.NodeID, net.JoinHostPort(cfg.NodeID, port)), worker.Deps{
 		Meta:     meta,
 		Runner:   worker.ExecRunner{Env: []string{"STORM_DATASETS_ROOT=" + s.DatasetsRoot}, Stderr: os.Stderr},
-		Sink:     worker.LocalSink{Root: s.ArtifactsRoot, NodeID: cfg.NodeID}, // provisional hasta `store`
-		Datasets: worker.LocalDatasets{Root: s.DatasetsRoot},                  // provisional hasta `store`
+		Sink:     worker.StoreSink{C: blobs},
+		Datasets: worker.StoreDatasets{C: blobs, Root: s.DatasetsRoot},
 		Clock:    clock.Real{},
 		Log:      d.Log,
 	})

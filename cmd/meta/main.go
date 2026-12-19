@@ -40,6 +40,9 @@ func setup(ctx context.Context, mux *http.ServeMux, d service.Deps) (func(), err
 	if err != nil {
 		return nil, err
 	}
+	if wsettings.MinReplicas > len(cfg.MetaPeers) { // misconfiguración: ningún commit podría cumplirlo
+		return nil, fmt.Errorf("STORM_META_MIN_REPLICAS (%d) supera el número de nodos (%d)", wsettings.MinReplicas, len(cfg.MetaPeers))
+	}
 	ids := make([]string, 0, len(cfg.MetaPeers))
 	for id := range cfg.MetaPeers {
 		ids = append(ids, id)

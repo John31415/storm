@@ -8,7 +8,7 @@ COPY go.mod ./
 COPY cmd ./cmd
 COPY internal ./internal
 RUN set -eux; \
-    for c in meta store worker nodeinit; do \
+    for c in meta store worker nodeinit blobctl; do \
       CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/storm-$c ./cmd/$c; \
     done
 

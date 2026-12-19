@@ -30,7 +30,9 @@ type DatasetRef struct {
 	BlobKey  string `json:"blob_key"`
 	Checksum string `json:"checksum"`
 	Format   string `json:"format"`
-	Path     string `json:"path"` // provisional hasta `store` (Bloque 4)
+	Path     string `json:"path"` // ruta lógica; el contenido se lee de `store` por BlobKey
+	// Replicas: store registrados para el blob (STORE.md §9); se prueban antes que el resto.
+	Replicas []string `json:"replicas,omitempty"`
 }
 
 type Assignment struct {

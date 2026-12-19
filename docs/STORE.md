@@ -129,8 +129,8 @@ Al arrancar, se borran todos los `.tmp-*` (ningún escritor activo). **[Suposici
 | Ruta | Rol | Notas |
 |---|---|---|
 | `PUT/GET/HEAD /v1/blobs/{key}` | ver abajo | Como §6: `201/200/409 blob_conflict/422 checksum_mismatch/404 blob_not_found`. Se añade `500 blob_corrupt` |
-| `DELETE /v1/blobs/{key}` | `node` | Exige `X-Checksum`; si no coincide → `409 blob_conflict`. Solo lo usa el reconciliador |
-| `POST /v1/blobs/{key}/pull` | `node` | Cuerpo `{"from":"n3","checksum":"sha256:…","size":N}`. El `store` descarga de `from`, verifica checksum y tamaño, publica como en §7. `201/200/502 source_unavailable/422 checksum_mismatch` |
+| `DELETE /v1/blobs/{key...}` | `node` | Exige `X-Checksum`; si no coincide → `409 blob_conflict`; éxito → `204`. Solo lo usa el reconciliador |
+| `POST /v1/pull/{key...}` | `node` | **[Cambia el borrador: Go 1.22 no admite sufijo tras `{key...}`]** Cuerpo `{"from":"n3","checksum":"sha256:…"}`. El `store` descarga de `from` (debe estar en `STORM_STORE_PEERS` y no ser él mismo), y `Put` verifica el checksum sobre los bytes recibidos: un origen corrupto o equivocado nunca deja un blob. `201/200/409 blob_conflict/422 checksum_mismatch/502 source_unavailable` |
 | `GET /v1/inventory[?prefix=]` | `node` | `{"node_id","blobs":[{"key","size","checksum","age_ms"}]}`. `age_ms` lo calcula **el propio `store`** con su reloj (no se comparan relojes entre nodos) |
 
 Roles (aclaración de PROTOCOLO §2): `worker` puede **PUT** `models/*` y **GET** `datasets/*` y `models/*`; `client` puede PUT/GET `datasets/*` y GET `models/*` (el `api` sirve inferencia en el Bloque 5); `node` puede todo lo de arriba. Cualquier otra combinación → `403`.
@@ -195,7 +195,7 @@ Todos por entorno (`STORM_STORE_*`, `STORM_META_REPAIR_*`), fijados en `cluster_
 | Parámetro | Valor | Razón (provisional) y cómo se falsa |
 |---|---|---|
 | `store_rpc_timeout_ms` (HEAD, inventario) | 1000 | Igual que `HTTPMeta`. Falso si un `store` sano excede 1 s con carga |
-| `store_transfer_timeout_ms` (PUT/GET/pull) | 10 000 | Falta el tamaño real de datasets/modelos: **necesito `ls -la datasets/` y el tamaño típico de `model.joblib`** |
+| `store_transfer_timeout_ms` (PUT/GET/pull) | 60 000 | El mayor dataset pesa 123 MB (`digit-recognizer`; `ag-news` 35 MB). `httpx.Serve` fija `ReadTimeout` 30 s para peticiones de control; el handler de PUT lo amplía por petición con `ResponseController.SetReadDeadline`. Se falsa si un PUT de 123 MB tarda más de 60 s en el clúster (a medir). Tope de blob `STORM_STORE_MAX_BLOB_MB` 512 |
 | `upload_deadline_ms` | 30 000 | Cubre 5 intentos secuenciales; muy por debajo de `max_attempts × lease` |
 | `scan_ms` | 2000 | 5 peticiones cada 2 s; fija la latencia mínima de detección |
 | `store_grace_ms` | 5000 | Se parece a `worker_self_ms`. Menor ⇒ copias de más cuando un `store` solo reinicia (F2); mayor ⇒ ventana de vulnerabilidad más larga. **Se fija con el tiempo medido de reinicio de `store` (paso 6)** |

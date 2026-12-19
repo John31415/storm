@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -234,4 +235,46 @@ func TestHTTPMetaSendsExactBodyShape(t *testing.T) {
 		got["finished_at"] != "2026-12-17T01:02:03.000000004Z" || art["key"] != "models/j-9/2/m" || art["checksum"] != "sha256:z" {
 		t.Fatalf("%v", got)
 	}
+}
+
+// El runner no debe sobrevivir a la muerte del proceso worker (F1): el test relanza su propio
+// binario como «agente», le hace SIGKILL y comprueba que el HIJO DIRECTO (el runner) muere.
+// Límite declarado: Pdeathsig solo alcanza al hijo directo; un nieto del runner (p. ej. un
+// multiprocessing de Python) podría sobrevivir. El runner actual no los crea.
+func TestMain(m *testing.M) {
+	if pidf := os.Getenv("STORM_TEST_AGENT_PIDFILE"); pidf != "" {
+		argv := []string{"sh", "-c", `cat >/dev/null; echo $$ > ` + pidf + `; sleep 60`}
+		ExecRunner{Argv: argv}.Run(context.Background(), RunnerInput{})
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+func TestRunnerDiesWhenAgentIsKilled(t *testing.T) {
+	pidf := filepath.Join(t.TempDir(), "child.pid")
+	agent := exec.Command(os.Args[0])
+	agent.Env = append(os.Environ(), "STORM_TEST_AGENT_PIDFILE="+pidf)
+	if err := agent.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer agent.Process.Kill()
+	var pid int
+	for i := 0; i < 300 && pid == 0; i++ {
+		if b, err := os.ReadFile(pidf); err == nil {
+			fmt.Sscan(strings.TrimSpace(string(b)), &pid)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if pid == 0 {
+		t.Fatal("el runner no arrancó")
+	}
+	agent.Process.Kill()
+	agent.Wait()
+	for i := 0; i < 200; i++ {
+		if !alive(pid) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("el runner %d sobrevivió a la muerte del agente", pid)
 }

@@ -1,4 +1,4 @@
-//go:build unix
+//go:build linux
 
 package worker
 
@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"syscall"
 )
@@ -35,8 +36,13 @@ func (r ExecRunner) Run(ctx context.Context, in RunnerInput) (RunnerOutput, erro
 	if err != nil {
 		return RunnerOutput{}, err
 	}
+	// Pdeathsig: si el proceso `worker` muere (kill -9, F1), el kernel mata al runner. Sin esto el
+	// runner, al estar en SU grupo (Setpgid), sobreviviría como huérfano. Pdeathsig se asocia al
+	// HILO que hizo fork: lo fijamos a este hilo hasta que el runner termine.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	cmd := exec.Command(argv[0], argv[1:]...) // sin CommandContext: matamos el GRUPO nosotros
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	cmd.Env = append(append(os.Environ(), "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1"), r.Env...)
 	cmd.Stdin = bytes.NewReader(payload)
 	var stdout bytes.Buffer

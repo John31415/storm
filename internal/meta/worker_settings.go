@@ -19,6 +19,9 @@ type WorkerSettings struct {
 	MaxAttempts int           // asignaciones máximas por job (solo por pérdida de infraestructura)
 	MaxQueue    int           // tope de la cola de espera al admitir un job
 	Batch       int           // propuestas máximas por tick
+	// MinReplicas: réplicas distintas que exige un commit (y un dataset con blob). 0 = sin
+	// chequeo (tests y herramientas; DefaultWorkerSettings). LoadWorkerSettings lo fija a 3.
+	MinReplicas int
 }
 
 // DefaultWorkerSettings devuelve los valores provisionales (⟂) de WORKERS.md §6.
@@ -34,6 +37,7 @@ func DefaultWorkerSettings() WorkerSettings {
 // los errores a la vez.
 func LoadWorkerSettings(getenv func(string) string) (WorkerSettings, error) {
 	s := DefaultWorkerSettings()
+	s.MinReplicas = 3 // docs/STORE.md D1/D2: RF=3 exacto
 	var errs []error
 	pos := func(key string) (int, bool) {
 		raw := strings.TrimSpace(getenv(key))
@@ -67,6 +71,7 @@ func LoadWorkerSettings(getenv func(string) string) (WorkerSettings, error) {
 		{"STORM_META_MAX_ATTEMPTS", &s.MaxAttempts},
 		{"STORM_META_MAX_QUEUE", &s.MaxQueue},
 		{"STORM_META_SCHED_BATCH", &s.Batch},
+		{"STORM_META_MIN_REPLICAS", &s.MinReplicas},
 	} {
 		if n, ok := pos(f.key); ok {
 			*f.dst = n

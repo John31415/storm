@@ -18,7 +18,12 @@ type CreateDataset struct {
 	SizeBytes int64     `json:"size_bytes"`
 	Checksum  string    `json:"checksum,omitempty"`
 	BlobKey   string    `json:"blob_key,omitempty"`
-	At        time.Time `json:"at"`
+	// Replicas: los store que confirmaron el blob (STORE.md §9). MinReplicas lo estampa el
+	// proponente (como MaxQueue): Apply no lee configuración local. 0 = sin chequeo. Solo se
+	// exige cuando hay BlobKey: un dataset registrado por ruta (provisional) no tiene blob.
+	Replicas    []string  `json:"replicas,omitempty"`
+	MinReplicas int       `json:"min_replicas,omitempty"`
+	At          time.Time `json:"at"`
 }
 
 type CreateJob struct {
@@ -97,7 +102,10 @@ type Commit struct {
 	Incarnation int            `json:"incarnation"`
 	Artifact    Artifact       `json:"artifact"`
 	Metrics     map[string]any `json:"metrics"`
-	At          time.Time      `json:"at"`
+	// MinReplicas lo estampa quien propone: si > 0, el commit exige tantas réplicas DISTINTAS
+	// (invariante I4 de STORE.md: un modelo implica artefacto con ≥ min_replicas registradas).
+	MinReplicas int       `json:"min_replicas,omitempty"`
+	At          time.Time `json:"at"`
 }
 
 type Fail struct {
@@ -108,6 +116,17 @@ type Fail struct {
 	ErrorCode   string    `json:"error_code"`
 	Error       string    `json:"error"`
 	At          time.Time `json:"at"`
+}
+
+// SetReplicas cambia el conjunto de réplicas registrado de un modelo ("model") o dataset
+// ("dataset"). Es compare-and-set: solo se aplica si el conjunto actual es EXACTAMENTE Expect
+// (mismo orden). Si ya es igual a Replicas, es éxito idempotente (una propuesta con resultado
+// desconocido puede reintentarse). Lo propone el reparador del líder (docs/STORE.md §10).
+type SetReplicas struct {
+	Kind     string   `json:"kind"`
+	ID       string   `json:"id"`
+	Expect   []string `json:"expect"`
+	Replicas []string `json:"replicas"`
 }
 
 type SetActive struct {
@@ -137,6 +156,8 @@ func Encode(cmd any) ([]byte, error) {
 		typ = "fail"
 	case SetActive:
 		typ = "set_active"
+	case SetReplicas:
+		typ = "set_replicas"
 	case Register:
 		typ = "register"
 	case ExpireWorker:

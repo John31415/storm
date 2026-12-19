@@ -51,6 +51,9 @@ type Dataset struct {
 	SizeBytes int64     `json:"size_bytes"`
 	Checksum  string    `json:"checksum,omitempty"`
 	BlobKey   string    `json:"blob_key,omitempty"`
+	// Replicas: store que tienen el blob (aditivo, STORE.md §9). Lo gestiona meta; la
+	// idempotencia de create_dataset NO lo compara (la reparación lo cambia).
+	Replicas  []string  `json:"replicas,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

@@ -75,6 +75,8 @@ func (s *State) Apply(index uint64, data []byte) any {
 		return run(env.Body, s.fail)
 	case "set_active":
 		return run(env.Body, s.setActive)
+	case "set_replicas":
+		return run(env.Body, s.setReplicas)
 	case "register":
 		return run(env.Body, s.register)
 	case "expire_worker":
@@ -108,20 +110,24 @@ func (s *State) createDataset(c CreateDataset) Result {
 	if d, ok := s.datasets[c.ID]; ok {
 		if d.Name == c.Name && d.Path == c.Path && d.Format == c.Format && d.SizeBytes == c.SizeBytes &&
 			d.Checksum == c.Checksum && d.BlobKey == c.BlobKey {
-			cp := *d
-			return Result{Dataset: &cp, Existing: true} // reintento idempotente
+			cp := cloneDataset(d)
+			return Result{Dataset: &cp, Existing: true} // reintento idempotente (Replicas no se compara)
 		}
 		return fail(CodeDatasetAlreadyExists, "el id %s ya existe con otro contenido", c.ID)
 	}
 	if other, ok := s.datasetByName[c.Name]; ok {
 		return fail(CodeDatasetAlreadyExists, "el nombre %q ya lo usa el dataset %s", c.Name, other)
 	}
+	reps := distinctIDs(c.Replicas)
+	if c.BlobKey != "" && c.MinReplicas > 0 && len(reps) < c.MinReplicas {
+		return fail(CodeInsufficientReplicas, "el dataset exige %d réplicas distintas y trae %d", c.MinReplicas, len(reps))
+	}
 	d := &Dataset{ID: c.ID, Name: c.Name, Path: c.Path, Format: c.Format, SizeBytes: c.SizeBytes,
-		Checksum: c.Checksum, BlobKey: c.BlobKey, CreatedAt: c.At}
+		Checksum: c.Checksum, BlobKey: c.BlobKey, Replicas: reps, CreatedAt: c.At}
 	s.datasets[d.ID] = d
 	s.datasetByName[d.Name] = d.ID
 	s.datasetOrder = append(s.datasetOrder, d.ID)
-	cp := *d
+	cp := cloneDataset(d)
 	return Result{Dataset: &cp}
 }
 
@@ -347,9 +353,13 @@ func (s *State) commit(c Commit) Result {
 	if ds == nil {
 		return fail(CodeDatasetNotFound, "dataset %s del job %s", j.DatasetID, j.ID)
 	}
+	reps := distinctIDs(c.Artifact.Replicas)
+	if c.MinReplicas > 0 && len(reps) < c.MinReplicas { // I4: sin réplicas suficientes no hay modelo
+		return fail(CodeInsufficientReplicas, "el artefacto exige %d réplicas distintas y trae %d", c.MinReplicas, len(reps))
+	}
 	name := ds.Name + "-" + j.Algorithm
 	art := c.Artifact
-	art.Replicas = append([]string(nil), art.Replicas...)
+	art.Replicas = reps
 	m := &Model{
 		ID: ModelIDFor(j.ID), Name: name, Version: len(s.modelsByName[name]) + 1, Algorithm: j.Algorithm,
 		JobID: j.ID, Metrics: cloneMap(c.Metrics), ArtifactPath: art.Key, Artifact: art, CreatedAt: c.At,
@@ -449,13 +459,13 @@ func (s *State) Dataset(id string) (Dataset, bool) {
 	if !ok {
 		return Dataset{}, false
 	}
-	return *d, true
+	return cloneDataset(d), true
 }
 
 func (s *State) Datasets() []Dataset {
 	out := make([]Dataset, 0, len(s.datasetOrder))
 	for _, id := range s.datasetOrder {
-		out = append(out, *s.datasets[id])
+		out = append(out, cloneDataset(s.datasets[id]))
 	}
 	return out
 }
@@ -595,6 +605,16 @@ func (s *State) CheckInvariants() error {
 		j := s.jobs[m.JobID]
 		if j == nil || j.Status != StatusSucceeded || deref(j.ModelID) != id {
 			return fmt.Errorf("modelo %s sin su job SUCCEEDED", id)
+		}
+	}
+	for _, id := range s.modelOrder { // R: un conjunto de réplicas nunca repite un nodo
+		if r := s.models[id].Artifact.Replicas; len(distinctIDs(r)) != len(r) {
+			return fmt.Errorf("modelo %s con réplicas repetidas o vacías: %v", id, r)
+		}
+	}
+	for _, id := range s.datasetOrder {
+		if r := s.datasets[id].Replicas; len(distinctIDs(r)) != len(r) {
+			return fmt.Errorf("dataset %s con réplicas repetidas o vacías: %v", id, r)
 		}
 	}
 	names := make([]string, 0, len(s.modelsByName))

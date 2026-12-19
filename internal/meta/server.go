@@ -64,9 +64,9 @@ func statusOf(code string) int {
 	case CodeDatasetNotFound, CodeJobNotFound, CodeModelNotFound, CodeWorkerNotFound:
 		return http.StatusNotFound
 	case CodeDatasetAlreadyExists, CodeJobIDConflict, CodeStaleAttempt, CodeJobAlreadyTerminal, CodeInvalidTransition,
-		CodeStaleIncarnation, CodeWorkerNotAlive:
+		CodeStaleIncarnation, CodeWorkerNotAlive, CodeReplicasConflict:
 		return http.StatusConflict
-	case CodeInvalidCommand:
+	case CodeInvalidCommand, CodeInsufficientReplicas:
 		return http.StatusUnprocessableEntity
 	case CodeQueueFull:
 		return http.StatusServiceUnavailable
@@ -175,6 +175,7 @@ func (s *Server) createDataset(w http.ResponseWriter, r *http.Request) {
 		SizeBytes int64  `json:"size_bytes"`
 		Checksum  string `json:"checksum"`
 		BlobKey   string `json:"blob_key"`
+		Replicas  []string `json:"replicas"`
 	}
 	if err := httpx.DecodeJSON(w, r, &b); err != nil {
 		invalid(w, err.Error())
@@ -188,8 +189,12 @@ func (s *Server) createDataset(w http.ResponseWriter, r *http.Request) {
 	case tooLong(b.ID, b.Name, b.Path, b.Format, b.Checksum, b.BlobKey):
 		invalid(w, "un campo supera los 256 caracteres")
 	default:
+		if code, msg := s.replicasProblem(b.Replicas, b.BlobKey != ""); code != "" {
+			httpx.WriteError(w, http.StatusUnprocessableEntity, code, msg)
+			return
+		}
 		s.propose(w, r, CreateDataset{ID: b.ID, Name: b.Name, Path: b.Path, Format: b.Format, SizeBytes: b.SizeBytes,
-			Checksum: b.Checksum, BlobKey: b.BlobKey, At: s.now()}, http.StatusCreated,
+			Checksum: b.Checksum, BlobKey: b.BlobKey, Replicas: b.Replicas, MinReplicas: s.Settings.MinReplicas, At: s.now()}, http.StatusCreated,
 			func(res Result) any { return res.Dataset })
 	}
 }

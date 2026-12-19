@@ -235,12 +235,16 @@ func (s *Server) jobCommit(w http.ResponseWriter, r *http.Request) {
 		invalid(w, "artifact exige key, checksum, size >= 0 y al menos una réplica")
 		return
 	}
+	if code, msg := s.replicasProblem(b.Artifact.Replicas, true); code != "" {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, code, msg)
+		return
+	}
 	at, ok := s.at(w, b.FinishedAt)
 	if !ok {
 		return
 	}
 	s.propose(w, r, Commit{JobID: r.PathValue("id"), Attempt: b.Attempt, NodeID: b.NodeID, Incarnation: b.Incarnation,
-		Artifact: b.Artifact, Metrics: b.Metrics, At: at}, http.StatusOK, func(res Result) any { return res.Job })
+		Artifact: b.Artifact, Metrics: b.Metrics, MinReplicas: s.Settings.MinReplicas, At: at}, http.StatusOK, func(res Result) any { return res.Job })
 }
 
 func (s *Server) jobFail(w http.ResponseWriter, r *http.Request) {

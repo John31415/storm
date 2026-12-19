@@ -23,6 +23,10 @@ const (
 	CodeWorkerNotAlive   = "worker_not_alive"  // misma incarnation, pero el worker fue expirado (DEAD)
 	CodeWorkerNotFound   = "worker_not_found"
 	CodeQueueFull        = "queue_full" // la cola de espera alcanzó max_queue
+
+	// Bloque 4 (docs/STORE.md §9).
+	CodeInsufficientReplicas = "insufficient_replicas" // menos réplicas distintas que min_replicas
+	CodeReplicasConflict     = "replicas_conflict"     // set_replicas con un expect que ya no es el actual
 )
 
 // Error es el error determinista de un comando rechazado.

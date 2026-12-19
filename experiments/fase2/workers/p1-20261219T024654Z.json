@@ -1,0 +1,62 @@
+[
+ {
+  "job": "6b469867-0331-4035-bf14-aec0afb5a523",
+  "worker1": "n1",
+  "kill_ms": 1797648108905,
+  "kill_to_attempt2_s": 6.276,
+  "worker2": "n2",
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1,
+  "orphan_runners_at_3s": 0,
+  "error_code": null
+ },
+ {
+  "job": "5fb8a475-bd8c-45a7-8dbf-2472334660bb",
+  "worker1": "n1",
+  "kill_ms": 1797648176066,
+  "kill_to_attempt2_s": 6.382,
+  "worker2": "n2",
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1,
+  "orphan_runners_at_3s": 0,
+  "error_code": null
+ },
+ {
+  "job": "15ee455c-cc75-4019-a2e8-4b8fcb5f25f8",
+  "worker1": "n1",
+  "kill_ms": 1797648237478,
+  "kill_to_attempt2_s": 6.266,
+  "worker2": "n2",
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1,
+  "orphan_runners_at_3s": 0,
+  "error_code": null
+ },
+ {
+  "job": "8e38c79c-bf3d-4efc-be32-9c47a362c82e",
+  "worker1": "n1",
+  "kill_ms": 1797648298470,
+  "kill_to_attempt2_s": 6.264,
+  "worker2": "n2",
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1,
+  "orphan_runners_at_3s": 0,
+  "error_code": null
+ },
+ {
+  "job": "c942be89-ff5e-4651-9a63-9432d5769c2d",
+  "worker1": "n1",
+  "kill_ms": 1797648360478,
+  "kill_to_attempt2_s": 6.258,
+  "worker2": "n2",
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1,
+  "orphan_runners_at_3s": 0,
+  "error_code": null
+ }
+]

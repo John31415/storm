@@ -1,0 +1,40 @@
+######## p1 (22:13:49)
+== 5 workers ALIVE en 0.0s
+== resumen P1 (pred: mediana 6,8 s, rango 6,0–7,6; attempt 2; 1 modelo)
+   kill→attempt2: n=5 mediana=6.73s mín=6.34 máx=6.86
+   final: [('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1)] huérfanos a +3 s: [2, 2, 2, 2, 2]
+== datos crudos: experiments/fase2/workers/p1-20261219T021933Z.json
+######## p2 (22:19:33)
+== 5 workers ALIVE en 0.0s
+== resumen P2 (pred: incarnation +1; register→assign ≤ 0,6 s si reinicia antes del lease)
+   incarnation: [(1, 2), (2, 3), (3, 4)]
+   register→attempt2: n=3 mediana=0.12s mín=0.11 máx=0.15
+   final: [('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1)]
+== datos crudos: experiments/fase2/workers/p2-20261219T022254Z.json
+######## p3 (22:22:54)
+== 5 workers ALIVE en 0.0s
+== resumen P3 (pred: va a otro worker; el zombi mata su runner ≤ 1 s tras descongelar; 0 modelos duplicados)
+   pausa→attempt2: n=3 mediana=8.12s mín=8.12 máx=8.13
+   incarnation zombi: [(1, 2), (2, 3), (3, 4)] modelos: [1, 1, 1]
+   eventos del zombi tras descongelar: [[(56, 'runner_killed'), (56, 'self_lease_expired'), (710, 'registered')], [(69, 'runner_killed'), (69, 'self_lease_expired'), (710, 'registered')], [(59, 'runner_killed'), (59, 'self_lease_expired'), (702, 'registered')]]
+== datos crudos: experiments/fase2/workers/p3-20261219T022631Z.json
+######## p8 (22:26:31)
+== 5 workers ALIVE en 0.0s
+== resumen P8 (pred: 0 expire_worker en 15 s; el job conserva attempt 1)
+   n2 vivos: 5 attempt@15s: 1 final: SUCCEEDED 1 modelos: 1
+   n3 vivos: 5 attempt@15s: 1 final: SUCCEEDED 1 modelos: 1
+   n1 vivos: 5 attempt@15s: 1 final: SUCCEEDED 1 modelos: 1
+== datos crudos: experiments/fase2/workers/p8-20261219T022939Z.json
+######## p7 (22:29:39)
+== 5 workers ALIVE en 0.0s
+== resumen P7 (pred: attempt 2 a los 7,5–9 s; sin pérdidas ni duplicados)
+   kill→attempt2: n=3 mediana=7.85s mín=7.81 máx=8.02
+   separación kills: [0.003, 0.007, 0.034] final: [('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1)]
+== datos crudos: experiments/fase2/workers/p7-20261219T023340Z.json
+######## f16 (22:33:40)
+== 5 workers ALIVE en 0.0s
+== resumen F16
+   P4 (pred: 5 workers distintos al inicio, reparto {2,2,2,1,1}, lote 58–75 s): {'total_s': 73.8, 'reparto': {'n1': 1, 'n2': 2, 'n3': 2, 'n4': 2, 'n5': 1}, 'estados': ['SUCCEEDED', 'SUCCEEDED', 'SUCCEEDED', 'SUCCEEDED', 'SUCCEEDED', 'SUCCEEDED', 'SUCCEEDED', 'SUCCEEDED']}
+   P5 (pred: 16–22 aceptados, el resto queue_full): {'aceptados': 16, 'rechazados': 14, 'codigos': {'queue_full': 14}, 'rafaga_s': 0.37, 'estados': {'SUCCEEDED': 16}}
+   P6 (pred: 0 elecciones espontáneas): {'elecciones_durante': 0}
+== datos crudos: experiments/fase2/workers/f16-20261219T023550Z.json

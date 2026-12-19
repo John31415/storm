@@ -1,0 +1,89 @@
+[
+ {
+  "job": "906a6cd1-9396-4d9b-b647-d9c4854bb2cf",
+  "zombie": "n1",
+  "pause_ms_between": [
+   1797648443105,
+   1797648443197
+  ],
+  "pause_to_attempt2_s": 7.808,
+  "worker2": "n2",
+  "inc_before": 1,
+  "inc_after": 2,
+  "events_after_unpause_ms": [
+   [
+    57,
+    "runner_killed"
+   ],
+   [
+    57,
+    "self_lease_expired"
+   ],
+   [
+    174,
+    "registered"
+   ]
+  ],
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ },
+ {
+  "job": "291dcf31-eb88-4334-a930-55b66e1f979f",
+  "zombie": "n1",
+  "pause_ms_between": [
+   1797648510024,
+   1797648510112
+  ],
+  "pause_to_attempt2_s": 6.923,
+  "worker2": "n2",
+  "inc_before": 2,
+  "inc_after": 3,
+  "events_after_unpause_ms": [
+   [
+    63,
+    "runner_killed"
+   ],
+   [
+    64,
+    "self_lease_expired"
+   ],
+   [
+    701,
+    "registered"
+   ]
+  ],
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ },
+ {
+  "job": "1de960be-e6fd-4d02-bfaa-6e6666e08826",
+  "zombie": "n1",
+  "pause_ms_between": [
+   1797648572484,
+   1797648572577
+  ],
+  "pause_to_attempt2_s": 6.802,
+  "worker2": "n2",
+  "inc_before": 3,
+  "inc_after": 4,
+  "events_after_unpause_ms": [
+   [
+    66,
+    "runner_killed"
+   ],
+   [
+    66,
+    "self_lease_expired"
+   ],
+   [
+    823,
+    "registered"
+   ]
+  ],
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ }
+]

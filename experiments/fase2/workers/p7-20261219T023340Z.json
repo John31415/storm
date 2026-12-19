@@ -1,0 +1,32 @@
+[
+ {
+  "job": "8f12dbf6-7895-4003-b39b-0a9a22bebe32",
+  "worker1": "n1",
+  "leader": "n1",
+  "separation_s": 0.003,
+  "kill_to_attempt2_s": 7.813,
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ },
+ {
+  "job": "2c263fa5-4ee8-4ec0-9375-af656063263a",
+  "worker1": "n1",
+  "leader": "n2",
+  "separation_s": 0.007,
+  "kill_to_attempt2_s": 8.02,
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ },
+ {
+  "job": "2856f92d-05a4-49ef-bd15-0335d275cedb",
+  "worker1": "n1",
+  "leader": "n3",
+  "separation_s": 0.034,
+  "kill_to_attempt2_s": 7.846,
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ }
+]

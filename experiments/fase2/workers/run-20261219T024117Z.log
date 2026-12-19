@@ -1,0 +1,13 @@
+######## p1 (22:41:17)
+== 5 workers ALIVE en 0.0s
+== resumen P1 (pred: mediana 6,8 s, rango 6,0–7,6; attempt 2; 1 modelo)
+   kill→attempt2: n=5 mediana=6.27s mín=6.26 máx=6.38
+   final: [('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1), ('SUCCEEDED', 2, 1)] huérfanos a +3 s: [0, 0, 0, 0, 0]
+== datos crudos: experiments/fase2/workers/p1-20261219T024654Z.json
+######## p3 (22:46:54)
+== 5 workers ALIVE en 0.0s
+== resumen P3 (pred: va a otro worker; el zombi mata su runner ≤ 1 s tras descongelar; 0 modelos duplicados)
+   pausa→attempt2: n=3 mediana=6.92s mín=6.80 máx=7.81
+   incarnation zombi: [(1, 2), (2, 3), (3, 4)] modelos: [1, 1, 1]
+   eventos del zombi tras descongelar: [[(57, 'runner_killed'), (57, 'self_lease_expired'), (174, 'registered')], [(63, 'runner_killed'), (64, 'self_lease_expired'), (701, 'registered')], [(66, 'runner_killed'), (66, 'self_lease_expired'), (823, 'registered')]]
+== datos crudos: experiments/fase2/workers/p3-20261219T025026Z.json

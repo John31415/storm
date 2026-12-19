@@ -1,0 +1,50 @@
+[
+ {
+  "job": "fbdbf8f7-508e-4787-bcd0-9acb55934bae",
+  "leader_killed": "n2",
+  "elections_after": 1,
+  "alive_at_15s": [
+   "n1",
+   "n2",
+   "n3",
+   "n4",
+   "n5"
+  ],
+  "attempt_at_15s": 1,
+  "final": "SUCCEEDED",
+  "attempt_final": 1,
+  "models": 1
+ },
+ {
+  "job": "2a2a332b-b59c-4a9a-bfb3-3eced15b11aa",
+  "leader_killed": "n3",
+  "elections_after": 1,
+  "alive_at_15s": [
+   "n1",
+   "n2",
+   "n3",
+   "n4",
+   "n5"
+  ],
+  "attempt_at_15s": 1,
+  "final": "SUCCEEDED",
+  "attempt_final": 1,
+  "models": 1
+ },
+ {
+  "job": "32f9ee02-45dd-4184-9774-d720f214bfc7",
+  "leader_killed": "n1",
+  "elections_after": 1,
+  "alive_at_15s": [
+   "n1",
+   "n2",
+   "n3",
+   "n4",
+   "n5"
+  ],
+  "attempt_at_15s": 1,
+  "final": "SUCCEEDED",
+  "attempt_final": 1,
+  "models": 1
+ }
+]

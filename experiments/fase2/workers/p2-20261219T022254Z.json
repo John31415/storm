@@ -1,0 +1,35 @@
+[
+ {
+  "job": "c47bbdab-e73d-434b-a7dc-2bf5097ff05b",
+  "worker1": "n1",
+  "inc_before": 1,
+  "inc_after": 2,
+  "kill_to_register_s": 2.6095810546875,
+  "register_to_attempt2_s": 0.1054189453125,
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ },
+ {
+  "job": "1fa8b34d-aa3d-40fe-860a-64790bcb2013",
+  "worker1": "n1",
+  "inc_before": 2,
+  "inc_after": 3,
+  "kill_to_register_s": 2.43710888671875,
+  "register_to_attempt2_s": 0.14589111328125,
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ },
+ {
+  "job": "3b4abe88-0446-410d-bb32-2bf40fd1f986",
+  "worker1": "n1",
+  "inc_before": 3,
+  "inc_after": 4,
+  "kill_to_register_s": 2.379757080078125,
+  "register_to_attempt2_s": 0.118242919921875,
+  "final": "SUCCEEDED",
+  "attempt": 2,
+  "models": 1
+ }
+]

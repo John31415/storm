@@ -243,3 +243,6 @@ data/
 /bin/
 # Paquetes de contexto para los chats de cada bloque
 bloque*_codigo.txt
+
+# paquetes de transporte entre chats
+bloque*.tar.gz

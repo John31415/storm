@@ -20,6 +20,7 @@ DS = {"mlp": ("digit-recognizer/digit-recognizer-train.csv", {"target": "label"}
       "linear_regression": ("auto-mpg/auto-mpg.csv", {"target": "mpg"})}
 TOK = None
 RAW = {}
+AVOID = set()  # nodos congelados que no se deben sondear
 
 
 def sh(*a, timeout=30):
@@ -32,7 +33,7 @@ def now_ms():
 
 def call(method, path, body=None, timeout=4, only=None):
     last = None
-    for n in ([only] if only else NODES):
+    for n in ([only] if only else [x for x in NODES if x not in AVOID]):
         req = urllib.request.Request(f"http://127.0.0.1:{PORT(n)}{path}", method=method,
                                      data=None if body is None else json.dumps(body).encode(),
                                      headers={"Authorization": f"Bearer {TOK}", "Content-Type": "application/json"})
@@ -168,7 +169,7 @@ def worker_events(node, pat, since_ms):
 
 
 def orphan_runners(node):
-    r = sh("docker", "exec", CONT(node), "sh", "-c", "grep -la storm.worker.run /proc/[0-9]*/cmdline 2>/dev/null | wc -l")
+    r = sh("docker", "exec", CONT(node), "sh", "-c", "grep -la '[s]torm.worker.run' /proc/[0-9]*/cmdline 2>/dev/null | wc -l")
     return int(r.stdout.strip() or 0)
 
 
@@ -271,10 +272,10 @@ def p3(n):
         job, _, _ = submit(ds, "mlp")
         w = wait_running(job)
         inc0, _ = incarnation(w)
-        a = now_ms(); sh("docker", "pause", CONT(w)); b = now_ms()
+        AVOID.add(w); a = now_ms(); sh("docker", "pause", CONT(w)); b = now_ms()
         t2, j2 = wait_attempt(job, 2, limit=40)
         time.sleep(max(0, 12 - (now_ms() - b) / 1000))
-        c = now_ms(); sh("docker", "unpause", CONT(w))
+        c = now_ms(); sh("docker", "unpause", CONT(w)); AVOID.discard(w)
         time.sleep(10)
         inc1, _ = incarnation(w)
         ev = worker_events(w, ["runner_killed", "self_lease", "report_dropped", "registered"], c)

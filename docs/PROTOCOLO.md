@@ -227,3 +227,46 @@ Si el clúster rechaza el envío no se crea ningún job; el cliente recibe 503 s
 | Un attempt obsoleto no pisa al actual | Fencing en `meta` (§5.7) | Solo `attempt` actual puede mutar el job | Reasignar un job, hacer que el attempt 1 envíe `commit`: debe ser `409 stale_attempt` |
 | Un solo modelo activo por nombre | Comando `activate`/`commit` en `meta` | `|{m: m.name=n ∧ m.is_active}| ≤ 1` | Dos `activate` concurrentes sobre el mismo nombre |
 | Envío idempotente | `POST /v1/jobs` por `job_id` | Mismo `id` ⇒ un solo job | Repetir el POST tras perder la respuesta (F8, F9) |
+---
+
+## 11. Enmiendas del Bloque 3 (19 dic 2026) — **mandan sobre §5 y §8**
+
+Verificadas contra `internal/meta/{server,worker_server,errors}.go`. Etiquetas: **[Hecho]** comprobado en el código o en el clúster; **[Decisión]** fijado en `docs/WORKERS.md`.
+
+### 11.1 `worker` → `meta` (sustituye los cuerpos de §5.1–§5.3)
+
+| Ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `POST /v1/workers/register` | `{"node_id","addr","cpus","slots","nonce"}`. `node_id`, `addr` y `nonce` obligatorios; `cpus` y `slots` enteros ≥ 1 (`slots` por defecto 1); ningún campo > 256 caracteres | `200 {"node_id","incarnation","heartbeat_ms","lease_ms"}`. Validación fallida → `422 validation_error`. Es una escritura Raft |
+| `POST /v1/workers/heartbeat` | `{"node_id","incarnation","running":[{"job_id","attempt"}]}` | `200 {"revoke":[…]}`. `409 stale_incarnation` · `409 worker_not_alive` · `404 worker_not_found`. **Es una lectura linealizable (ReadIndex)** que actualiza la memoria del líder: un líder depuesto en minoría no puede renovar leases |
+| `POST /v1/workers/claim` | `{"node_id","incarnation","free_slots","running":[…]}` | `200 {"assignments":[{"job_id","attempt","dataset":{"id","blob_key","checksum","format","path"},"algorithm","params","lease_expires_at"}]}` o `204` sin cuerpo si no hay nada. `dataset.path` es **provisional** hasta `store` (Bloque 4). `running` evita reentregar lo que el worker ya conoce. También es lectura |
+
+- **[Hecho]** `nonce`: el agente genera uno por intento de arranque y lo repite hasta que `register` tenga éxito; mismo `(node_id, nonce)` devuelve la misma `incarnation`.
+- **[Decisión]** `heartbeat_ms` y `lease_ms` los impone el líder en `register`; el agente adopta `heartbeat_ms`. La autoexpiración del agente (`worker_self_ms`) es local y **no** viaja por el protocolo.
+- `started`, `commit` y `fail` comprueban `attempt` **e** `incarnation`: `409 stale_attempt`, `409 stale_incarnation`, `409 worker_not_alive`, `409 job_already_terminal`. Un 4xx es definitivo para el agente; un 503 (`no_quorum`) es resultado **desconocido** y el agente repite el mismo evento (idempotente).
+
+### 11.2 `api` → `meta`
+
+- `POST /v1/jobs` puede responder **`503 queue_full`** («la cola de espera ya tiene N jobs (tope M)») cuando hay `max_queue` jobs sin asignación válida. Reintentar un `create_job` ya existente no consume cola. **[Decisión]** La API Python lo traducirá a `503 submission_failed` sin crear job (Bloque 5); el contrato v1 no cambia.
+- `GET /v1/workers` devuelve los miembros reales (`hostname`=`node_id`, `status` `ALIVE`/`DEAD`, `cpus_total`).
+- El job muestra `worker` y `attempt ≥ 1` **ya en `PENDING`** desde que el líder lo asigna (`assign` no cambia el estado); `started_at` lo pone el worker en `started`. Reasignar no cambia el estado y conserva `started_at`.
+- `GET /v1/status` (rol `client`): diagnóstico local de la réplica; **no** linealizable y **no** parte del contrato v1.
+
+### 11.3 Códigos de error (completan §8)
+
+| Código | HTTP | Cuándo |
+|---|---|---|
+| `stale_incarnation` | 409 | La `incarnation` no es la vigente de ese `node_id` |
+| `worker_not_alive` | 409 | Misma `incarnation`, pero el worker ya fue declarado `DEAD` |
+| `worker_not_found` | 404 | `node_id` sin registrar (o retirado) |
+| `queue_full` | 503 | La cola de espera alcanzó `max_queue` |
+| `validation_error` | 422 | Cuerpo inválido en las rutas de worker y de `meta` |
+| `invalid_transition`, `invalid_command` | 409 / 422 | Ver `docs/RAFT.md` §12 |
+
+### 11.4 Comandos internos sin ruta HTTP
+
+`assign{job_id, worker, worker_incarnation, from_attempt}` (compare-and-set), `expire_worker`, `retire_worker` y `abandon` (el líder agota `max_attempts`: `FAILED` con `error_code="max_attempts_exceeded"`). **`worker_lost`** se usa cuando el lease expira y el worker está `DEAD` sin reintentos restantes; el criterio exacto está en `docs/WORKERS.md` §5.
+
+### 11.5 Lo que cierra esta enmienda de §9
+
+El punto 1 de §9 (valores de `heartbeat_ms`, `lease_ms`, `max_attempts`, retiro de muertos) queda resuelto: `docs/WORKERS.md` §6. Siguen abiertos el 3 (forma de la escritura en 3 `store`; Bloque 4) y el 5 (consulta al profesor).

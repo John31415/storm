@@ -44,13 +44,13 @@ func (w *Worker) clone() *Worker {
 
 // Dataset: PROTOCOLO §4.1. Checksum y BlobKey quedan vacíos hasta el Bloque 4.
 type Dataset struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Path      string    `json:"path"`
-	Format    string    `json:"format"`
-	SizeBytes int64     `json:"size_bytes"`
-	Checksum  string    `json:"checksum,omitempty"`
-	BlobKey   string    `json:"blob_key,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	Format    string `json:"format"`
+	SizeBytes int64  `json:"size_bytes"`
+	Checksum  string `json:"checksum,omitempty"`
+	BlobKey   string `json:"blob_key,omitempty"`
 	// Replicas: store que tienen el blob (aditivo, STORE.md §9). Lo gestiona meta; la
 	// idempotencia de create_dataset NO lo compara (la reparación lo cambia).
 	Replicas  []string  `json:"replicas,omitempty"`

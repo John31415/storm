@@ -168,13 +168,13 @@ func tooLong(vals ...string) bool {
 
 func (s *Server) createDataset(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		ID        string `json:"id"`
-		Name      string `json:"name"`
-		Path      string `json:"path"`
-		Format    string `json:"format"`
-		SizeBytes int64  `json:"size_bytes"`
-		Checksum  string `json:"checksum"`
-		BlobKey   string `json:"blob_key"`
+		ID        string   `json:"id"`
+		Name      string   `json:"name"`
+		Path      string   `json:"path"`
+		Format    string   `json:"format"`
+		SizeBytes int64    `json:"size_bytes"`
+		Checksum  string   `json:"checksum"`
+		BlobKey   string   `json:"blob_key"`
 		Replicas  []string `json:"replicas"`
 	}
 	if err := httpx.DecodeJSON(w, r, &b); err != nil {

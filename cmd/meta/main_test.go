@@ -27,7 +27,7 @@ func freeAddr(t *testing.T) string {
 func runMeta(t *testing.T, addr, dir string, extra map[string]string) (stop func() error) {
 	t.Helper()
 	env := map[string]string{
-		"STORM_NODE_ID": "n1", "STORM_LISTEN": addr, "STORM_DATA_DIR": dir, "STORM_META_PEERS": "n1=" + addr,
+		"STORM_NODE_ID": "n1", "STORM_META_MIN_REPLICAS": "1", "STORM_LISTEN": addr, "STORM_DATA_DIR": dir, "STORM_META_PEERS": "n1=" + addr,
 		"STORM_TOKEN_CLIENT": "tc", "STORM_TOKEN_WORKER": "tw", "STORM_TOKEN_NODE": "tn",
 		"STORM_META_HEARTBEAT_MS": "20", "STORM_META_ELECTION_MIN_MS": "100", "STORM_META_ELECTION_MAX_MS": "200",
 		"STORM_META_RPC_TIMEOUT_MS": "50",
@@ -177,7 +177,7 @@ func TestMetaProcessSchedulesAndCompletesAJobForARegisteredWorker(t *testing.T) 
 	if st, b := callAs("tw", "POST", base+"/v1/jobs/j-1/started", ev); st != 200 {
 		t.Fatalf("started: %d %s", st, b)
 	}
-	ev["artifact"] = map[string]any{"key": "models/j-1/1/model.joblib", "checksum": "sha256:x", "size": 1, "replicas": []string{"w1"}}
+	ev["artifact"] = map[string]any{"key": "models/j-1/1/model.joblib", "checksum": "sha256:x", "size": 1, "replicas": []string{"n1"}}
 	ev["metrics"] = map[string]any{"r2": 0.79}
 	if st, b := callAs("tw", "POST", base+"/v1/jobs/j-1/commit", ev); st != 200 || objectOf(b)["status"] != "SUCCEEDED" {
 		t.Fatalf("commit: %d %s", st, b)

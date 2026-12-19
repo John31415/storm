@@ -11,13 +11,13 @@ import (
 // que Apply no consulta ningún reloj. Los tiempos son informativos (RAFT.md §9).
 
 type CreateDataset struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Path      string    `json:"path"`
-	Format    string    `json:"format"`
-	SizeBytes int64     `json:"size_bytes"`
-	Checksum  string    `json:"checksum,omitempty"`
-	BlobKey   string    `json:"blob_key,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	Format    string `json:"format"`
+	SizeBytes int64  `json:"size_bytes"`
+	Checksum  string `json:"checksum,omitempty"`
+	BlobKey   string `json:"blob_key,omitempty"`
 	// Replicas: los store que confirmaron el blob (STORE.md §9). MinReplicas lo estampa el
 	// proponente (como MaxQueue): Apply no lee configuración local. 0 = sin chequeo. Solo se
 	// exige cuando hay BlobKey: un dataset registrado por ruta (provisional) no tiene blob.

@@ -1,0 +1,20 @@
+######## r1 (09:16:48)
+== 5 workers ALIVE en 0.0s
+== resumen R1 (pred: reparado 6,0–8,8 s mediana 7,2; registro intacto a +3 s; lecturas 100 %; excedente tras revivir, 0 borrados)
+   kill→reparado: n=5 mediana=7.52s mín=7.10 máx=8.13
+   n2 registro@3s=True →['n1', 'n3', 'n4'] físicas=registro:True lecturas=11/11 tras revivir físicas=4 borrados_clave=0
+   n5 registro@3s=True →['n1', 'n4', 'n3'] físicas=registro:True lecturas=12/12 tras revivir físicas=4 borrados_clave=0
+   n5 registro@3s=True →['n1', 'n4', 'n2'] físicas=registro:True lecturas=11/11 tras revivir físicas=4 borrados_clave=0
+   n3 registro@3s=True →['n1', 'n2', 'n5'] físicas=registro:True lecturas=12/12 tras revivir físicas=4 borrados_clave=0
+   n4 registro@3s=True →['n1', 'n3', 'n2'] físicas=registro:True lecturas=11/11 tras revivir físicas=4 borrados_clave=0
+== datos crudos: experiments/fase2/store/r1-post-20261220T131926Z.json
+######## r2 (09:19:26)
+== 5 workers ALIVE en 0.0s
+== resumen procs (pred: reparado 6,2–9,2 s (mediana 7,5); lecturas 100 %; job nuevo SUCCEEDED en exactamente los 3 nodos vivos)
+   desde a (cota superior): n=5 mediana=7.50s mín=6.47 máx=8.12 | desde b (inferior): n=5 mediana=7.49s mín=6.46 máx=8.10
+   caídos nodos=[] stores=[1, 2] líder_caído=False →['n4', 'n5', 'n3'] lecturas=11/11 job2=SUCCEEDED réplicas=['n5', 'n4', 'n3'] == vivos:True (envío esperó 0.0s)
+   caídos nodos=[] stores=[1, 5] líder_caído=False →['n2', 'n3', 'n4'] lecturas=10/10 job2=SUCCEEDED réplicas=['n3', 'n4', 'n2'] == vivos:True (envío esperó 0.0s)
+   caídos nodos=[] stores=[1, 5] líder_caído=False →['n4', 'n2', 'n3'] lecturas=11/11 job2=SUCCEEDED réplicas=['n2', 'n3', 'n4'] == vivos:True (envío esperó 0.0s)
+   caídos nodos=[] stores=[1, 3] líder_caído=False →['n4', 'n2', 'n5'] lecturas=10/10 job2=SUCCEEDED réplicas=['n2', 'n5', 'n4'] == vivos:True (envío esperó 0.0s)
+   caídos nodos=[] stores=[1, 3] líder_caído=False →['n5', 'n2', 'n4'] lecturas=9/9 job2=SUCCEEDED réplicas=['n2', 'n4', 'n5'] == vivos:True (envío esperó 0.0s)
+== datos crudos: experiments/fase2/store/r2-post-20261220T132143Z.json

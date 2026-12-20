@@ -166,6 +166,8 @@ func PlanRepair(refs []BlobRef, obs map[string]StoreObs, rf int, grace time.Dura
 		plan.Actions = append(plan.Actions, RepairAction{Ref: ref, Confirmed: confirmed, Retain: unreachable,
 			Source: confirmed[0], Targets: cands})
 	}
+	// Primero el blob con MENOS copias confirmadas: es el que una nueva caída destruiría antes.
+	sort.SliceStable(plan.Actions, func(i, j int) bool { return len(plan.Actions[i].Confirmed) < len(plan.Actions[j].Confirmed) })
 	return plan
 }
 
@@ -315,11 +317,12 @@ type RepairSettings struct {
 	Pull               time.Duration // una copia entre store
 	Parallel           int           // copias simultáneas máximas por tick (backpressure, F16)
 	MaxDeletes         int
+	Busy               time.Duration // pausa entre ticks mientras se avance y quede trabajo
 }
 
 func DefaultRepairSettings(rf int) RepairSettings {
 	return RepairSettings{RF: rf, Tick: 2 * time.Second, StoreGrace: 5 * time.Second, ModelOrphanGrace: 30 * time.Second,
-		DatasetOrphanGrace: 10 * time.Minute, RPC: time.Second, Pull: 65 * time.Second, Parallel: 2, MaxDeletes: 16}
+		DatasetOrphanGrace: 10 * time.Minute, RPC: time.Second, Pull: 65 * time.Second, Parallel: 2, MaxDeletes: 16, Busy: 200 * time.Millisecond}
 }
 
 // LoadRepairSettings lee STORM_META_REPAIR_TICK_MS, STORM_META_STORE_GRACE_MS,
@@ -346,7 +349,7 @@ func LoadRepairSettings(getenv func(string) string, rf int) (RepairSettings, err
 	}{
 		{"STORM_META_REPAIR_TICK_MS", &s.Tick}, {"STORM_META_STORE_GRACE_MS", &s.StoreGrace},
 		{"STORM_META_ORPHAN_GRACE_MS", &s.ModelOrphanGrace}, {"STORM_META_DATASET_ORPHAN_GRACE_MS", &s.DatasetOrphanGrace},
-		{"STORM_META_STORE_RPC_MS", &s.RPC},
+		{"STORM_META_STORE_RPC_MS", &s.RPC}, {"STORM_META_REPAIR_BUSY_MS", &s.Busy},
 	} {
 		if n, ok := pos(f.key); ok {
 			*f.dst = time.Duration(n) * time.Millisecond
@@ -379,9 +382,9 @@ type Repairer struct {
 }
 
 type RepairReport struct {
-	Reachable, UnderReplicated, Repaired, PullsFailed, Lost, Deleted, Surplus, InFlight int
-	Graced                                                                              bool
-	Err                                                                                 error
+	Reachable, UnderReplicated, Repaired, PullsFailed, Lost, Deleted, Surplus, InFlight, Pending int
+	Graced                                                                                       bool
+	Err                                                                                          error
 }
 
 func (rp *Repairer) log() *slog.Logger {
@@ -393,11 +396,11 @@ func (rp *Repairer) log() *slog.Logger {
 
 func (rp *Repairer) Run(ctx context.Context) {
 	for {
-		rp.Tick(ctx)
+		rep := rp.Tick(ctx)
 		select {
 		case <-ctx.Done():
 			return
-		case <-rp.Clock.After(rp.Cfg.Tick):
+		case <-rp.Clock.After(NextWait(rep, rp.Cfg)):
 		}
 	}
 }
@@ -499,6 +502,7 @@ func (rp *Repairer) Tick(ctx context.Context) RepairReport {
 	if len(actions) > rp.Cfg.Parallel {
 		actions = actions[:rp.Cfg.Parallel] // el resto, en el siguiente tick
 	}
+	rep.Pending = len(plan.Actions) - len(actions)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	for _, a := range actions {
@@ -574,4 +578,15 @@ func (rp *Repairer) repair(ctx context.Context, a RepairAction) (registered bool
 	}
 	rp.log().Info("blob_repaired", "event", "blob_repaired", "key", a.Ref.Key, "from", a.Source, "copied", copied, "replicas", next)
 	return true, pullsFailed
+}
+
+// NextWait decide la pausa hasta el siguiente tick. Si el último tick AVANZÓ (reparó algo) y quedó
+// trabajo por el tope Parallel, se reintenta pronto (Busy): sin ello el reparador solo repara
+// Parallel blobs cada Tick y la ventana de vulnerabilidad crece con el backlog. Sin avance
+// (pulls fallando, no es líder) se espera el Tick normal, para no girar en caliente.
+func NextWait(rep RepairReport, cfg RepairSettings) time.Duration {
+	if rep.Err == nil && rep.Repaired > 0 && rep.Pending > 0 && cfg.Busy > 0 {
+		return cfg.Busy
+	}
+	return cfg.Tick
 }

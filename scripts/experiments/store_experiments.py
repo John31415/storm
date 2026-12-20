@@ -22,6 +22,7 @@ OUT = "experiments/fase2/store"
 
 
 def save(name, data):
+    name = name + os.environ.get("STORM_EXP_TAG", "")  # p.ej. STORM_EXP_TAG=-post para la serie tras el parche 0012
     os.makedirs(OUT, exist_ok=True)
     p = f"{OUT}/{name}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
     json.dump(data, open(p, "w"), indent=1, default=str)

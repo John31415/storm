@@ -111,3 +111,48 @@ reparador); `max_attempts` agotado por fallos de subida.
 - **Se falsa** si algún T > 10,0 s o algún intervalo > 2,0 s. Si el modo rápido causara carga excesiva
   se vería como `repair_scan` a ~5 por segundo en el log del líder durante la ráfaga (esperado, acotado
   por `Parallel`); no se predice efecto en lecturas (siguen al 100 %).
+
+
+---
+
+# Resultados (20 dic 2026)
+
+Las predicciones de arriba se fijaron en el commit `a241a2c`, antes de medir. Las series se conservan todas en `experiments/fase2/store/` (JSON crudo y logs). «post» = tras el cambio del reparador descrito en la adenda (`NextWait` + orden por riesgo). Campaña: un clúster limpio por escenario, 5 nodos en un solo host, `docker kill` / `kill -9`.
+
+## Cuadro de predicciones
+
+| ID | Predicción | Observado | Veredicto |
+|---|---|---|---|
+| R0 | 3 réplicas = físicas; 35 MB en 1–8 s; 123 MB en 2–20 s (falsa si ≥ 60 s); lectura desde un nodo sin copia | 3 = 3 siempre (8/8); 35 MB: 0,98–1,13 s; 123 MB: 1,74–1,87 s; lectura OK; job con 3 réplicas legibles desde los 5 nodos | **Cumple** lo esencial. Los tiempos quedaron **por debajo** del rango (0,98 s < 1,0 s; 1,7 s < 2 s): estimación pesimista |
+| R1 | Reparado en 6,0–8,8 s (mediana 7,2); registro intacto a 3 s; lecturas 100 %; excedente sin borrar | 1.ª serie: 6,29 / 6,29 / 6,29 / 9,39 / 11,04. 2.ª: 7,73 / 7,72 / 7,31 / 9,57 / 11,82. Lecturas 100 %, registro intacto a 3 s, 4 copias tras revivir, 0 borrados | **Parcial.** Cumple lo de seguridad; el tiempo se rompe con el backlog (ver hallazgo) |
+| R2 | Reparado en 6,2–9,2 s; job nuevo en los 3 nodos vivos | 1.ª serie: mediana **10,17 s** (7,70–14,12). 2.ª: 7,41 / 8,41 / 7,20 / 7,21 / **15,39**. Lecturas 100 %; job nuevo en los 3 vivos (10/10) | **Falla en tiempo** (primera serie); cumple en seguridad |
+| R3 | 6–12 s (con líder caído +0,5–2 s) | 8,70–11,64 s (mediana 9,08), líder caído en 3/3; lecturas 100 %; job nuevo en los 3 vivos (3/3) | **Cumple** |
+| R4 | 6–12 s | 7,03–10,52 s; lecturas 100 %; job nuevo en los 3 vivos (3/3) | **Cumple** |
+| R5 | 0 `blob_repaired`; registro intacto; vuelta ≤ 6 s; control positivo | 0 reparaciones; intacto 5/5; vuelta 2,5–3,1 s; 1 `store_unreachable` + 1 `store_reachable` por run | **Cumple**, con control positivo |
+| R6 | 0→3→0 copias; desaparece a los 30,0–32,6 s; 3 `orphan_deleted` con `job_unknown` | 0→3→0 (3/3); 30,51–31,40 s; 3 eventos, `job_unknown` | **Cumple**, con control positivo |
+| R6b | Se conserva con el job `RUNNING` a los 38 s; tras `SUCCEEDED` se borra ≤ 3 s con `job_terminal` | Evaluable; conservado en 3 nodos; borrado a 1,73 s, `job_terminal` | **Cumple** (n=1) |
+| R7 | Lectura OK; `.corrupt-*`; el `store` de la víctima recupera el blob ≤ 4,5 s | Lectura OK 5/5; `.corrupt-*` 5/5; «presente de nuevo» solo en **3/5** (0,51–1,65 s) | **Parcial, mal formulada:** en 2/5 el reparador copió a **otro** nodo |
+| R7b (post-hoc) | Registro con 3 réplicas = copias físicas íntegras ≤ 4,5 s | 2,37–3,65 s; físicas = registro 5/5; la víctima siguió en el registro 2/5 | **Cumple** |
+
+## Hallazgo: el tiempo de reparación dependía del backlog
+
+Los eventos `blob_repaired` salían **en pares separados por ≈ 2,04 s** (p. ej. 7408 y 7415 | 9452 y 9460 | 11499 y 11506 ms): el tope `Parallel`=2 por tick de 2 s. Con 10 blobs registrados el modelo actual (el más reciente en el plan) se reparaba en el penúltimo tick; con 14, en el quinto (15,39 s). Mis predicciones describían un artefacto en riesgo y no contaban el backlog que el propio arnés acumula. No fue un fallo de seguridad. Cuando el trabajo cabía en un tick, T estaba en 7,2–8,4 s, dentro de lo predicho.
+
+**Cambio posterior a la medida** (adenda): si un tick reparó algo y queda trabajo, el siguiente va a los 200 ms; orden por riesgo. Predicciones R1'/R2' escritas **antes** de repetir (commit `e8856d7`).
+
+| | Predicción R1'/R2' | Observado (n=5 por escenario) | Veredicto |
+|---|---|---|---|
+| P-a | T del modelo actual en 7,0–10,0 s en todas las iteraciones (mediana 7,6 s) | R1: 7,10–8,13 (mediana 7,52). R2: 6,47–8,12 (mediana 7,50). Con 10 y 14 blobs: 7,52 s y 6,47 s (antes 11,82 y 15,39) | **Cumple** la cota superior y la independencia del backlog; **falla la cota inferior** en una iteración (6,47 < 7,0) |
+| P-b | Primer a último `blob_repaired` ≤ 2,0 s | máximo 0,985 s (9 reparaciones). Antes: 6,15 s | **Cumple** |
+| P-c | Con un tick de trabajo, T no empeora (7,2–8,4 s) | 7,10 / 7,72 (R1), 7,89 / 7,49 (R2) | **Cumple salvo 7,10 s** (0,1 s bajo la cota) |
+
+**Regresión tras el cambio** (R0, R3–R7b repetidos, `-post`): R0 igual; R3: 7,94–8,52 s (mediana 8,21) con el líder caído en 1/3; R4: 7,13–7,68 s; R5: 0 reparaciones, vuelta 2,5–3,1 s; R6: 30,49–32,00 s (3 eventos `job_unknown`, 0→3→0); R6b: evaluable, borrado a 0,25 s; R7b: 2,47–3,62 s, víctima en el registro 5/5. Lecturas 100 % y job nuevo en exactamente los nodos vivos en todos los escenarios.
+
+## Incertidumbre restante y límites
+
+- n = 3–5 por escenario; un solo host con red Docker local; `kill -9` y `docker kill` no son pérdida de paquetes ni partición (F4–F6 sobre `store`: Bloque 6).
+- Resolución: sondeo del registro cada 0,2 s (≈ 0,3 s con la petición); `holders()` tarda ≈ 1,3 s (R7b/R0); `docker kill` acotado entre `a` y `b` (≈ 0,5 s).
+- La carga del reparador en modo rápido (`Busy`=200 ms) no se midió bajo F16 ni con cientos de blobs; el tope es por número de copias, no por bytes.
+- En la 1.ª serie de R1 tres valores salieron iguales al milisegundo (6,289 s). **No lo he explicado**; no cambia ninguna conclusión.
+- R7 original quedó mal formulado y se conserva así; R7b es post-hoc.
+- Tres fallos simultáneos de `store`, la corrupción de un blob que nadie lee, la recolección de excedentes y la partición de red no se han probado.

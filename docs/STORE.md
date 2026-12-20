@@ -247,3 +247,19 @@ Se escribirán con números antes de ejecutar, sin ajustarlas después. Afirmaci
 - **Bundle incompleto** (sin `go.mod`, `internal/raft` casi vacío): necesito `go.mod` y la lista de `internal/raft/` para no suponer firmas.
 - **Plazo (22 dic, 3 días):** el paso 6 depende de un clúster que ejecutas tú. Si el tiempo aprieta, recortables en orden: scrub, tope de bytes por ciclo, `surplus`. **No recortables:** D1, D2, I1–I5, I7, el control positivo de huérfanos y las predicciones previas.
 - **Deudas heredadas que este bloque no cierra:** snapshots de `meta` (el log crece más con `set_replicas`), `api` Python sin integración (Bloque 5), consulta al profesor sobre subir datasets a `store`.
+
+
+---
+
+# Estado final del Bloque 4 (20 dic 2026)
+
+Este apartado completa el borrador. Donde discrepe del texto anterior, **manda este apartado**.
+
+- **D1–D8:** aprobadas «todo como recomiendas». **D6 (alinear `internal/proto/proto.go`) NO se ejecutó**: sigue siendo deuda (el agente y `meta` siguen usando tipos propios).
+- **Cabecera de 83 bytes** en cada fichero de blob (corrige §7 del borrador, que proponía recalcular el checksum con una caché).
+- **`POST /v1/pull/{key...}`** (no `/v1/blobs/{key}/pull`); `DELETE` responde `204`.
+- **Ruta del reparador:** `Tick` → ReadIndex de comprobación de liderazgo → inventario de los 5 `store` → lectura del registro (después del inventario) → `PlanRepair` y `PlanOrphans` → copias con tope `Parallel` → `set_replicas` CAS → borrados con tope. `Run` espera `NextWait`: 200 ms si el último tick reparó algo y queda trabajo; si no, 2 s.
+- **Orden de reparación:** por riesgo (menos copias confirmadas primero). Cambio posterior a la medida (adenda de `EXPERIMENTOS_BLOQUE_4.md`).
+- **Parámetros fijados (§12):** `STORM_STORE_RF`=3, `STORM_STORE_TRANSFER_TIMEOUT_MS`=60000 (el mayor dataset, 123 MB, se sembró en ≈ 1,8 s), `STORM_STORE_UPLOAD_DEADLINE_MS`=30000, `STORM_STORE_RETRY_MS`=500, `STORM_META_MIN_REPLICAS`=3, `STORM_META_REPAIR_TICK_MS`=2000, `STORM_META_STORE_GRACE_MS`=5000, `STORM_META_REPAIR_BUSY_MS`=200, `STORM_META_REPAIR_PARALLEL`=2, `STORM_META_ORPHAN_GRACE_MS`=30000, `STORM_META_DATASET_ORPHAN_GRACE_MS`=600000. Los de `cluster_env.sh` se fijan en los 5 nodos.
+- **Medido:** ventana de vulnerabilidad tras perder una réplica = 6,5–8,1 s (R1/R2 tras el cambio); con 2 nodos incluido el líder, 7,9–8,5 s (R3 tras el cambio).
+- **Fuera del alcance probado:** partición de red con `store`, tres fallos de `store`, excedentes, caché de datasets, scrub.

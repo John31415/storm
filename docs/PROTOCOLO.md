@@ -270,3 +270,48 @@ Verificadas contra `internal/meta/{server,worker_server,errors}.go`. Etiquetas: 
 ### 11.5 Lo que cierra esta enmienda de §9
 
 El punto 1 de §9 (valores de `heartbeat_ms`, `lease_ms`, `max_attempts`, retiro de muertos) queda resuelto: `docs/WORKERS.md` §6. Siguen abiertos el 3 (forma de la escritura en 3 `store`; Bloque 4) y el 5 (consulta al profesor).
+
+---
+
+## 12. Enmiendas del Bloque 4 (20 dic 2026) — **mandan sobre §4.1, §5.5 y §6**
+
+Verificadas contra `internal/store/server.go`, `internal/meta/{server,worker_server,replicas,commands}.go` y el clúster real (`docs/EXPERIMENTOS_BLOQUE_4.md`). Diseño completo: `docs/STORE.md`.
+
+### 12.1 `store` (sustituye a §6)
+
+| Ruta | Rol | Respuesta |
+|---|---|---|
+| `PUT /v1/blobs/{key...}` + `X-Checksum: sha256:<hex>`, cuerpo binario en streaming | ver matriz | `201` creado · `200` ya existía con el mismo checksum · `409 blob_conflict` · `422 checksum_mismatch` · `422 validation_error` (clave inválida o falta `X-Checksum`) · `413 blob_too_large` |
+| `GET /v1/blobs/{key...}` (`HEAD` solo cabeceras) | ver matriz | `200` binario + `X-Checksum` + `Content-Length` · `404 blob_not_found` · `500 blob_corrupt` (el fichero se aparta; la siguiente lectura da 404). El `store` recalcula el hash del cuerpo antes de servirlo |
+| `DELETE /v1/blobs/{key...}` + `X-Checksum` | `node` | `204` · `404` · `409 blob_conflict` si el checksum no coincide |
+| `POST /v1/pull/{key...}` `{"from":"n3","checksum":"sha256:…"}` | `node` | `201`/`200` · `409 blob_conflict` · `422 checksum_mismatch` (el origen sirvió otros bytes: no queda nada) · `502 source_unavailable`. (Go 1.22 no admite sufijo tras `{key...}`) |
+| `GET /v1/inventory[?prefix=]` | `node` | `200 {"node_id","blobs":[{"key","size","checksum","age_ms"}]}`. `age_ms` lo calcula el propio `store` con su reloj |
+
+**Matriz de roles:** `worker` escribe `models/*` y lee `datasets/*` y `models/*`; `client` escribe `datasets/*` y lee `datasets/*` y `models/*`; `node` todo. Otra combinación → `403 forbidden`. Claves: segmentos `[a-z0-9._-]`; los nombres que empiezan por `.tmp-` o `.corrupt-` están reservados. Fichero en disco: cabecera de 83 bytes + cuerpo, publicado con `link(2)`.
+
+### 12.2 `meta`: réplicas (aditivo, v1 intacto)
+
+- `POST /v1/datasets` acepta `replicas: ["n1","n3","n4"]`. Con `blob_key` no vacío exige ≥ `STORM_META_MIN_REPLICAS` (3) ids **distintos** y conocidos → `422 insufficient_replicas` (conteo) o `422 validation_error` (id desconocido o vacío). Sin `blob_key` (registro por ruta) no se exigen, pero el worker no puede entrenarlo. La idempotencia por `id` **no compara `replicas`** (las cambia la reparación).
+- `POST /v1/jobs/{id}/commit`: `artifact.replicas` debe tener ≥3 ids distintos y conocidos → `422 insufficient_replicas`. El recuento lo repite `Apply` (determinista, `MinReplicas` estampado por el proponente); no existe modelo sin ellas.
+- `GET /v1/models` y `GET /v1/models/{id}` exponen `artifact.replicas` (el registro vigente); `GET /v1/datasets[/{id}]` expone `replicas`. **Es la fuente que debe leer el `api`.**
+- `claim`: `dataset` incluye `replicas` (aditivo).
+- Comando interno sin ruta HTTP: `set_replicas{kind: "model"|"dataset", id, expect, replicas}` — compare-and-set sobre el conjunto exacto; igual al destino = éxito idempotente; `expect` desfasado → `409 replicas_conflict`. Lo propone el reparador del líder.
+
+### 12.3 Códigos nuevos (completan §8)
+
+| Código | HTTP | Cuándo |
+|---|---|---|
+| `insufficient_replicas` | 422 | Menos réplicas distintas que `min_replicas` |
+| `replicas_conflict` | 409 | `set_replicas` con `expect` que ya no es el actual |
+| `blob_corrupt` | 500 | El blob en disco no coincide con su checksum |
+| `blob_too_large` | 413 | Supera `STORM_STORE_MAX_BLOB_MB` (512) |
+| `source_unavailable` | 502 | `pull`: el origen no responde o no tiene el blob |
+| `artifact_upload_failed` | (job) | Sin 3 confirmaciones en `STORM_STORE_UPLOAD_DEADLINE_MS` |
+
+### 12.4 Algoritmo del cliente de réplicas (el `api` de Python lo reimplementa en el Bloque 5)
+
+Fuente de verdad: `internal/blobclient/client.go`. **Orden de candidatos:** nodo propio primero; el resto por `sha256(key + "\x00" + node_id)` ascendente (bytes). **Escritura:** lanzar en paralelo los PUT que faltan sobre los primeros candidatos sin confirmar; un fallo pasa al siguiente; agotados, pausa `STORM_STORE_RETRY_MS` y reintento de los fallidos hasta `STORM_STORE_UPLOAD_DEADLINE_MS`; `409` es definitivo; el resultado lista solo las réplicas que confirmaron (`201`/`200`). **Lectura:** primero las réplicas registradas, luego el resto, siempre en ese orden; verificar el SHA-256 mientras se descarga y publicar con rename solo si coincide.
+
+### 12.5 Qué cierra esta enmienda de §9
+
+El punto 3 de §9 (forma de la escritura en 3 `store` y de la promoción/limpieza de huérfanos) queda resuelto: §12.1–§12.4 y `docs/STORE.md`. Sigue abierto el 2 (lectura de `meta` para inferencia; Bloque 5) y el 5 (consulta al profesor).

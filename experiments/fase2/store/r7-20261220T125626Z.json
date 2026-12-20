@@ -1,0 +1,72 @@
+[
+ {
+  "job": "013caea8-f765-4e8d-853b-7406ad1a5f5f",
+  "victim": "n1",
+  "read_ok": true,
+  "corrupt_files": [
+   ".corrupt-1797771280456645674"
+  ],
+  "read_to_present_s": null,
+  "reps": [
+   "n4",
+   "n3",
+   "n2"
+  ]
+ },
+ {
+  "job": "ee1ea379-2d76-4bad-9d83-125de79cf8cd",
+  "victim": "n1",
+  "read_ok": true,
+  "corrupt_files": [
+   ".corrupt-1797771326828397576"
+  ],
+  "read_to_present_s": null,
+  "reps": [
+   "n5",
+   "n4",
+   "n2"
+  ]
+ },
+ {
+  "job": "fd13a654-fe57-412f-81de-06495f9840ef",
+  "victim": "n1",
+  "read_ok": true,
+  "corrupt_files": [
+   ".corrupt-1797771372828331924"
+  ],
+  "read_to_present_s": 1.65,
+  "reps": [
+   "n4",
+   "n5",
+   "n1"
+  ]
+ },
+ {
+  "job": "63d42822-3b8d-4893-9803-8c44d929a8a1",
+  "victim": "n1",
+  "read_ok": true,
+  "corrupt_files": [
+   ".corrupt-1797771380111731384"
+  ],
+  "read_to_present_s": 0.506,
+  "reps": [
+   "n4",
+   "n2",
+   "n1"
+  ]
+ },
+ {
+  "job": "065e600a-8cc2-4063-bf61-6732b95b202f",
+  "victim": "n1",
+  "read_ok": true,
+  "corrupt_files": [
+   ".corrupt-1797771385660006831"
+  ],
+  "read_to_present_s": 1.033,
+  "reps": [
+   "n4",
+   "n3",
+   "n1"
+  ]
+ }
+]

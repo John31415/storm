@@ -1,0 +1,20 @@
+######## r0 (08:39:01)
+== 5 workers ALIVE en 0.0s
+== resumen R0 (pred: 3 réplicas = físicas; 35 MB 1–8 s; 123 MB 2–20 s, falsa si ≥ 60 s; lectura desde nodo sin copia OK)
+   ag-news: siembra 0.98s registro=['n1', 'n4', 'n2'] físicas=['n1', 'n2', 'n4'] get(n3)=True 1.05s
+   digit-recognizer: siembra 1.83s registro=['n1', 'n4', 'n3'] físicas=['n1', 'n3', 'n4'] get(n2)=True 2.15s
+   job: SUCCEEDED modelos=1 registro=['n1', 'n2', 'n3'] físicas=['n1', 'n2', 'n3'] lecturas_ok=5/5
+   ag-news: siembra 1.13s registro=['n1', 'n4', 'n3'] físicas=['n1', 'n3', 'n4'] get(n2)=True 1.1s
+   digit-recognizer: siembra 1.87s registro=['n1', 'n2', 'n4'] físicas=['n1', 'n2', 'n4'] get(n3)=True 2.18s
+   job: SUCCEEDED modelos=1 registro=['n1', 'n3', 'n4'] físicas=['n1', 'n3', 'n4'] lecturas_ok=5/5
+== datos crudos: experiments/fase2/store/r0-20261220T123957Z.json
+######## r1 (08:39:57)
+== 5 workers ALIVE en 0.0s
+== resumen R1 (pred: reparado 6,0–8,8 s mediana 7,2; registro intacto a +3 s; lecturas 100 %; excedente tras revivir, 0 borrados)
+   kill→reparado: n=5 mediana=6.29s mín=6.29 máx=11.04
+   n2 registro@3s=True →['n1', 'n3', 'n5'] físicas=registro:True lecturas=10/10 tras revivir físicas=4 borrados_clave=0
+   n3 registro@3s=True →['n1', 'n4', 'n2'] físicas=registro:True lecturas=10/10 tras revivir físicas=4 borrados_clave=0
+   n3 registro@3s=True →['n1', 'n5', 'n2'] físicas=registro:True lecturas=10/10 tras revivir físicas=4 borrados_clave=0
+   n2 registro@3s=True →['n1', 'n5', 'n3'] físicas=registro:True lecturas=14/14 tras revivir físicas=4 borrados_clave=0
+   n3 registro@3s=True →['n1', 'n4', 'n2'] físicas=registro:True lecturas=16/16 tras revivir físicas=4 borrados_clave=0
+== datos crudos: experiments/fase2/store/r1-20261220T124237Z.json

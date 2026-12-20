@@ -1,0 +1,222 @@
+[
+ {
+  "job": "5559e7f3-a622-491a-802e-467c44cb99c1",
+  "victim": "n2",
+  "reps_before": [
+   "n1",
+   "n2",
+   "n3"
+  ],
+  "reg_at_3s": [
+   "n1",
+   "n2",
+   "n3"
+  ],
+  "reps_after": [
+   "n1",
+   "n3",
+   "n5"
+  ],
+  "kill_to_repaired_s": 6.289,
+  "physical_after_repair": [
+   "n1",
+   "n3",
+   "n5"
+  ],
+  "unreachable": [
+   "n2"
+  ],
+  "reads": {
+   "ok": 10,
+   "total": 10
+  },
+  "physical_after_revive": [
+   "n1",
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "events": {
+   "store_unreachable": 1,
+   "blob_repaired": 2,
+   "store_reachable": 1
+  },
+  "orphan_deleted_for_key": []
+ },
+ {
+  "job": "a081e04c-db12-4b3d-9ac6-1bee478ea4ae",
+  "victim": "n3",
+  "reps_before": [
+   "n1",
+   "n3",
+   "n4"
+  ],
+  "reg_at_3s": [
+   "n1",
+   "n3",
+   "n4"
+  ],
+  "reps_after": [
+   "n1",
+   "n4",
+   "n2"
+  ],
+  "kill_to_repaired_s": 6.288,
+  "physical_after_repair": [
+   "n1",
+   "n2",
+   "n4"
+  ],
+  "unreachable": [
+   "n3"
+  ],
+  "reads": {
+   "ok": 10,
+   "total": 10
+  },
+  "physical_after_revive": [
+   "n1",
+   "n2",
+   "n3",
+   "n4"
+  ],
+  "events": {
+   "store_unreachable": 1,
+   "blob_repaired": 4,
+   "store_reachable": 1
+  },
+  "orphan_deleted_for_key": []
+ },
+ {
+  "job": "c275a74f-0ece-49eb-82f5-1baa69e1dfc5",
+  "victim": "n3",
+  "reps_before": [
+   "n1",
+   "n3",
+   "n5"
+  ],
+  "reg_at_3s": [
+   "n1",
+   "n3",
+   "n5"
+  ],
+  "reps_after": [
+   "n1",
+   "n5",
+   "n2"
+  ],
+  "kill_to_repaired_s": 6.289,
+  "physical_after_repair": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "unreachable": [
+   "n3"
+  ],
+  "reads": {
+   "ok": 10,
+   "total": 10
+  },
+  "physical_after_revive": [
+   "n1",
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "events": {
+   "store_unreachable": 1,
+   "blob_repaired": 2,
+   "store_reachable": 1
+  },
+  "orphan_deleted_for_key": []
+ },
+ {
+  "job": "4a761077-873c-4f8c-8ef1-aa2549204946",
+  "victim": "n2",
+  "reps_before": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "reg_at_3s": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "reps_after": [
+   "n1",
+   "n5",
+   "n3"
+  ],
+  "kill_to_repaired_s": 9.385,
+  "physical_after_repair": [
+   "n1",
+   "n3",
+   "n5"
+  ],
+  "unreachable": [
+   "n2"
+  ],
+  "reads": {
+   "ok": 14,
+   "total": 14
+  },
+  "physical_after_revive": [
+   "n1",
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "events": {
+   "store_unreachable": 1,
+   "blob_repaired": 6,
+   "store_reachable": 1
+  },
+  "orphan_deleted_for_key": []
+ },
+ {
+  "job": "70d16387-d0e8-45b8-a45e-0601a8339bf0",
+  "victim": "n3",
+  "reps_before": [
+   "n1",
+   "n3",
+   "n4"
+  ],
+  "reg_at_3s": [
+   "n1",
+   "n3",
+   "n4"
+  ],
+  "reps_after": [
+   "n1",
+   "n4",
+   "n2"
+  ],
+  "kill_to_repaired_s": 11.035,
+  "physical_after_repair": [
+   "n1",
+   "n2",
+   "n4"
+  ],
+  "unreachable": [
+   "n3"
+  ],
+  "reads": {
+   "ok": 16,
+   "total": 16
+  },
+  "physical_after_revive": [
+   "n1",
+   "n2",
+   "n3",
+   "n4"
+  ],
+  "events": {
+   "store_unreachable": 1,
+   "blob_repaired": 8,
+   "store_reachable": 1
+  },
+  "orphan_deleted_for_key": []
+ }
+]

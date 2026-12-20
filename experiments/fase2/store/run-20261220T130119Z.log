@@ -1,0 +1,43 @@
+######## r6 (09:01:19)
+== 5 workers ALIVE en 0.0s
+== resumen R6 (pred: 0→3→0 copias; desaparece a los 30,0–32,6 s; 3 eventos orphan_deleted razón job_unknown)
+   put→desaparece: n=3 mediana=30.77s mín=30.51 máx=31.40
+   copias 0→3→0 eventos=3 razones=['job_unknown']
+   copias 0→3→0 eventos=3 razones=['job_unknown']
+   copias 0→3→0 eventos=3 razones=['job_unknown']
+== datos crudos: experiments/fase2/store/r6-20261220T130321Z.json
+######## r6b (09:03:21)
+== 5 workers ALIVE en 0.0s
+== resumen R6b (pred: se conserva mientras RUNNING a los 38 s; tras SUCCEEDED se borra ≤ 3 s, razón job_terminal)
+   estado a 38 s=RUNNING presente=['n1', 'n3', 'n5'] (evaluable) final=SUCCEEDED terminal→borrado=1.728s razones=['job_terminal']
+== datos crudos: experiments/fase2/store/r6b-20261220T130437Z.json
+######## r7b (09:04:37)
+== 5 workers ALIVE en 0.0s
+== resumen R7b (post-hoc; pred: registro de 3 réplicas = copias físicas íntegras ≤ 4,5 s tras la lectura; resolución ≈ 1,5 s)
+   lectura→sano: n=5 mediana=3.52s mín=2.37 máx=3.65
+   n1 lectura_ok=True registro=['n3', 'n4', 'n2'] físicas=['n2', 'n3', 'n4'] víctima_en_registro=False
+   n1 lectura_ok=True registro=['n3', 'n2', 'n5'] físicas=['n2', 'n3', 'n5'] víctima_en_registro=False
+   n1 lectura_ok=True registro=['n3', 'n4', 'n5'] físicas=['n3', 'n4', 'n5'] víctima_en_registro=False
+   n1 lectura_ok=True registro=['n3', 'n5', 'n1'] físicas=['n1', 'n3', 'n5'] víctima_en_registro=True
+   n1 lectura_ok=True registro=['n1', 'n5', 'n3'] físicas=['n1', 'n3', 'n5'] víctima_en_registro=True
+== datos crudos: experiments/fase2/store/r7b-20261220T130541Z.json
+######## r1 (09:05:41)
+== 5 workers ALIVE en 0.0s
+== resumen R1 (pred: reparado 6,0–8,8 s mediana 7,2; registro intacto a +3 s; lecturas 100 %; excedente tras revivir, 0 borrados)
+   kill→reparado: n=5 mediana=7.73s mín=7.31 máx=11.82
+   n4 registro@3s=True →['n1', 'n5', 'n3'] físicas=registro:True lecturas=12/12 tras revivir físicas=4 borrados_clave=0
+   n3 registro@3s=True →['n1', 'n4', 'n5'] físicas=registro:True lecturas=12/12 tras revivir físicas=4 borrados_clave=0
+   n2 registro@3s=True →['n1', 'n5', 'n3'] físicas=registro:True lecturas=11/11 tras revivir físicas=4 borrados_clave=0
+   n5 registro@3s=True →['n1', 'n3', 'n4'] físicas=registro:True lecturas=14/14 tras revivir físicas=4 borrados_clave=0
+   n3 registro@3s=True →['n1', 'n4', 'n2'] físicas=registro:True lecturas=17/17 tras revivir físicas=4 borrados_clave=0
+== datos crudos: experiments/fase2/store/r1-20261220T130823Z.json
+######## r2 (09:08:23)
+== 5 workers ALIVE en 0.0s
+== resumen procs (pred: reparado 6,2–9,2 s (mediana 7,5); lecturas 100 %; job nuevo SUCCEEDED en exactamente los 3 nodos vivos)
+   desde a (cota superior): n=5 mediana=7.41s mín=7.20 máx=15.39 | desde b (inferior): n=5 mediana=7.40s mín=7.20 máx=15.38
+   caídos nodos=[] stores=[1, 3] líder_caído=False →['n4', 'n5', 'n2'] lecturas=10/10 job2=SUCCEEDED réplicas=['n5', 'n2', 'n4'] == vivos:True (envío esperó 0.0s)
+   caídos nodos=[] stores=[1, 4] líder_caído=False →['n2', 'n3', 'n5'] lecturas=12/12 job2=SUCCEEDED réplicas=['n3', 'n5', 'n2'] == vivos:True (envío esperó 0.0s)
+   caídos nodos=[] stores=[1, 4] líder_caído=False →['n2', 'n3', 'n5'] lecturas=10/10 job2=SUCCEEDED réplicas=['n2', 'n3', 'n5'] == vivos:True (envío esperó 0.0s)
+   caídos nodos=[] stores=[1, 4] líder_caído=False →['n3', 'n2', 'n5'] lecturas=10/10 job2=SUCCEEDED réplicas=['n3', 'n5', 'n2'] == vivos:True (envío esperó 0.0s)
+   caídos nodos=[] stores=[1, 2] líder_caído=False →['n3', 'n5', 'n4'] lecturas=20/20 job2=SUCCEEDED réplicas=['n5', 'n3', 'n4'] == vivos:True (envío esperó 0.0s)
+== datos crudos: experiments/fase2/store/r2-20261220T131048Z.json

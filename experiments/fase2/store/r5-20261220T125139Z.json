@@ -1,0 +1,97 @@
+[
+ {
+  "job": "7e97b3bf-4e2b-473b-9fc3-9ed52e576273",
+  "victim": "n2",
+  "reps_before": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "reps_after": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "back_after_kill_s": 3.113,
+  "events": {
+   "store_unreachable": 1,
+   "store_reachable": 1
+  }
+ },
+ {
+  "job": "1541cb64-d8dd-4c9e-bdbe-ff01eed45a42",
+  "victim": "n4",
+  "reps_before": [
+   "n1",
+   "n4",
+   "n5"
+  ],
+  "reps_after": [
+   "n1",
+   "n4",
+   "n5"
+  ],
+  "back_after_kill_s": 3.115,
+  "events": {
+   "store_unreachable": 1,
+   "store_reachable": 1
+  }
+ },
+ {
+  "job": "ab80dd74-5b60-4779-9c82-491df334b983",
+  "victim": "n5",
+  "reps_before": [
+   "n1",
+   "n5",
+   "n4"
+  ],
+  "reps_after": [
+   "n1",
+   "n5",
+   "n4"
+  ],
+  "back_after_kill_s": 3.101,
+  "events": {
+   "store_unreachable": 1,
+   "store_reachable": 1
+  }
+ },
+ {
+  "job": "19d47968-41c2-4400-a526-2766c129645d",
+  "victim": "n2",
+  "reps_before": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "reps_after": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "back_after_kill_s": 3.125,
+  "events": {
+   "store_unreachable": 1,
+   "store_reachable": 1
+  }
+ },
+ {
+  "job": "d893209d-519b-45f5-89f0-a812a63b8daa",
+  "victim": "n3",
+  "reps_before": [
+   "n1",
+   "n3",
+   "n4"
+  ],
+  "reps_after": [
+   "n1",
+   "n3",
+   "n4"
+  ],
+  "back_after_kill_s": 2.54,
+  "events": {
+   "store_unreachable": 1,
+   "store_reachable": 1
+  }
+ }
+]

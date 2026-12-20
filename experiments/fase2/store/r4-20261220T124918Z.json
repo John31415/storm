@@ -1,0 +1,128 @@
+[
+ {
+  "job": "b71212a5-e172-474a-90fa-2d271e04ed62",
+  "mode": "mixed",
+  "leader": "n1",
+  "leader_killed": true,
+  "killed_nodes": [
+   1
+  ],
+  "killed_stores": [
+   5
+  ],
+  "reps_before": [
+   "n1",
+   "n5",
+   "n3"
+  ],
+  "reps_after": [
+   "n3",
+   "n4",
+   "n2"
+  ],
+  "from_a_s": 7.978,
+  "from_b_s": 7.501,
+  "reads": {
+   "ok": 22,
+   "total": 22
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.5,
+  "job2_replicas": [
+   "n2",
+   "n3",
+   "n4"
+  ],
+  "live": [
+   "n2",
+   "n3",
+   "n4"
+  ],
+  "job2_on_exactly_live": true
+ },
+ {
+  "job": "4c473423-7c5a-4d0c-8bf7-967d56fde254",
+  "mode": "mixed",
+  "leader": "n2",
+  "leader_killed": false,
+  "killed_nodes": [
+   1
+  ],
+  "killed_stores": [
+   5
+  ],
+  "reps_before": [
+   "n1",
+   "n5",
+   "n3"
+  ],
+  "reps_after": [
+   "n3",
+   "n4",
+   "n2"
+  ],
+  "from_a_s": 7.032,
+  "from_b_s": 6.566,
+  "reads": {
+   "ok": 16,
+   "total": 16
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n2",
+   "n3",
+   "n4"
+  ],
+  "live": [
+   "n2",
+   "n3",
+   "n4"
+  ],
+  "job2_on_exactly_live": true
+ },
+ {
+  "job": "c73373ba-2de7-41dc-8d88-8e0c53292543",
+  "mode": "mixed",
+  "leader": "n2",
+  "leader_killed": false,
+  "killed_nodes": [
+   1
+  ],
+  "killed_stores": [
+   3
+  ],
+  "reps_before": [
+   "n1",
+   "n3",
+   "n5"
+  ],
+  "reps_after": [
+   "n5",
+   "n4",
+   "n2"
+  ],
+  "from_a_s": 10.524,
+  "from_b_s": 10.078,
+  "reads": {
+   "ok": 15,
+   "total": 15
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n2",
+   "n4",
+   "n5"
+  ],
+  "live": [
+   "n2",
+   "n4",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ }
+]

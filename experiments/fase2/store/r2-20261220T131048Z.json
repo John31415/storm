@@ -1,0 +1,277 @@
+[
+ {
+  "iteration": 0,
+  "registered_blobs": 2,
+  "events_ms_from_a_minus_1s": {
+   "store_unreachable": [
+    2301,
+    2301
+   ],
+   "blob_repaired": [
+    8387,
+    8399
+   ]
+  },
+  "job": "8225ddd4-3e64-48eb-9942-7d58133fb6d1",
+  "mode": "procs",
+  "leader": "n1",
+  "leader_killed": false,
+  "killed_nodes": [],
+  "killed_stores": [
+   1,
+   3
+  ],
+  "reps_before": [
+   "n1",
+   "n3",
+   "n4"
+  ],
+  "reps_after": [
+   "n4",
+   "n5",
+   "n2"
+  ],
+  "from_a_s": 7.405,
+  "from_b_s": 7.402,
+  "reads": {
+   "ok": 10,
+   "total": 10
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n5",
+   "n2",
+   "n4"
+  ],
+  "live": [
+   "n2",
+   "n4",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ },
+ {
+  "iteration": 1,
+  "registered_blobs": 5,
+  "events_ms_from_a_minus_1s": {
+   "store_unreachable": [
+    1230,
+    1231
+   ],
+   "blob_repaired": [
+    7271,
+    7294,
+    9327,
+    9351
+   ]
+  },
+  "job": "dd740edf-e467-4dd2-969f-941a24a1f733",
+  "mode": "procs",
+  "leader": "n1",
+  "leader_killed": false,
+  "killed_nodes": [],
+  "killed_stores": [
+   1,
+   4
+  ],
+  "reps_before": [
+   "n1",
+   "n4",
+   "n2"
+  ],
+  "reps_after": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "from_a_s": 8.413,
+  "from_b_s": 8.404,
+  "reads": {
+   "ok": 12,
+   "total": 12
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n3",
+   "n5",
+   "n2"
+  ],
+  "live": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ },
+ {
+  "iteration": 2,
+  "registered_blobs": 8,
+  "events_ms_from_a_minus_1s": {
+   "store_unreachable": [
+    1987,
+    1988
+   ],
+   "blob_repaired": [
+    8073,
+    8084
+   ]
+  },
+  "job": "f2a2cc54-c2a5-4f7c-a17a-f4582ef3d168",
+  "mode": "procs",
+  "leader": "n1",
+  "leader_killed": false,
+  "killed_nodes": [],
+  "killed_stores": [
+   1,
+   4
+  ],
+  "reps_before": [
+   "n1",
+   "n4",
+   "n2"
+  ],
+  "reps_after": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "from_a_s": 7.201,
+  "from_b_s": 7.198,
+  "reads": {
+   "ok": 10,
+   "total": 10
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "live": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ },
+ {
+  "iteration": 3,
+  "registered_blobs": 11,
+  "events_ms_from_a_minus_1s": {
+   "store_unreachable": [
+    2066,
+    2067
+   ],
+   "blob_repaired": [
+    8157,
+    8164
+   ]
+  },
+  "job": "60088540-92f0-4009-b28a-10f1d4cf8e19",
+  "mode": "procs",
+  "leader": "n1",
+  "leader_killed": false,
+  "killed_nodes": [],
+  "killed_stores": [
+   1,
+   4
+  ],
+  "reps_before": [
+   "n1",
+   "n4",
+   "n3"
+  ],
+  "reps_after": [
+   "n3",
+   "n2",
+   "n5"
+  ],
+  "from_a_s": 7.21,
+  "from_b_s": 7.2,
+  "reads": {
+   "ok": 10,
+   "total": 10
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n3",
+   "n5",
+   "n2"
+  ],
+  "live": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ },
+ {
+  "iteration": 4,
+  "registered_blobs": 14,
+  "events_ms_from_a_minus_1s": {
+   "store_unreachable": [
+    1993,
+    1994
+   ],
+   "blob_repaired": [
+    8042,
+    8049,
+    10089,
+    10096,
+    12122,
+    12141,
+    14169,
+    14187,
+    16223,
+    16247
+   ]
+  },
+  "job": "8ab3bf1e-52b6-4ab1-ada3-24d610cabd7e",
+  "mode": "procs",
+  "leader": "n1",
+  "leader_killed": false,
+  "killed_nodes": [],
+  "killed_stores": [
+   1,
+   2
+  ],
+  "reps_before": [
+   "n1",
+   "n2",
+   "n3"
+  ],
+  "reps_after": [
+   "n3",
+   "n5",
+   "n4"
+  ],
+  "from_a_s": 15.386,
+  "from_b_s": 15.384,
+  "reads": {
+   "ok": 20,
+   "total": 20
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n5",
+   "n3",
+   "n4"
+  ],
+  "live": [
+   "n3",
+   "n4",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ }
+]

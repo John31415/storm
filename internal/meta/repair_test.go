@@ -325,12 +325,15 @@ func (f *fakeStores) Delete(_ context.Context, node, k, sum string) error {
 }
 
 type stateBackend struct {
+	mu      sync.Mutex // Raft serializa los Apply; el backend de pruebas también
 	e       *env
 	readErr error
 	pre     func() // se ejecuta justo antes de la primera propuesta (simula una carrera)
 }
 
 func (b *stateBackend) Propose(_ context.Context, data []byte) (any, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if b.pre != nil {
 		h := b.pre
 		b.pre = nil
@@ -340,6 +343,8 @@ func (b *stateBackend) Propose(_ context.Context, data []byte) (any, error) {
 	return b.e.s.Apply(b.e.idx, data), nil
 }
 func (b *stateBackend) Read(_ context.Context, fn func()) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if b.readErr != nil {
 		return b.readErr
 	}

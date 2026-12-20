@@ -5,7 +5,7 @@ Registra un dataset en `meta`, envía un job y espera a SUCCEEDED, hablando con 
 los puertos publicados (9001..9005 -> 7001). Los tokens se leen del propio contenedor.
 Salida corta: no pega JSON enormes.
 """
-import json, os, subprocess, sys, time, urllib.request, urllib.error, uuid, hashlib
+import json, os, subprocess, sys, time, urllib.request, urllib.error, uuid
 
 NODES = [1, 2, 3, 4, 5]
 CONT = lambda n: f"storm-n{n}-1"          # nombre que crea cluster_up.sh
@@ -65,22 +65,21 @@ def main():
     rel, params = DATASETS[algo]
     TOK = token()
 
-    # el dataset debe existir DENTRO del contenedor (volumen)
-    t = sh("docker", "exec", CONT(1), "sh", "-c", f"test -f /data/datasets/{rel} && stat -c %s /data/datasets/{rel}")
+    # el dataset se siembra DESDE el contenedor (montaje de solo lectura en /seed/datasets)
+    t = sh("docker", "exec", CONT(1), "sh", "-c", f"test -f /seed/datasets/{rel}")
     if t.returncode:
-        sys.exit(f"/data/datasets/{rel} no existe en {CONT(1)}: ¿se monta datasets/ en cluster_up.sh?")
-    size = int(t.stdout.strip())
+        sys.exit(f"/seed/datasets/{rel} no existe en {CONT(1)}: ¿se monta datasets/ en cluster_up.sh?")
 
     st, ws = call("GET", "/v1/workers")
     alive = [w["hostname"] for w in (ws or []) if w.get("status") == "ALIVE"] if st == 200 else []
     print(f"== workers: http {st}, ALIVE={sorted(alive)}")
 
     ds = str(uuid.uuid4())
-    body = {"id": ds, "name": f"smoke-{ds[:8]}", "path": rel, "format": rel.rsplit('.', 1)[1],
-            "size_bytes": size, "checksum": "sha256:" + hashlib.sha256(rel.encode()).hexdigest(), "blob_key": f"datasets/{ds}/data"}
-    st, r = call("POST", "/v1/datasets", body)
-    print(f"== dataset: http {st} {'' if st < 300 else r}")
-    if st >= 300: sys.exit(1)
+    t0s = time.time()
+    r = sh("docker", "exec", CONT(1), "storm-blobctl", "seed-dataset", "-id", ds, "-name", f"smoke-{ds[:8]}",
+           "-file", f"/seed/datasets/{rel}", "-format", rel.rsplit('.', 1)[1], "-path", rel)
+    print(f"== dataset sembrado en {time.time()-t0s:.1f}s: {(r.stdout or r.stderr).strip()[:200]}")
+    if r.returncode: sys.exit(1)
 
     job = str(uuid.uuid4())
     st, r = call("POST", "/v1/jobs", {"id": job, "dataset_id": ds, "algorithm": algo, "params": params})
@@ -100,10 +99,17 @@ def main():
     if j:
         print(f"== tiempos: created={j.get('created_at')} started={j.get('started_at')} finished={j.get('finished_at')}")
     print(f"== resumen: status={last[0]} worker={last[1]} attempt={last[2]} metrics={json.dumps((j or {}).get('metrics'))[:80]} model_id={(j or {}).get('model_id')}")
-    for n in NODES:
-        r = sh("docker", "exec", CONT(n), "sh", "-c", f"ls /data/artifacts/models/{job}/*/ 2>/dev/null | head -2")
-        if r.stdout.strip():
-            print(f"== artefacto en {CONT(n)}: {r.stdout.split()[0]}")
+    holders = []
+    for n in NODES:  # inventario real de cada store (rol node)
+        r = sh("docker", "exec", CONT(n), "storm-blobctl", "ls", f"n{n}", f"models/{job}/")
+        try:
+            blobs = json.loads(r.stdout).get("blobs", [])
+        except ValueError:
+            blobs = []
+        if blobs:
+            holders.append(f"n{n}")
+            print(f"== artefacto en n{n}: {blobs[0]['key']} ({blobs[0]['size']} bytes)")
+    print(f"== réplicas del artefacto: {len(holders)} {holders}")
     return 0 if last[0] == "SUCCEEDED" else 1
 
 sys.exit(main())

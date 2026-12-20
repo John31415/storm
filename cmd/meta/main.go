@@ -86,20 +86,51 @@ func setup(ctx context.Context, mux *http.ServeMux, d service.Deps) (func(), err
 	sched := &meta.Scheduler{Rep: rep, State: state, Clock: clock.Real{}, Live: live, Cfg: wsettings,
 		Term: func() uint64 { return uint64(node.Status().Term) }, Log: d.Log}
 
+	rs, err := meta.LoadRepairSettings(d.Getenv, wsettings.MinReplicas)
+	if err != nil {
+		tr.Close()
+		st.Close()
+		return nil, err
+	}
+	var repairer *meta.Repairer
+	if storeIDs := sortedKeys(cfg.StorePeers); len(storeIDs) > 0 {
+		stores := &meta.HTTPStores{Peers: cfg.StorePeers, Token: cfg.Tokens.Node, RPC: rs.RPC, PullTimeout: rs.Pull}
+		repairer = &meta.Repairer{Rep: rep, State: state, Clock: clock.Real{}, Stores: stores, Nodes: storeIDs, Cfg: rs,
+			Term: func() uint64 { return uint64(node.Status().Term) }, Log: d.Log}
+	}
+
 	node.Start()
 	schedCtx, stopSched := context.WithCancel(context.Background())
 	schedDone := make(chan struct{})
 	go func() { defer close(schedDone); sched.Run(schedCtx) }() // solo actúa mientras este nodo es líder
+	repairDone := make(chan struct{})
+	go func() { // reparador y reconciliador (docs/STORE.md §10-11): también solo actúan en el líder
+		defer close(repairDone)
+		if repairer != nil {
+			repairer.Run(schedCtx)
+		}
+	}()
 	hs, es, _ := st.Load()
 	d.Log.Info("meta_started", "peers", ids, "term", hs.Term, "log_entries", len(es),
+		"min_replicas", wsettings.MinReplicas, "store_grace_ms", rs.StoreGrace.Milliseconds(), "repair_tick_ms", rs.Tick.Milliseconds(),
 		"worker_lease_ms", wsettings.Lease.Milliseconds(), "max_attempts", wsettings.MaxAttempts, "max_queue", wsettings.MaxQueue,
 		"heartbeat_ms", settings.Heartbeat.Milliseconds(),
 		"election_ms", fmt.Sprintf("%d-%d", settings.ElectionMin.Milliseconds(), settings.ElectionMax.Milliseconds()))
 	return func() {
-		stopSched() // primero el scheduler: ningún tick usa un nodo parado
+		stopSched() // primero scheduler y reparador: ningún tick usa un nodo parado
 		<-schedDone
+		<-repairDone
 		node.Stop()
 		tr.Close()
 		st.Close()
 	}, nil
+}
+
+func sortedKeys(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }

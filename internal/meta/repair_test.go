@@ -36,7 +36,11 @@ func upWith(keys ...string) meta.StoreObs {
 
 func down(d time.Duration) meta.StoreObs { return meta.StoreObs{Reachable: false, DownFor: d} }
 
-func setOf(l []string) string { s := append([]string(nil), l...); sort.Strings(s); return strings.Join(s, ",") }
+func setOf(l []string) string {
+	s := append([]string(nil), l...)
+	sort.Strings(s)
+	return strings.Join(s, ",")
+}
 
 const key = "models/j/1/m"
 
@@ -158,7 +162,9 @@ func contains(l []string, s string) bool {
 	return false
 }
 
-func entry(k, sum string, ageMS int64) meta.InvEntry { return meta.InvEntry{Key: k, Checksum: sum, AgeMS: ageMS} }
+func entry(k, sum string, ageMS int64) meta.InvEntry {
+	return meta.InvEntry{Key: k, Checksum: sum, AgeMS: ageMS}
+}
 
 func TestPlanOrphansTable(t *testing.T) {
 	jobs := map[string]meta.Job{
@@ -167,27 +173,27 @@ func TestPlanOrphansTable(t *testing.T) {
 		"bad":  {ID: "bad", Status: meta.StatusFailed, Attempt: 1},
 	}
 	registered := map[string]meta.BlobRef{
-		"models/done/1/m": {Kind: "model", ID: "m", Key: "models/done/1/m", Checksum: ck, Replicas: []string{"n1"}},
+		"models/done/1/m":  {Kind: "model", ID: "m", Key: "models/done/1/m", Checksum: ck, Replicas: []string{"n1"}},
 		"datasets/d1/data": {Kind: "dataset", ID: "d1", Key: "datasets/d1/data", Checksum: ck, Replicas: []string{"n1"}},
 	}
 	big, small := int64(100_000), int64(5_000)
 	n1 := map[string]meta.InvEntry{
-		"models/done/1/m":      entry("models/done/1/m", ck, big),  // registrado y en el conjunto: se conserva
-		"models/dead/1/m":      entry("models/dead/1/m", ck, big),  // job desconocido
+		"models/done/1/m":      entry("models/done/1/m", ck, big),    // registrado y en el conjunto: se conserva
+		"models/dead/1/m":      entry("models/dead/1/m", ck, big),    // job desconocido
 		"models/young/1/m":     entry("models/young/1/m", ck, small), // joven: en vuelo
-		"models/run/2/m":       entry("models/run/2/m", ck, big),   // attempt vigente: se conserva
-		"models/run/1/m":       entry("models/run/1/m", ck, big),   // attempt viejo
-		"models/bad/1/m":       entry("models/bad/1/m", ck, big),   // job terminal
+		"models/run/2/m":       entry("models/run/2/m", ck, big),     // attempt vigente: se conserva
+		"models/run/1/m":       entry("models/run/1/m", ck, big),     // attempt viejo
+		"models/bad/1/m":       entry("models/bad/1/m", ck, big),     // job terminal
 		"datasets/d1/data":     entry("datasets/d1/data", ck, big),
-		"datasets/d1/otro":     entry("datasets/d1/otro", ck, big),                // dataset reemplazado
-		"datasets/d9/data":     entry("datasets/d9/data", ck, 3_600_000),          // sin registrar y viejo
-		"datasets/d8/data":     entry("datasets/d8/data", ck, 60_000),             // sin registrar y joven
-		"datasets/legacy/data": entry("datasets/legacy/data", ck, 3_600_000),      // dataset por ruta
+		"datasets/d1/otro":     entry("datasets/d1/otro", ck, big),           // dataset reemplazado
+		"datasets/d9/data":     entry("datasets/d9/data", ck, 3_600_000),     // sin registrar y viejo
+		"datasets/d8/data":     entry("datasets/d8/data", ck, 60_000),        // sin registrar y joven
+		"datasets/legacy/data": entry("datasets/legacy/data", ck, 3_600_000), // dataset por ruta
 		"weird/x":              entry("weird/x", ck, big),
 		"models/run/x/m":       entry("models/run/x/m", ck, big),
 	}
 	n2 := map[string]meta.InvEntry{
-		"models/done/1/m":  entry("models/done/1/m", ck, big),        // registrado pero n2 no es réplica: excedente
+		"models/done/1/m":  entry("models/done/1/m", ck, big),             // registrado pero n2 no es réplica: excedente
 		"datasets/d1/data": entry("datasets/d1/data", "sha256:otro", big), // contenido distinto del registrado
 	}
 	p := meta.PlanOrphans(meta.OrphanInput{
@@ -495,7 +501,7 @@ func TestRepairerDeletesOrphanButKeepsInFlightAttempt(t *testing.T) {
 	r, _ := newRig(t)
 	ctx := context.Background()
 	r.e.submit("j2")
-	r.e.run("j2", "w2") // RUNNING, attempt 1
+	r.e.run("j2", "w2")                          // RUNNING, attempt 1
 	r.fs.put("n4", "models/j9/1/m", ck, 40_000)  // job desconocido: huérfano
 	r.fs.put("n5", "models/j2/1/m", ck, 100_000) // attempt vigente de un job en curso
 	if rep := r.rp.Tick(ctx); rep.Deleted != 1 || r.fs.has("n4", "models/j9/1/m") {

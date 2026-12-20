@@ -13,9 +13,9 @@ import (
 
 // HTTPStores implementa StoreAPI contra los procesos store con el token del rol node.
 type HTTPStores struct {
-	Peers map[string]string // node_id -> host:puerto del store
-	Token string
-	RPC   time.Duration // inventario y borrado
+	Peers       map[string]string // node_id -> host:puerto del store
+	Token       string
+	RPC         time.Duration // inventario y borrado
 	PullTimeout time.Duration // una copia entre store
 }
 

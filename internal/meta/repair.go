@@ -380,8 +380,8 @@ type Repairer struct {
 
 type RepairReport struct {
 	Reachable, UnderReplicated, Repaired, PullsFailed, Lost, Deleted, Surplus, InFlight int
-	Graced                                                                                 bool
-	Err                                                                                    error
+	Graced                                                                              bool
+	Err                                                                                 error
 }
 
 func (rp *Repairer) log() *slog.Logger {

@@ -1,0 +1,116 @@
+[
+ {
+  "ag-news/ag-news-train.jsonl": {
+   "seed_s": 0.99,
+   "size": 33697315,
+   "registry": [
+    "n1",
+    "n5",
+    "n3"
+   ],
+   "physical": [
+    "n1",
+    "n3",
+    "n5"
+   ],
+   "get_from_node_without_copy": "n2",
+   "get_ok": true,
+   "get_s": 1.05
+  },
+  "digit-recognizer/digit-recognizer-train.csv": {
+   "seed_s": 1.74,
+   "size": 76775041,
+   "registry": [
+    "n1",
+    "n4",
+    "n3"
+   ],
+   "physical": [
+    "n1",
+    "n3",
+    "n4"
+   ],
+   "get_from_node_without_copy": "n2",
+   "get_ok": true,
+   "get_s": 2.09
+  },
+  "job": {
+   "final": "SUCCEEDED",
+   "models": 1,
+   "registry": [
+    "n1",
+    "n3",
+    "n5"
+   ],
+   "physical": [
+    "n1",
+    "n3",
+    "n5"
+   ],
+   "read_from": {
+    "n1": true,
+    "n2": true,
+    "n3": true,
+    "n4": true,
+    "n5": true
+   }
+  }
+ },
+ {
+  "ag-news/ag-news-train.jsonl": {
+   "seed_s": 1.02,
+   "size": 33697315,
+   "registry": [
+    "n1",
+    "n5",
+    "n2"
+   ],
+   "physical": [
+    "n1",
+    "n2",
+    "n5"
+   ],
+   "get_from_node_without_copy": "n3",
+   "get_ok": true,
+   "get_s": 1.12
+  },
+  "digit-recognizer/digit-recognizer-train.csv": {
+   "seed_s": 1.81,
+   "size": 76775041,
+   "registry": [
+    "n1",
+    "n3",
+    "n5"
+   ],
+   "physical": [
+    "n1",
+    "n3",
+    "n5"
+   ],
+   "get_from_node_without_copy": "n2",
+   "get_ok": true,
+   "get_s": 2.15
+  },
+  "job": {
+   "final": "SUCCEEDED",
+   "models": 1,
+   "registry": [
+    "n1",
+    "n4",
+    "n5"
+   ],
+   "physical": [
+    "n1",
+    "n4",
+    "n5"
+   ],
+   "read_from": {
+    "n1": true,
+    "n2": true,
+    "n3": true,
+    "n4": true,
+    "n5": true
+   }
+  }
+ }
+]

@@ -1,0 +1,16 @@
+[
+ {
+  "job": "763e9c69-dec2-400f-9bda-08579ce67919",
+  "status_at_38s": "RUNNING",
+  "present_at_38s": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "final": "SUCCEEDED",
+  "terminal_to_gone_s": 0.248,
+  "reasons": [
+   "job_terminal"
+  ]
+ }
+]

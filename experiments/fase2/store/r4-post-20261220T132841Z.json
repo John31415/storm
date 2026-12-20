@@ -1,0 +1,170 @@
+[
+ {
+  "iteration": 0,
+  "registered_blobs": 2,
+  "events_ms_from_a_minus_1s": {
+   "repair_grace": [
+    2049
+   ],
+   "store_unreachable": [
+    2051,
+    2051
+   ],
+   "blob_repaired": [
+    8113,
+    8130
+   ]
+  },
+  "job": "1e32820e-7138-4ac7-974b-1a3c96147c0c",
+  "mode": "mixed",
+  "leader": "n1",
+  "leader_killed": true,
+  "killed_nodes": [
+   1
+  ],
+  "killed_stores": [
+   4
+  ],
+  "reps_before": [
+   "n1",
+   "n4",
+   "n2"
+  ],
+  "reps_after": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "from_a_s": 7.132,
+  "from_b_s": 6.664,
+  "reads": {
+   "ok": 22,
+   "total": 22
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.5,
+  "job2_replicas": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "live": [
+   "n2",
+   "n3",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ },
+ {
+  "iteration": 1,
+  "registered_blobs": 5,
+  "events_ms_from_a_minus_1s": {
+   "store_unreachable": [
+    2584,
+    2585
+   ],
+   "blob_repaired": [
+    8670,
+    8677,
+    8924,
+    8936,
+    9180
+   ]
+  },
+  "job": "3b43c897-8110-40e3-a160-4c490bc5ec6d",
+  "mode": "mixed",
+  "leader": "n2",
+  "leader_killed": false,
+  "killed_nodes": [
+   1
+  ],
+  "killed_stores": [
+   2
+  ],
+  "reps_before": [
+   "n1",
+   "n2",
+   "n5"
+  ],
+  "reps_after": [
+   "n5",
+   "n4",
+   "n3"
+  ],
+  "from_a_s": 7.68,
+  "from_b_s": 7.193,
+  "reads": {
+   "ok": 16,
+   "total": 16
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n5",
+   "n4",
+   "n3"
+  ],
+  "live": [
+   "n3",
+   "n4",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ },
+ {
+  "iteration": 2,
+  "registered_blobs": 8,
+  "events_ms_from_a_minus_1s": {
+   "store_unreachable": [
+    2154,
+    2155
+   ],
+   "blob_repaired": [
+    8235,
+    8245
+   ]
+  },
+  "job": "dddd8eea-6902-4c3f-9b16-0c39cff10e86",
+  "mode": "mixed",
+  "leader": "n2",
+  "leader_killed": false,
+  "killed_nodes": [
+   1
+  ],
+  "killed_stores": [
+   2
+  ],
+  "reps_before": [
+   "n1",
+   "n2",
+   "n3"
+  ],
+  "reps_after": [
+   "n3",
+   "n4",
+   "n5"
+  ],
+  "from_a_s": 7.433,
+  "from_b_s": 6.991,
+  "reads": {
+   "ok": 16,
+   "total": 16
+  },
+  "job2_status": "SUCCEEDED",
+  "job2_models": 1,
+  "job2_submit_wait_s": 0.0,
+  "job2_replicas": [
+   "n4",
+   "n5",
+   "n3"
+  ],
+  "live": [
+   "n3",
+   "n4",
+   "n5"
+  ],
+  "job2_on_exactly_live": true
+ }
+]

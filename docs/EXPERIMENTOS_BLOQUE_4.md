@@ -78,3 +78,36 @@ réplica). Quedan 3 meta (quórum), 3 workers, 3 store.
 Tres fallos de `store`; partición de red (Bloque 6); corrupción de un blob que nadie lee (sin scrub);
 recolección de excedentes y del caché de datasets; carga sostenida mientras se repara (F16 sobre el
 reparador); `max_attempts` agotado por fallos de subida.
+
+
+---
+
+# Adenda posterior a la medida (20 dic 2026, escrita ANTES de repetir R1 y R2)
+
+## Qué se midió y qué se concluyó (series originales, conservadas)
+
+- R1 (2.ª serie): T = 7,73 / 7,72 / 7,31 / 9,57 / 11,82 s con 2 / 4 / 6 / 8 / 10 blobs registrados.
+  R2 (2.ª serie): T = 7,41 / 8,41 / 7,20 / 7,21 / 15,39 s con 2 / 5 / 8 / 11 / 14 blobs.
+- Los eventos `blob_repaired` salen **en pares separados por ≈ 2,04 s** (p. ej. 7408 7415 | 9452 9460 |
+  11499 11506 ms): es el tope `Parallel`=2 por tick de 2 s. Cuando el trabajo cabe en un tick, T queda en
+  7,2–8,4 s (dentro de lo predicho); el atípico es la cola del backlog con el modelo actual repartido al final.
+- **Conclusión:** mis predicciones R1/R2 describían un artefacto en riesgo y no contaban el backlog
+  que el propio arnés acumula. No es un fallo de seguridad (lecturas 100 %, registro correcto), es una propiedad
+  de rendimiento del diseño: el reparador repara `Parallel` blobs por `Tick` aunque quede trabajo.
+
+## Cambio de diseño (posterior a la medida; las predicciones originales NO se tocan)
+
+1. `NextWait`: si un tick reparó algo y quedó trabajo, el siguiente ocurre a `Busy`=200 ms, no a 2 s.
+   Sin avance (pulls fallando, no es líder) se mantiene el tick normal (sin bucle caliente).
+2. `PlanRepair` ordena por riesgo: primero los blobs con menos copias confirmadas.
+
+## Predicciones R1' y R2' (mismos escenarios, n=5, con `STORM_EXP_TAG=-post`)
+
+- **P-a.** El tiempo hasta reparar el modelo actual queda en **7,0–10,0 s (mediana 7,6 s) en TODAS las
+  iteraciones**, incluida la de 14 blobs registrados (antes, 15,39 s).
+- **P-b.** En cada iteración, el intervalo entre el primer y el último `blob_repaired` es **≤ 2,0 s**
+  (antes, hasta 9,3 s en R2).
+- **P-c.** Cuando el trabajo cabe en un tick (iteraciones 0–1), T no empeora: 7,2–8,4 s.
+- **Se falsa** si algún T > 10,0 s o algún intervalo > 2,0 s. Si el modo rápido causara carga excesiva
+  se vería como `repair_scan` a ~5 por segundo en el log del líder durante la ráfaga (esperado, acotado
+  por `Parallel`); no se predice efecto en lecturas (siguen al 100 %).

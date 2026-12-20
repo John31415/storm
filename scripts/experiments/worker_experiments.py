@@ -52,13 +52,12 @@ def call(method, path, body=None, timeout=4, only=None):
 
 
 def register_dataset(algo):
+    """Siembra el dataset en 3 store con blobctl (Bloque 4) y lo registra en meta con sus réplicas."""
     rel, _ = DS[algo]
     ds = str(uuid.uuid4())
-    size = int(sh("docker", "exec", CONT(1), "stat", "-c", "%s", f"/data/datasets/{rel}").stdout.strip())
-    st, r = call("POST", "/v1/datasets", {"id": ds, "name": f"exp-{ds[:8]}", "path": rel, "format": rel.rsplit('.', 1)[1],
-                                           "size_bytes": size, "checksum": "sha256:" + hashlib.sha256(rel.encode()).hexdigest(),
-                                           "blob_key": f"datasets/{ds}/data"})
-    assert st < 300, (st, r)
+    r = sh("docker", "exec", CONT(1), "storm-blobctl", "seed-dataset", "-id", ds, "-name", f"exp-{ds[:8]}",
+           "-file", f"/seed/datasets/{rel}", "-format", rel.rsplit('.', 1)[1], "-path", rel, timeout=180)
+    assert r.returncode == 0, (r.stdout[-200:], r.stderr[-200:])
     return ds
 
 

@@ -147,6 +147,22 @@ def events(names, since_ms):
     return out
 
 
+REPAIR_EV = ["store_unreachable", "store_reachable", "blob_repaired", "blob_pull_failed", "replicas_rejected",
+             "repair_grace", "blob_unrecoverable"]
+
+
+def registered_count():
+    """Blobs registrados en meta (modelos + datasets): el trabajo pendiente del reparador si cae un store."""
+    a, b = W.call("GET", "/v1/models"), W.call("GET", "/v1/datasets")
+    return len(a[1] or []) + len(b[1] or [])
+
+
+def put_or_die(r, what):
+    if r.returncode:
+        raise SystemExit(f"{what} falló (rc={r.returncode}): {(r.stdout + r.stderr)[-300:]}")
+    return r
+
+
 def kill_node(n):
     a = now_ms()
     sh("docker", "kill", CONT(n))
@@ -207,8 +223,9 @@ def _one_artifact():
 
 def r1(n):
     rows = []
-    for _ in range(n):
+    for it in range(n):
         ds, job, key, cs, reps = _one_artifact()
+        backlog = registered_count()
         victim = int(reps[1][1:])
         reader = next(x for x in NODES if x != victim)
         smp = Sampler(reader, key, cs)
@@ -226,10 +243,10 @@ def r1(n):
         time.sleep(8)
         hold2, _ = holders(key)
         ev2 = events(["orphan_deleted", "store_reachable"], tk)
-        rows.append({"job": job, "victim": f"n{victim}", "reps_before": reps, "reg_at_3s": reg_at_3s, "reps_after": reps2,
+        rows.append({"iteration": it, "registered_blobs": backlog, "job": job, "victim": f"n{victim}", "reps_before": reps, "reg_at_3s": reg_at_3s, "reps_after": reps2,
                      "kill_to_repaired_s": None if t_rep is None else (t_rep - tk) / 1000, "physical_after_repair": hold,
                      "unreachable": unr, "reads": smp.summary(), "physical_after_revive": hold2,
-                     "events": {k: len(v) for k, v in {**ev, **ev2}.items()},
+                     "events_ms": {k: [e[0] for e in v] for k, v in {**ev, **ev2}.items()},
                      "orphan_deleted_for_key": [e for e in ev2.get("orphan_deleted", []) if e[2] == key]})
         W.wait_alive()
     print("== resumen R1 (pred: reparado 6,0–8,8 s mediana 7,2; registro intacto a +3 s; lecturas 100 %; excedente tras revivir, 0 borrados)")
@@ -243,8 +260,9 @@ def r1(n):
 def _two_faults(n, mode):
     """mode: 'procs' (2 store), 'nodes' (2 nodos) o 'mixed' (1 nodo + el store de otro)."""
     rows = []
-    for _ in range(n):
+    for it in range(n):
         ds, job, key, cs, reps = _one_artifact()
+        backlog = registered_count()
         hs = [int(x[1:]) for x in reps]
         ld = W.leader()
         killed_nodes, killed_store = [], []
@@ -276,13 +294,15 @@ def _two_faults(n, mode):
         ms2 = W.models_of(job2) or []
         reps_job2 = ms2[0]["artifact"]["replicas"] if ms2 else None
         smp.stop()
+        ev = events(REPAIR_EV, t_a - 1000)
         for v in killed_nodes:
             start_node(v)
         for v in killed_store:
             W.revive(v, "store")
         W.wait_alive(5, 120)
         time.sleep(8)
-        rows.append({"job": job, "mode": mode, "leader": f"n{ld}", "leader_killed": ld in killed_nodes, "killed_nodes": killed_nodes,
+        rows.append({"iteration": it, "registered_blobs": backlog, "events_ms_from_a_minus_1s": {k: [e[0] for e in v] for k, v in ev.items()},
+                     "job": job, "mode": mode, "leader": f"n{ld}", "leader_killed": ld in killed_nodes, "killed_nodes": killed_nodes,
                      "killed_stores": killed_store, "reps_before": reps, "reps_after": reps2,
                      "from_a_s": None if t_rep is None else (t_rep - t_a) / 1000, "from_b_s": None if t_rep is None else (t_rep - t_b) / 1000,
                      "reads": smp.summary(), "job2_status": (j2 or {}).get("status"), "job2_models": nm2, "job2_submit_wait_s": round(t_submit, 1),
@@ -335,6 +355,7 @@ def r6(n):
         key = f"models/{fake}/1/m"
         before, _ = holders(key)
         r = sh("docker", "exec", CONT(1), "sh", "-c", f"head -c 4096 /dev/urandom > /tmp/orph.bin && storm-blobctl put {key} /tmp/orph.bin", timeout=60)
+        put_or_die(r, "put del huérfano")
         t_put = now_ms()
         art = json.loads(r.stdout)
         after, _ = holders(key)
@@ -367,6 +388,7 @@ def r6b(n):
         W.wait_running(job, hold_s=1)
         key = f"models/{job}/1/zzz"
         r = sh("docker", "exec", CONT(1), "sh", "-c", f"head -c 2048 /dev/urandom > /tmp/zzz.bin && storm-blobctl put {key} /tmp/zzz.bin", timeout=60)
+        put_or_die(r, "put de zzz")
         time.sleep(38)
         j = W.get_job(job)
         status_at_38 = (j or {}).get("status")
@@ -419,7 +441,37 @@ def r7(n):
     save("r7", rows)
 
 
-SCEN = {"r0": r0, "r1": r1, "r2": r2, "r3": r3, "r4": r4, "r5": r5, "r6": r6, "r6b": r6b, "r7": r7}
+def r7b(n):
+    """R7 con el observable correcto (post-hoc): el registro vuelve a 3 réplicas y TODAS están físicamente
+    íntegras (el reparador puede elegir otro nodo que la víctima)."""
+    rows = []
+    for _ in range(n):
+        ds, job, key, cs, reps = _one_artifact()
+        victim = int(reps[0][1:])
+        dd = sh("docker", "exec", CONT(victim), "printenv", "STORM_DATA_DIR").stdout.strip() or "/data"
+        path = f"{dd}/store/blobs/{key}"
+        sh("docker", "exec", CONT(victim), "python3", "-c",
+           f"f=open('{path}','r+b'); f.seek(-1,2); b=f.read(1); f.seek(-1,2); f.write(bytes([b[0]^255])); f.close()")
+        t_read = now_ms()
+        ok = read_ok(victim, key, cs)
+        t_ok, regs, hold, t0 = None, None, None, time.time()
+        while time.time() - t0 < 60:
+            regs = replicas_of(job)
+            hold, _ = holders(key)
+            if regs and len(regs) == RF and set(hold) == set(regs):
+                t_ok = now_ms()
+                break
+        rows.append({"job": job, "victim": f"n{victim}", "read_ok": ok, "healthy_after_s": None if t_ok is None else (t_ok - t_read) / 1000,
+                     "registry": regs, "physical": hold, "victim_in_registry": f"n{victim}" in (regs or [])})
+        W.wait_alive()
+    print("== resumen R7b (post-hoc; pred: registro de 3 réplicas = copias físicas íntegras ≤ 4,5 s tras la lectura; resolución ≈ 1,5 s)")
+    print("   lectura→sano:", s([r["healthy_after_s"] for r in rows]))
+    for r in rows:
+        print(f"   {r['victim']} lectura_ok={r['read_ok']} registro={r['registry']} físicas={r['physical']} víctima_en_registro={r['victim_in_registry']}")
+    save("r7b", rows)
+
+
+SCEN = {"r0": r0, "r1": r1, "r2": r2, "r3": r3, "r4": r4, "r5": r5, "r6": r6, "r6b": r6b, "r7": r7, "r7b": r7b}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in SCEN:

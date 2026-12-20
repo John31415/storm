@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/John31415/storm/internal/blobclient"
@@ -33,6 +34,18 @@ import (
 func die(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, "blobctl: "+format+"\n", a...)
 	os.Exit(1)
+}
+
+// tokenFor elige el rol según el espacio de claves (PROTOCOLO §2 y STORE.md §8): el worker escribe
+// models/*, el client escribe datasets/*; cualquier otra clave solo la admite el rol node.
+func tokenFor(key string) string {
+	switch {
+	case strings.HasPrefix(key, "models/"):
+		return os.Getenv("STORM_TOKEN_WORKER")
+	case strings.HasPrefix(key, "datasets/"):
+		return os.Getenv("STORM_TOKEN_CLIENT")
+	}
+	return os.Getenv("STORM_TOKEN_NODE")
 }
 
 func newClient(token string) *blobclient.Client {
@@ -62,7 +75,7 @@ func main() {
 		if len(os.Args) != 4 {
 			die("uso: blobctl put <key> <fichero>")
 		}
-		art, err := newClient(os.Getenv("STORM_TOKEN_CLIENT")).Put(ctx, os.Args[2], os.Args[3])
+		art, err := newClient(tokenFor(os.Args[2])).Put(ctx, os.Args[2], os.Args[3])
 		if err != nil {
 			die("%v", err)
 		}

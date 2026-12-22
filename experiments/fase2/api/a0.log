@@ -1,0 +1,9 @@
+== a0  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  OK           P0.1       pred=[39, 39] obs=39  (comprobaciones OK de 3 humos) 
+  OK           P0.2       pred=[0.5, 10] obs=3.7  (GET /healthz p50 ms) 
+  OK           P0.3       pred=[4, 60] obs=7.4  (GET /jobs/{id} p50 ms) 
+  OK           P0.4       pred=[0, 150] obs=8.6  (GET /jobs/{id} p95 ms) 
+  OK           P0.5       pred=[3, 40] obs=22.8  (inferencia p50 ms) estados=[200]
+  OK           P0.6       pred=[0, 120] obs=29.1  (inferencia p95 ms) 
+
+  guardado: experiments/fase2/api/a0-20261222T180920.json   FUERA de predicción: 0/6

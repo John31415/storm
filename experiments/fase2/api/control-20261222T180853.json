@@ -1,0 +1,50 @@
+{
+ "verdicts": [
+  {
+   "id": "PC.3",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "TTL real == esperado",
+   "note": "entorno real='1000' esperado='1000'"
+  },
+  {
+   "id": "PC.1",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1.0,
+   "verdict": "OK",
+   "desc": "fracci\u00f3n de fallos contra api ca\u00eddo",
+   "note": ""
+  },
+  {
+   "id": "PC.2",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "fantasmas detectados",
+   "note": ""
+  }
+ ],
+ "data": {
+  "ttl_real": "1000",
+  "pinned_failed": 20,
+  "report": {
+   "lost": [],
+   "duplicated": [],
+   "phantom": [
+    "762b56c6-dfdc-4fda-93bd-cfcf8d0b41b6"
+   ],
+   "unknown_resolved_present": [],
+   "unknown_resolved_absent": []
+  }
+ }
+}

@@ -1,0 +1,7 @@
+== control  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  OK           PC.3       pred=[1, 1] obs=1  (TTL real == esperado) entorno real='1000' esperado='1000'
+  OK           PC.1       pred=[1, 1] obs=1.0  (fracción de fallos contra api caído) 
+  api n5 revivido en 4.082747685002687 s
+  OK           PC.2       pred=[1, 1] obs=1  (fantasmas detectados) 
+
+  guardado: experiments/fase2/api/control-20261222T180853.json   FUERA de predicción: 0/3

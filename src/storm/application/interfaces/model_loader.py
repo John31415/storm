@@ -1,6 +1,8 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
 
+from storm.domain.model import ArtifactRef
+
 
 class ArtifactUnavailable(Exception):
     """El artefacto no existe o no se pudo cargar."""
@@ -24,5 +26,5 @@ class LoadedModel(ABC):
 
 class ModelLoader(ABC):
     @abstractmethod
-    def load(self, artifact_ref: str) -> LoadedModel:
+    def load(self, artifact_ref: str | ArtifactRef) -> LoadedModel:
         """Lanza ArtifactUnavailable si no se puede cargar."""

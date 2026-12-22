@@ -65,7 +65,11 @@ for n in "${NODES[@]}"; do
     -e "STORM_NODEINIT_RESTART=${STORM_NODEINIT_RESTART:-never}"
     -e STORM_DATA_DIR=/data -e STORM_DATASETS_ROOT=/data/dscache -e STORM_ARTIFACTS_ROOT=/data/artifacts
     -e STORM_DATABASE_URL=sqlite:////data/api/storm.db
-    -e STORM_API_BACKEND=fake)                # TEMPORAL hasta el Bloque 5
+    # Bloque 5: el api usa el clúster real. Lee los datasets a registrar de /seed/datasets
+    # (NO de STORM_DATASETS_ROOT, que es la caché de datasets del worker) y consulta a sus pares
+    # (api :8000) para las estadísticas agregadas.
+    -e STORM_API_DATASETS_SOURCE=/seed/datasets
+    -e "STORM_API_PEERS=$(peers_for 8000)")
   for v in "${META_TIMER_VARS[@]}"; do
     [ -n "${!v:-}" ] && args+=(-e "$v=${!v}")
   done

@@ -28,15 +28,25 @@ def test_healthz_is_not_part_of_the_v1_openapi_contract(tmp_path):
 
 def test_node_app_with_fake_backend_answers_healthz(tmp_path, monkeypatch):
     monkeypatch.setenv("STORM_API_BACKEND", "fake")
+    monkeypatch.setenv("STORM_ALLOW_FAKE_BACKEND", "1")
     monkeypatch.setenv("STORM_DATABASE_URL", "sqlite://")
     monkeypatch.setenv("STORM_DATASETS_ROOT", str(tmp_path))
     monkeypatch.setenv("STORM_ARTIFACTS_ROOT", str(tmp_path / "artifacts"))
     assert TestClient(create_node_app()).get("/healthz").status_code == 200
 
 
-def test_node_app_default_backend_refuses_to_start_until_block_5(monkeypatch):
-    monkeypatch.delenv("STORM_API_BACKEND", raising=False)
-    with pytest.raises(RuntimeError, match="Bloque 5"):
+def test_fake_backend_requires_explicit_opt_in(monkeypatch):
+    monkeypatch.setenv("STORM_API_BACKEND", "fake")
+    monkeypatch.delenv("STORM_ALLOW_FAKE_BACKEND", raising=False)
+    with pytest.raises(RuntimeError, match="STORM_ALLOW_FAKE_BACKEND"):
+        create_node_app()
+
+
+def test_default_backend_is_the_real_cluster_and_refuses_incomplete_config(monkeypatch):
+    for var in ("STORM_API_BACKEND", "STORM_META_PEERS", "STORM_META_ENDPOINTS",
+                "STORM_STORE_PEERS", "STORM_TOKEN_CLIENT"):
+        monkeypatch.delenv(var, raising=False)
+    with pytest.raises(RuntimeError, match="STORM_META_PEERS"):
         create_node_app()
 
 

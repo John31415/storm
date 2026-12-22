@@ -11,6 +11,20 @@ def _now() -> datetime:
 
 
 @dataclass(frozen=True)
+class ArtifactRef:
+    """Artefacto registrado en `meta` por el commit (PROTOCOLO §5.5 y §12.2).
+
+    `checksum` es la fuente de verdad contra la que se verifica toda descarga;
+    `replicas` son los `store` que lo tienen según el registro vigente (pista, no garantía).
+    """
+
+    key: str
+    checksum: str
+    size: int
+    replicas: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Model:
     name: str
     version: int
@@ -20,6 +34,8 @@ class Model:
     id: str = field(default_factory=lambda: str(uuid4()))
     created_at: datetime = field(default_factory=_now)
     is_active: bool = False
+    algorithm: str | None = None  # lo devuelve `meta`; None en SQLite/FakeCluster
+    artifact: ArtifactRef | None = None  # None en SQLite/FakeCluster
 
     def __post_init__(self) -> None:
         if not self.name.strip():

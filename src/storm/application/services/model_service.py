@@ -37,5 +37,11 @@ class ModelService:
         return [self.describe(model) for model in models]
 
     def describe(self, model: Model) -> ModelView:
+        # `meta` ya devuelve el algoritmo: evita una lectura por modelo (N+1 con ReadIndex).
+        if model.algorithm is not None:
+            try:
+                return ModelView(model=model, algorithm=Algorithm(model.algorithm))
+            except ValueError:
+                pass
         job = self._jobs.get(model.job_id)
         return ModelView(model=model, algorithm=job.algorithm if job else None)

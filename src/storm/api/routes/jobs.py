@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request
 
 from storm.api.schemas.jobs import JobCreate, JobResponse
 from storm.application.services.job_service import JobService
@@ -11,8 +11,14 @@ def get_job_service(request: Request) -> JobService:
 
 
 @router.post("", status_code=201, response_model=JobResponse)
-def create_job(body: JobCreate, service: JobService = Depends(get_job_service)):
-    job = service.create_job(body.dataset_id, body.algorithm, body.target, body.params)
+def create_job(
+    body: JobCreate,
+    service: JobService = Depends(get_job_service),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+):
+    job = service.create_job(
+        body.dataset_id, body.algorithm, body.target, body.params, idempotency_key
+    )
     return JobResponse.from_entity(job)
 
 

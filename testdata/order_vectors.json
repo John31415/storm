@@ -1,0 +1,320 @@
+{
+ "comment": "Orden de candidatos de blobclient: lo comprueban Go (TestOrderVectors) y Python (test_replica_client). Generado con hashlib; si se regenera, correr ambos tests.",
+ "peers": [
+  "n1",
+  "n2",
+  "n3",
+  "n4",
+  "n5"
+ ],
+ "cases": [
+  {
+   "self": "n1",
+   "key": "datasets/0b1c2d3e-aaaa-4bbb-8ccc-123456789abc/data",
+   "order": [
+    "n1",
+    "n3",
+    "n5",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "n1",
+   "key": "datasets/ffffffff-0000-4000-8000-000000000001/data",
+   "order": [
+    "n1",
+    "n3",
+    "n5",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "n1",
+   "key": "models/5f0e1d2c-1111-4222-9333-444455556666/1/model.joblib",
+   "order": [
+    "n1",
+    "n2",
+    "n3",
+    "n5",
+    "n4"
+   ]
+  },
+  {
+   "self": "n1",
+   "key": "models/5f0e1d2c-1111-4222-9333-444455556666/2/model.joblib",
+   "order": [
+    "n1",
+    "n4",
+    "n5",
+    "n3",
+    "n2"
+   ]
+  },
+  {
+   "self": "n1",
+   "key": "models/aa/3/model.joblib",
+   "order": [
+    "n1",
+    "n3",
+    "n4",
+    "n5",
+    "n2"
+   ]
+  },
+  {
+   "self": "n1",
+   "key": "a",
+   "order": [
+    "n1",
+    "n4",
+    "n5",
+    "n2",
+    "n3"
+   ]
+  },
+  {
+   "self": "n1",
+   "key": "datasets/x.y_z-1/data",
+   "order": [
+    "n1",
+    "n5",
+    "n4",
+    "n3",
+    "n2"
+   ]
+  },
+  {
+   "self": "n3",
+   "key": "datasets/0b1c2d3e-aaaa-4bbb-8ccc-123456789abc/data",
+   "order": [
+    "n3",
+    "n1",
+    "n5",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "n3",
+   "key": "datasets/ffffffff-0000-4000-8000-000000000001/data",
+   "order": [
+    "n3",
+    "n1",
+    "n5",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "n3",
+   "key": "models/5f0e1d2c-1111-4222-9333-444455556666/1/model.joblib",
+   "order": [
+    "n3",
+    "n2",
+    "n5",
+    "n1",
+    "n4"
+   ]
+  },
+  {
+   "self": "n3",
+   "key": "models/5f0e1d2c-1111-4222-9333-444455556666/2/model.joblib",
+   "order": [
+    "n3",
+    "n4",
+    "n5",
+    "n1",
+    "n2"
+   ]
+  },
+  {
+   "self": "n3",
+   "key": "models/aa/3/model.joblib",
+   "order": [
+    "n3",
+    "n1",
+    "n4",
+    "n5",
+    "n2"
+   ]
+  },
+  {
+   "self": "n3",
+   "key": "a",
+   "order": [
+    "n3",
+    "n4",
+    "n1",
+    "n5",
+    "n2"
+   ]
+  },
+  {
+   "self": "n3",
+   "key": "datasets/x.y_z-1/data",
+   "order": [
+    "n3",
+    "n1",
+    "n5",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "n5",
+   "key": "datasets/0b1c2d3e-aaaa-4bbb-8ccc-123456789abc/data",
+   "order": [
+    "n5",
+    "n3",
+    "n1",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "n5",
+   "key": "datasets/ffffffff-0000-4000-8000-000000000001/data",
+   "order": [
+    "n5",
+    "n3",
+    "n1",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "n5",
+   "key": "models/5f0e1d2c-1111-4222-9333-444455556666/1/model.joblib",
+   "order": [
+    "n5",
+    "n2",
+    "n3",
+    "n1",
+    "n4"
+   ]
+  },
+  {
+   "self": "n5",
+   "key": "models/5f0e1d2c-1111-4222-9333-444455556666/2/model.joblib",
+   "order": [
+    "n5",
+    "n4",
+    "n3",
+    "n1",
+    "n2"
+   ]
+  },
+  {
+   "self": "n5",
+   "key": "models/aa/3/model.joblib",
+   "order": [
+    "n5",
+    "n3",
+    "n1",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "n5",
+   "key": "a",
+   "order": [
+    "n5",
+    "n4",
+    "n1",
+    "n2",
+    "n3"
+   ]
+  },
+  {
+   "self": "n5",
+   "key": "datasets/x.y_z-1/data",
+   "order": [
+    "n5",
+    "n1",
+    "n4",
+    "n3",
+    "n2"
+   ]
+  },
+  {
+   "self": "",
+   "key": "datasets/0b1c2d3e-aaaa-4bbb-8ccc-123456789abc/data",
+   "order": [
+    "n3",
+    "n1",
+    "n5",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "",
+   "key": "datasets/ffffffff-0000-4000-8000-000000000001/data",
+   "order": [
+    "n3",
+    "n1",
+    "n5",
+    "n4",
+    "n2"
+   ]
+  },
+  {
+   "self": "",
+   "key": "models/5f0e1d2c-1111-4222-9333-444455556666/1/model.joblib",
+   "order": [
+    "n2",
+    "n3",
+    "n5",
+    "n1",
+    "n4"
+   ]
+  },
+  {
+   "self": "",
+   "key": "models/5f0e1d2c-1111-4222-9333-444455556666/2/model.joblib",
+   "order": [
+    "n4",
+    "n5",
+    "n3",
+    "n1",
+    "n2"
+   ]
+  },
+  {
+   "self": "",
+   "key": "models/aa/3/model.joblib",
+   "order": [
+    "n3",
+    "n1",
+    "n4",
+    "n5",
+    "n2"
+   ]
+  },
+  {
+   "self": "",
+   "key": "a",
+   "order": [
+    "n4",
+    "n1",
+    "n5",
+    "n2",
+    "n3"
+   ]
+  },
+  {
+   "self": "",
+   "key": "datasets/x.y_z-1/data",
+   "order": [
+    "n1",
+    "n5",
+    "n4",
+    "n3",
+    "n2"
+   ]
+  }
+ ]
+}

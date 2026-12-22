@@ -1,0 +1,1546 @@
+From 5de15a6814110a57a5d055c173103e1f333f508d Mon Sep 17 00:00:00 2001
+From: claude <a@b>
+Date: Tue, 22 Dec 2026 01:45:30 +0000
+Subject: [PATCH] feat(api): real cluster composition, pointer cache with
+ bounded staleness, Idempotency-Key, aggregated stats
+
+---
+ scripts/cluster_env.sh                        |   4 +-
+ scripts/cluster_up.sh                         |   6 +-
+ src/storm/api/app.py                          |  35 ++-
+ src/storm/api/errors.py                       |   8 +
+ src/storm/api/main.py                         |  24 +-
+ src/storm/api/routes/inference.py             |  11 +-
+ src/storm/api/routes/internal.py              |  31 +++
+ src/storm/api/routes/jobs.py                  |  12 +-
+ src/storm/api/settings.py                     |  58 ++++-
+ src/storm/application/interfaces/cluster.py   |   7 +-
+ .../services/deployment_service.py            |  83 ++++++-
+ .../services/inference_stats_service.py       |  59 ++++-
+ src/storm/application/services/job_service.py |  43 +++-
+ .../application/services/model_service.py     |   6 +
+ .../infrastructure/cluster/peer_stats.py      |  45 ++++
+ .../infrastructure/cluster/remote_cluster.py  |  62 +++++
+ tests/unit/test_api_idempotency_key.py        |  79 +++++++
+ tests/unit/test_api_node.py                   |  16 +-
+ tests/unit/test_api_remote_cluster.py         | 223 ++++++++++++++++++
+ tests/unit/test_deployment_pointer_cache.py   | 162 +++++++++++++
+ tests/unit/test_stats_aggregation.py          | 152 ++++++++++++
+ 21 files changed, 1074 insertions(+), 52 deletions(-)
+ create mode 100644 src/storm/api/routes/internal.py
+ create mode 100644 src/storm/infrastructure/cluster/peer_stats.py
+ create mode 100644 src/storm/infrastructure/cluster/remote_cluster.py
+ create mode 100644 tests/unit/test_api_idempotency_key.py
+ create mode 100644 tests/unit/test_api_remote_cluster.py
+ create mode 100644 tests/unit/test_deployment_pointer_cache.py
+ create mode 100644 tests/unit/test_stats_aggregation.py
+
+diff --git a/scripts/cluster_env.sh b/scripts/cluster_env.sh
+index b0674ce..4d47f61 100644
+--- a/scripts/cluster_env.sh
++++ b/scripts/cluster_env.sh
+@@ -34,7 +34,9 @@ META_TIMER_VARS=(STORM_META_HEARTBEAT_MS STORM_META_ELECTION_MIN_MS STORM_META_E
+ # exportando la variable antes de cluster_up.sh. Formato: NOMBRE=valor por defecto.
+ FIXED_VARS=(STORM_WORKER_HEARTBEAT_MS=1000 STORM_WORKER_SELF_LEASE_MS=5000 STORM_WORKER_CLAIM_MS=500
+             STORM_WORKER_SLOTS=1 STORM_META_LEASE_MS=7000 STORM_META_SCHED_TICK_MS=200
+-            STORM_STORE_TRANSFER_TIMEOUT_MS=60000 STORM_STORE_RF=3 STORM_STORE_UPLOAD_DEADLINE_MS=30000 STORM_STORE_RETRY_MS=500 STORM_META_MIN_REPLICAS=3 STORM_META_MAX_ATTEMPTS=3 STORM_META_MAX_QUEUE=16 STORM_META_RETIRE_MS=300000)
++            STORM_STORE_TRANSFER_TIMEOUT_MS=60000 STORM_STORE_RF=3 STORM_STORE_UPLOAD_DEADLINE_MS=30000 STORM_STORE_RETRY_MS=500 STORM_META_MIN_REPLICAS=3 STORM_META_MAX_ATTEMPTS=3 STORM_META_MAX_QUEUE=16 STORM_META_RETIRE_MS=300000
++            STORM_API_META_TIMEOUT_MS=1000 STORM_API_META_DEADLINE_MS=5000
++            STORM_API_ACTIVE_TTL_MS=1000 STORM_API_ACTIVE_STALE_MAX_MS=30000)
+ 
+ # DRY_RUN=1 imprime los comandos docker en vez de ejecutarlos (para revisar o probar sin Docker).
+ d() {
+diff --git a/scripts/cluster_up.sh b/scripts/cluster_up.sh
+index 1883766..dd2c25f 100755
+--- a/scripts/cluster_up.sh
++++ b/scripts/cluster_up.sh
+@@ -65,7 +65,11 @@ for n in "${NODES[@]}"; do
+     -e "STORM_NODEINIT_RESTART=${STORM_NODEINIT_RESTART:-never}"
+     -e STORM_DATA_DIR=/data -e STORM_DATASETS_ROOT=/data/dscache -e STORM_ARTIFACTS_ROOT=/data/artifacts
+     -e STORM_DATABASE_URL=sqlite:////data/api/storm.db
+-    -e STORM_API_BACKEND=fake)                # TEMPORAL hasta el Bloque 5
++    # Bloque 5: el api usa el clúster real. Lee los datasets a registrar de /seed/datasets
++    # (NO de STORM_DATASETS_ROOT, que es la caché de datasets del worker) y consulta a sus pares
++    # (api :8000) para las estadísticas agregadas.
++    -e STORM_API_DATASETS_SOURCE=/seed/datasets
++    -e "STORM_API_PEERS=$(peers_for 8000)")
+   for v in "${META_TIMER_VARS[@]}"; do
+     [ -n "${!v:-}" ] && args+=(-e "$v=${!v}")
+   done
+diff --git a/src/storm/api/app.py b/src/storm/api/app.py
+index 96f265f..0fb40f2 100644
+--- a/src/storm/api/app.py
++++ b/src/storm/api/app.py
+@@ -4,6 +4,7 @@ from fastapi import FastAPI
+ 
+ from storm.api.errors import register_error_handlers
+ from storm.api.routes import datasets as datasets_routes
++from storm.api.routes import internal as internal_routes
+ from storm.api.routes import inference as inference_routes
+ from storm.api.routes import jobs as jobs_routes
+ from storm.api.routes import models as models_routes
+@@ -17,6 +18,8 @@ from storm.application.services.inference_stats_service import InferenceStatsSer
+ from storm.application.services.job_service import JobService
+ from storm.application.services.model_service import ModelService
+ from storm.application.services.worker_service import WorkerService
++from storm.infrastructure.cluster.meta_client import parse_peers
++from storm.infrastructure.cluster.peer_stats import HttpPeerSamples
+ from storm.infrastructure.storage.database import (
+     create_session_factory,
+     create_sqlite_engine,
+@@ -33,24 +36,28 @@ def create_app(
+     """Raíz de composición: único sitio que conoce las implementaciones concretas.
+ 
+     El estado distribuido (datasets, jobs, modelos, artefactos, workers) llega
+-    por `cluster`. Los tests inyectan `FakeCluster().ports()`; el Bloque 5
+-    construirá aquí los clientes HTTP de `meta` y `store` a partir de `settings`.
++    por `cluster`. Los tests inyectan `FakeCluster().ports()`; en producción
++    `create_node_app` lo construye con `build_cluster(settings)` (clientes HTTP).
+     Los logs de inferencia siguen siendo locales a cada nodo (SQLite).
+     """
+     settings = settings or Settings.from_env()
+     if cluster is None:
+         raise RuntimeError(
+-            "No hay clúster configurado: el cliente HTTP de meta llega en el "
+-            "Bloque 5. Inyecta un ClusterPorts (p. ej. FakeCluster().ports())."
++            "No hay clúster configurado: inyecta un ClusterPorts "
++            "(build_cluster(settings) en producción, FakeCluster().ports() en tests)."
+         )
+ 
+     session_factory = create_session_factory(
+         create_sqlite_engine(settings.database_url)
+     )
+-    datasets = DatasetService(cluster.datasets, settings.datasets_root)
++    datasets = DatasetService(
++        cluster.datasets,
++        settings.datasets_source or settings.datasets_root,
++        cluster.dataset_blobs,
++    )
+ 
+     app = FastAPI(title="STORM")
+-    node_id = os.environ.get("STORM_NODE_ID", "")
++    node_id = settings.node_id or os.environ.get("STORM_NODE_ID", "")
+ 
+     # Sondeo de vida del proceso (lo usa `storm-nodeinit healthcheck`). No forma parte
+     # del contrato v1: queda fuera del OpenAPI. Solo prueba que el proceso atiende HTTP.
+@@ -62,12 +69,23 @@ def create_app(
+     app.state.model_service = ModelService(cluster.models, cluster.jobs)
+     app.state.job_service = JobService(cluster.jobs, datasets)
+     deployment_service = DeploymentService(
+-        cluster.models, JoblibModelLoader(cluster.artifacts)
++        cluster.models,
++        JoblibModelLoader(cluster.artifacts),
++        active_ttl_s=settings.active_ttl_ms / 1000,
++        stale_max_s=settings.active_stale_max_ms / 1000,
+     )
+     app.state.deployment_service = deployment_service
+     inference_logs = SqliteInferenceLogRepository(session_factory)
+     app.state.inference_service = InferenceService(deployment_service, inference_logs)
+-    app.state.inference_stats_service = InferenceStatsService(inference_logs)
++    peers = None
++    if settings.api_peers and settings.token_node:
++        others = [p for p in parse_peers(settings.api_peers, node_id) if p.node_id != node_id]
++        peers = HttpPeerSamples(
++            others, settings.token_node, settings.stats_peer_timeout_ms / 1000
++        )
++    app.state.token_node = settings.token_node
++    app.state.node_id = node_id
++    app.state.inference_stats_service = InferenceStatsService(inference_logs, peers)
+     app.state.worker_service = WorkerService(cluster.workers)
+     register_error_handlers(app)
+     app.include_router(datasets_routes.router)
+@@ -75,4 +93,5 @@ def create_app(
+     app.include_router(models_routes.router)
+     app.include_router(inference_routes.router)
+     app.include_router(workers_routes.router)
++    app.include_router(internal_routes.router)
+     return app
+diff --git a/src/storm/api/errors.py b/src/storm/api/errors.py
+index 1e0cb84..9aaed2e 100644
+--- a/src/storm/api/errors.py
++++ b/src/storm/api/errors.py
+@@ -3,6 +3,8 @@ from fastapi.exceptions import RequestValidationError
+ from fastapi.responses import JSONResponse
+ from starlette.exceptions import HTTPException as StarletteHTTPException
+ 
++from storm.application.interfaces.cluster import ClusterUnavailable
++from storm.application.interfaces.dataset_blobs import DatasetUploadFailed
+ from storm.application.interfaces.dataset_repository import DatasetAlreadyExists
+ from storm.application.services.dataset_service import (
+     DatasetFileNotFound,
+@@ -13,6 +15,7 @@ from storm.application.services.dataset_service import (
+ 
+ from storm.application.services.job_service import (
+     AlgorithmNotAvailable,
++    IdempotencyKeyConflict,
+     InvalidJobParams,
+     JobNotFound,
+     SubmissionFailed,
+@@ -43,6 +46,11 @@ _DOMAIN_ERRORS: dict[type[Exception], tuple[int, str]] = {
+     ModelNotDeployed: (409, "model_not_deployed"),
+     InvalidFeatures: (422, "invalid_features"),
+     InferenceFailed: (500, "inference_failed"),
++    # Bloque 5 (aditivos, docs/API_REMOTA.md §9). ClusterUnavailable cubre también a
++    # MetaUnavailable y ClusterRejected; el detalle dice si el resultado es desconocido.
++    ClusterUnavailable: (503, "cluster_unavailable"),
++    DatasetUploadFailed: (503, "dataset_upload_failed"),
++    IdempotencyKeyConflict: (409, "idempotency_key_conflict"),
+ }
+ 
+ 
+diff --git a/src/storm/api/main.py b/src/storm/api/main.py
+index b383fd9..7e3f0c9 100644
+--- a/src/storm/api/main.py
++++ b/src/storm/api/main.py
+@@ -1,12 +1,12 @@
+ """Fábrica de la API de un nodo: `uvicorn storm.api.main:create_node_app --factory`.
+ 
+-Elige de dónde sale el estado distribuido con STORM_API_BACKEND:
++STORM_API_BACKEND:
+ 
+-  cluster  (por defecto) clientes HTTP de `meta` y `store`. NO implementado hasta el
+-           Bloque 5: falla al arrancar con un mensaje claro en vez de simular.
+-  fake     FakeCluster en memoria. SOLO andamiaje del Bloque 1, para que el nodo
+-           arranque y responda /healthz. Cada nodo tendría su propio estado aislado:
+-           no es un sistema distribuido, y el compose lo declara explícitamente.
++  cluster  (por defecto) clientes HTTP de `meta` y `store` (docs/API_REMOTA.md). Falla al
++           arrancar, con un mensaje claro, si falta configuración: nunca simula.
++  fake     FakeCluster en memoria. SOLO para pruebas: cada nodo tendría su propio estado
++           aislado y no sería un sistema distribuido. Exige STORM_ALLOW_FAKE_BACKEND=1
++           para que no pueda llegar a producción por error.
+ """
+ from __future__ import annotations
+ 
+@@ -22,6 +22,11 @@ def create_node_app() -> FastAPI:
+     settings = Settings.from_env()
+     backend = os.environ.get("STORM_API_BACKEND", "cluster")
+     if backend == "fake":
++        if os.environ.get("STORM_ALLOW_FAKE_BACKEND") != "1":
++            raise RuntimeError(
++                "STORM_API_BACKEND=fake es solo para pruebas: requiere "
++                "STORM_ALLOW_FAKE_BACKEND=1"
++            )
+         from storm.infrastructure.cluster.fake_cluster import FakeCluster
+         from storm.infrastructure.storage.filesystem_artifact_store import (
+             FilesystemArtifactStore,
+@@ -30,8 +35,7 @@ def create_node_app() -> FastAPI:
+         cluster = FakeCluster(artifacts=FilesystemArtifactStore(settings.artifacts_root))
+         return create_app(settings, cluster.ports())
+     if backend == "cluster":
+-        raise RuntimeError(
+-            "STORM_API_BACKEND=cluster: el cliente HTTP de meta/store llega en el "
+-            "Bloque 5. Usa STORM_API_BACKEND=fake solo para pruebas de infraestructura."
+-        )
++        from storm.infrastructure.cluster.remote_cluster import build_cluster
++
++        return create_app(settings, build_cluster(settings))
+     raise RuntimeError(f"STORM_API_BACKEND inválido: {backend!r} (cluster|fake)")
+diff --git a/src/storm/api/routes/inference.py b/src/storm/api/routes/inference.py
+index ab5c772..a82807e 100644
+--- a/src/storm/api/routes/inference.py
++++ b/src/storm/api/routes/inference.py
+@@ -1,4 +1,4 @@
+-from fastapi import APIRouter, Depends, Request
++from fastapi import APIRouter, Depends, Request, Response
+ 
+ from storm.api.schemas.inference import InferenceRequest, InferenceResponse
+ from storm.application.services.inference_service import InferenceService
+@@ -20,8 +20,13 @@ def get_stats_service(request: Request) -> InferenceStatsService:
+ @router.get(
+     "/stats", response_model=InferenceStatsResponse, response_model_by_alias=True
+ )
+-def inference_stats(service: InferenceStatsService = Depends(get_stats_service)):
+-    return service.stats()
++def inference_stats(
++    response: Response, service: InferenceStatsService = Depends(get_stats_service)
++):
++    body, missing = service.stats_with_missing()
++    if missing:  # cabecera aditiva: el cuerpo conserva el formato v1
++        response.headers["X-Storm-Stats-Missing"] = ",".join(missing)
++    return body
+ 
+ 
+ @router.post("/{model_id}", response_model=InferenceResponse)
+diff --git a/src/storm/api/routes/internal.py b/src/storm/api/routes/internal.py
+new file mode 100644
+index 0000000..c03678c
+--- /dev/null
++++ b/src/storm/api/routes/internal.py
+@@ -0,0 +1,31 @@
++"""Rutas entre nodos (PROTOCOLO §13). Fuera del contrato v1 y del OpenAPI."""
++
++import hmac
++
++from fastapi import APIRouter, Request
++from fastapi.responses import JSONResponse
++
++router = APIRouter(prefix="/internal", include_in_schema=False)
++
++
++def _authorized(request: Request) -> bool:
++    expected = request.app.state.token_node
++    presented = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
++    return bool(expected) and hmac.compare_digest(presented.encode(), expected.encode())
++
++
++@router.get("/inference/samples")
++def inference_samples(request: Request):
++    if not request.app.state.token_node:
++        # Sin token de nodo configurado el canal no existe (no hay agregación posible).
++        return JSONResponse(status_code=404, content={"error": "http_error", "detail": "Not Found"})
++    if not _authorized(request):
++        return JSONResponse(
++            status_code=401,
++            content={"error": "unauthenticated", "detail": "token de nodo ausente o inválido"},
++        )
++    samples = request.app.state.inference_stats_service.local_samples()
++    return {
++        "node_id": request.app.state.node_id,
++        "samples": [[s.model_id, s.latency_ms, s.success] for s in samples],
++    }
+diff --git a/src/storm/api/routes/jobs.py b/src/storm/api/routes/jobs.py
+index 7979d72..3c0986b 100644
+--- a/src/storm/api/routes/jobs.py
++++ b/src/storm/api/routes/jobs.py
+@@ -1,4 +1,4 @@
+-from fastapi import APIRouter, Depends, Request
++from fastapi import APIRouter, Depends, Header, Request
+ 
+ from storm.api.schemas.jobs import JobCreate, JobResponse
+ from storm.application.services.job_service import JobService
+@@ -11,8 +11,14 @@ def get_job_service(request: Request) -> JobService:
+ 
+ 
+ @router.post("", status_code=201, response_model=JobResponse)
+-def create_job(body: JobCreate, service: JobService = Depends(get_job_service)):
+-    job = service.create_job(body.dataset_id, body.algorithm, body.target, body.params)
++def create_job(
++    body: JobCreate,
++    service: JobService = Depends(get_job_service),
++    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
++):
++    job = service.create_job(
++        body.dataset_id, body.algorithm, body.target, body.params, idempotency_key
++    )
+     return JobResponse.from_entity(job)
+ 
+ 
+diff --git a/src/storm/api/settings.py b/src/storm/api/settings.py
+index ff5d0a9..7d6ce6b 100644
+--- a/src/storm/api/settings.py
++++ b/src/storm/api/settings.py
+@@ -2,6 +2,19 @@ import os
+ from dataclasses import dataclass
+ 
+ 
++def _int_env(name: str, default: int) -> int:
++    raw = os.environ.get(name, "").strip()
++    if not raw:
++        return default
++    try:
++        value = int(raw)
++    except ValueError:
++        raise ValueError(f"{name} debe ser un entero, no {raw!r}") from None
++    if value < 0:
++        raise ValueError(f"{name} no puede ser negativo")
++    return value
++
++
+ @dataclass(frozen=True)
+ class Settings:
+     database_url: str = "sqlite:///storm.db"  # solo logs de inferencia (local por nodo)
+@@ -10,14 +23,49 @@ class Settings:
+     # Bloque 5: endpoints de `meta` (lista separada por comas) y token de rol client.
+     meta_endpoints: tuple[str, ...] = ()
+     token_client: str | None = None
++    # --- clúster real (docs/API_REMOTA.md §10) ---------------------------------
++    node_id: str = ""
++    meta_peers: str = ""  # "n1=n1:7001,..." (formato de peers_for); prioridad sobre meta_endpoints
++    store_peers: str = ""  # "n1=n1:7002,..."
++    api_peers: str = ""  # "n1=n1:8000,..." para las estadísticas agregadas
++    token_node: str | None = None  # canal api<->api (solo lectura)
++    datasets_source: str = ""  # de dónde LEE el api el fichero a registrar; "" => datasets_root
++    artifact_cache: str = ""  # caché local de artefactos descargados; "" => artifacts_root
++    meta_timeout_ms: int = 1000
++    meta_deadline_ms: int = 5000
++    store_rf: int = 3
++    store_transfer_ms: int = 60000
++    store_deadline_ms: int = 30000
++    store_retry_ms: int = 500
++    # Lectura del puntero «modelo activo» (API_REMOTA §6). 0 = ReadIndex en cada inferencia.
++    active_ttl_ms: int = 0
++    active_stale_max_ms: int = 0
++    stats_peer_timeout_ms: int = 1000
+ 
+     @classmethod
+     def from_env(cls) -> "Settings":
+-        endpoints = os.environ.get("STORM_META_ENDPOINTS", "")
++        env = os.environ.get
++        endpoints = env("STORM_META_ENDPOINTS", "")
+         return cls(
+-            database_url=os.environ.get("STORM_DATABASE_URL", cls.database_url),
+-            datasets_root=os.environ.get("STORM_DATASETS_ROOT", cls.datasets_root),
+-            artifacts_root=os.environ.get("STORM_ARTIFACTS_ROOT", cls.artifacts_root),
++            database_url=env("STORM_DATABASE_URL", cls.database_url),
++            datasets_root=env("STORM_DATASETS_ROOT", cls.datasets_root),
++            artifacts_root=env("STORM_ARTIFACTS_ROOT", cls.artifacts_root),
+             meta_endpoints=tuple(e.strip() for e in endpoints.split(",") if e.strip()),
+-            token_client=os.environ.get("STORM_TOKEN_CLIENT") or None,
++            token_client=env("STORM_TOKEN_CLIENT") or None,
++            node_id=env("STORM_NODE_ID", ""),
++            meta_peers=env("STORM_META_PEERS", ""),
++            store_peers=env("STORM_STORE_PEERS", ""),
++            api_peers=env("STORM_API_PEERS", ""),
++            token_node=env("STORM_TOKEN_NODE") or None,
++            datasets_source=env("STORM_API_DATASETS_SOURCE", ""),
++            artifact_cache=env("STORM_API_ARTIFACT_CACHE", ""),
++            meta_timeout_ms=_int_env("STORM_API_META_TIMEOUT_MS", 1000),
++            meta_deadline_ms=_int_env("STORM_API_META_DEADLINE_MS", 5000),
++            store_rf=_int_env("STORM_STORE_RF", 3),
++            store_transfer_ms=_int_env("STORM_STORE_TRANSFER_TIMEOUT_MS", 60000),
++            store_deadline_ms=_int_env("STORM_STORE_UPLOAD_DEADLINE_MS", 30000),
++            store_retry_ms=_int_env("STORM_STORE_RETRY_MS", 500),
++            active_ttl_ms=_int_env("STORM_API_ACTIVE_TTL_MS", 1000),
++            active_stale_max_ms=_int_env("STORM_API_ACTIVE_STALE_MAX_MS", 30000),
++            stats_peer_timeout_ms=_int_env("STORM_API_STATS_PEER_TIMEOUT_MS", 1000),
+         )
+diff --git a/src/storm/application/interfaces/cluster.py b/src/storm/application/interfaces/cluster.py
+index b9ce17b..1469482 100644
+--- a/src/storm/application/interfaces/cluster.py
++++ b/src/storm/application/interfaces/cluster.py
+@@ -3,6 +3,7 @@ from __future__ import annotations
+ from dataclasses import dataclass
+ 
+ from storm.application.interfaces.artifact_store import ArtifactStore
++from storm.application.interfaces.dataset_blobs import DatasetBlobStore
+ from storm.application.interfaces.dataset_repository import DatasetRepository
+ from storm.application.interfaces.job_repository import JobRepository
+ from storm.application.interfaces.model_repository import ModelRepository
+@@ -12,7 +13,9 @@ from storm.application.interfaces.worker_directory import WorkerDirectory
+ class ClusterUnavailable(Exception):
+     """El clúster no pudo aceptar la operación (sin líder, sin quórum, red).
+ 
+-    Una operación que lanza esto NO tuvo efecto: el cliente puede reintentarla.
++    Si es una LECTURA o una escritura con `outcome_unknown=False`, no tuvo efecto.
++    En una escritura con `outcome_unknown=True` (timeout o `no_quorum` tras enviar) la
++    operación PUEDE haberse aplicado: se reintenta con el mismo id, que es idempotente.
+     """
+ 
+ 
+@@ -29,3 +32,5 @@ class ClusterPorts:
+     models: ModelRepository
+     artifacts: ArtifactStore
+     workers: WorkerDirectory
++    # None = el registro de datasets no sube ficheros (FakeCluster, registro por ruta).
++    dataset_blobs: DatasetBlobStore | None = None
+diff --git a/src/storm/application/services/deployment_service.py b/src/storm/application/services/deployment_service.py
+index b90f672..80b3877 100644
+--- a/src/storm/application/services/deployment_service.py
++++ b/src/storm/application/services/deployment_service.py
+@@ -1,41 +1,82 @@
+ from __future__ import annotations
+ 
++import json
++import logging
++import time
+ from threading import Lock
++from typing import Callable
+ 
++from storm.application.interfaces.cluster import ClusterUnavailable
+ from storm.application.interfaces.model_loader import LoadedModel, ModelLoader
+ from storm.application.interfaces.model_repository import ModelNotFound, ModelRepository
+ from storm.domain.model import Model
+ 
++_log = logging.getLogger("storm.deployment")
++
+ 
+ class ModelNotDeployed(Exception):
+     """El modelo existe pero no es la versión activa (desplegada)."""
+ 
+ 
+ class DeploymentService:
+-    def __init__(self, models: ModelRepository, loader: ModelLoader) -> None:
++    """Despliegue y lectura del puntero «modelo activo» (docs/API_REMOTA.md §6).
++
++    El artefacto es inmutable y verificado por hash: `_cache` (modelos cargados) nunca está
++    obsoleto. Lo único que puede estarlo es el PUNTERO (`Model.is_active`), que viene de
++    `meta`. Política, por `model_id`:
++
++      - vista con edad <= `active_ttl_s`  -> se usa sin consultar `meta`;
++      - si no, se lee de `meta` (ReadIndex en Go);
++      - si `meta` falla y la vista vieja tiene edad <= `stale_max_s` -> se sirve la vieja;
++      - si no, se propaga ClusterUnavailable.
++
++    `deploy` actualiza la vista local (read-your-writes en el mismo nodo). Con
++    `active_ttl_s=0` cada petición lee de `meta` (opción linealizable); el stale-if-error
++    depende solo de `stale_max_s` (0 lo desactiva).
++    Garantía: nunca se sirve un modelo que no haya sido activo; la obsolescencia está acotada
++    por `active_ttl_s` en operación normal y por `stale_max_s` si `meta` no responde.
++    """
++
++    def __init__(
++        self,
++        models: ModelRepository,
++        loader: ModelLoader,
++        *,
++        active_ttl_s: float = 0.0,
++        stale_max_s: float = 0.0,
++        monotonic: Callable[[], float] = time.monotonic,
++    ) -> None:
++        if active_ttl_s < 0 or stale_max_s < 0:
++            raise ValueError("active_ttl_s y stale_max_s no pueden ser negativos")
+         self._models = models
+         self._loader = loader
++        self._ttl = active_ttl_s
++        self._stale_max = stale_max_s
++        self._now = monotonic
+         self._cache: dict[str, LoadedModel] = {}
++        self._views: dict[str, tuple[Model, float]] = {}
+         self._lock = Lock()
+ 
+     def deploy(self, model_id: str) -> Model:
+         model = self._models.get(model_id)
+         if model is None:
+             raise ModelNotFound(model_id)
+-        # Cargar ANTES de activar: si el artefacto falla, el activo no cambia.
++        # Cargar ANTES de activar: si el artefacto falla, el activo no cambia (A3).
+         loaded = self._loader.load(model.artifact or model.artifact_path)
+         active = self._models.set_active(model.name, model.id)
++        versions = self._models.list_by_name(model.name)  # lectura de red: fuera del cerrojo
++        now = self._now()
+         with self._lock:
+-            for version in self._models.list_by_name(model.name):
++            for version in versions:
+                 self._cache.pop(version.id, None)
++                self._views.pop(version.id, None)
+             self._cache[model.id] = loaded
++            self._views[model.id] = (active, now)
+         return active
+ 
+     def get_loaded(self, model_id: str) -> tuple[Model, LoadedModel]:
+         """Devuelve el modelo activo y su versión cargada (la carga si no está en caché)."""
+-        model = self._models.get(model_id)
+-        if model is None:
+-            raise ModelNotFound(model_id)
++        model = self._current(model_id)
+         if not model.is_active:
+             raise ModelNotDeployed(model_id)
+         with self._lock:
+@@ -45,3 +86,33 @@ class DeploymentService:
+             with self._lock:
+                 self._cache[model.id] = loaded
+         return model, loaded
++
++    def _current(self, model_id: str) -> Model:
++        now = self._now()
++        with self._lock:
++            entry = self._views.get(model_id)
++        if entry is not None and self._ttl > 0 and now - entry[1] <= self._ttl:
++            return entry[0]
++        try:
++            model = self._models.get(model_id)
++        except ClusterUnavailable:
++            if entry is not None and now - entry[1] <= self._stale_max:
++                _log.warning(
++                    json.dumps(
++                        {
++                            "event": "active_pointer_stale_served",
++                            "model_id": model_id,
++                            "age_ms": round((now - entry[1]) * 1000),
++                        }
++                    )
++                )
++                return entry[0]
++            raise
++        if model is None:
++            with self._lock:
++                self._views.pop(model_id, None)
++            raise ModelNotFound(model_id)
++        if self._ttl > 0 or self._stale_max > 0:
++            with self._lock:
++                self._views[model_id] = (model, self._now())
++        return model
+diff --git a/src/storm/application/services/inference_stats_service.py b/src/storm/application/services/inference_stats_service.py
+index 937634a..8e36e3e 100644
+--- a/src/storm/application/services/inference_stats_service.py
++++ b/src/storm/application/services/inference_stats_service.py
+@@ -1,6 +1,8 @@
+ from __future__ import annotations
+ 
+ import math
++from abc import ABC, abstractmethod
++from dataclasses import dataclass
+ from typing import Any
+ 
+ from storm.application.interfaces.inference_log_repository import (
+@@ -9,7 +11,25 @@ from storm.application.interfaces.inference_log_repository import (
+ from storm.domain.inference_log import InferenceLog
+ 
+ 
+-def _summary(logs: list[InferenceLog]) -> dict[str, Any]:
++@dataclass(frozen=True)
++class Sample:
++    """Una fila mínima de log de inferencia: lo único que `_summary` necesita.
++
++    Un p95 NO se puede componer a partir de p95 por nodo, así que los nodos intercambian filas.
++    """
++
++    model_id: str
++    latency_ms: float
++    success: bool
++
++
++class PeerSampleSource(ABC):
++    @abstractmethod
++    def fetch(self) -> tuple[list[Sample], list[str]]:
++        """Filas locales de los demás nodos y los `node_id` que no respondieron."""
++
++
++def _summary(logs: list[Any]) -> dict[str, Any]:
+     if not logs:
+         return {"total": 0, "errors": 0, "avg_latency_ms": None, "p95_latency_ms": None}
+     latencies = sorted(log.latency_ms for log in logs)
+@@ -23,19 +43,40 @@ def _summary(logs: list[InferenceLog]) -> dict[str, Any]:
+ 
+ 
+ class InferenceStatsService:
+-    def __init__(self, logs: InferenceLogRepository) -> None:
++    """Estadísticas de inferencia. Con `peers`, agrega los logs de todos los nodos.
++
++    Consistencia eventual declarada: un nodo caído no aporta sus filas (se informa en
++    `missing`) y vuelven a contar cuando regresa (su SQLite está en su volumen). Con un solo
++    nodo el resultado es idéntico al de la v1.
++    """
++
++    def __init__(
++        self, logs: InferenceLogRepository, peers: PeerSampleSource | None = None
++    ) -> None:
+         self._logs = logs
++        self._peers = peers
+ 
+-    def stats(self) -> dict[str, Any]:
++    def local_samples(self) -> list[Sample]:
+         # Límite de Fase 1: lee todos los logs; no escala a millones.
+-        logs = self._logs.list()
+-        by_model: dict[str, list[InferenceLog]] = {}
+-        for log in logs:
+-            by_model.setdefault(log.model_id, []).append(log)
+-        return {
+-            "global": _summary(logs),
++        return [Sample(l.model_id, l.latency_ms, l.success) for l in self._logs.list()]
++
++    def stats(self) -> dict[str, Any]:
++        return self.stats_with_missing()[0]
++
++    def stats_with_missing(self) -> tuple[dict[str, Any], list[str]]:
++        samples = self.local_samples()
++        missing: list[str] = []
++        if self._peers is not None:
++            remote, missing = self._peers.fetch()
++            samples = samples + remote
++        by_model: dict[str, list[Sample]] = {}
++        for sample in samples:
++            by_model.setdefault(sample.model_id, []).append(sample)
++        body = {
++            "global": _summary(samples),
+             "by_model": [
+                 {"model_id": model_id, **_summary(items)}
+                 for model_id, items in sorted(by_model.items())
+             ],
+         }
++        return body, sorted(missing)
+diff --git a/src/storm/application/services/job_service.py b/src/storm/application/services/job_service.py
+index a7449f2..21ff866 100644
+--- a/src/storm/application/services/job_service.py
++++ b/src/storm/application/services/job_service.py
+@@ -1,9 +1,10 @@
+ from __future__ import annotations
+ 
+ from typing import Any
++from uuid import UUID, uuid5
+ 
+ from storm.application.interfaces.cluster import ClusterUnavailable
+-from storm.application.interfaces.job_repository import JobRepository
++from storm.application.interfaces.job_repository import JobAlreadyExists, JobRepository
+ from storm.application.services.dataset_service import DatasetService
+ from storm.domain.job import Algorithm, Job
+ from storm.domain.job_params import InvalidParams, validate_params
+@@ -21,6 +22,15 @@ REQUIRES_TARGET = {
+ }
+ 
+ 
++# Espacio de nombres fijo: el mismo `Idempotency-Key` produce el mismo job_id en cualquier nodo.
++_IDEMPOTENCY_NS = UUID("5a7f2b0c-3d6e-4f1a-9b8c-0d1e2f3a4b5c")
++_MAX_KEY = 200
++
++
++class IdempotencyKeyConflict(Exception):
++    """La misma `Idempotency-Key` se usó antes con un cuerpo distinto."""
++
++
+ class JobNotFound(Exception):
+     """No existe un job con ese id."""
+ 
+@@ -58,7 +68,13 @@ class JobService:
+         algorithm: str,
+         target: str | None = None,
+         params: dict[str, Any] | None = None,
++        idempotency_key: str | None = None,
+     ) -> Job:
++        key = None
++        if idempotency_key is not None:
++            key = idempotency_key.strip()
++            if not key or len(key) > _MAX_KEY:
++                raise InvalidJobParams(f"Idempotency-Key inválida (1 a {_MAX_KEY} caracteres)")
+         dataset = self._datasets.get(dataset_id)  # DatasetNotFound
+ 
+         try:
+@@ -85,9 +101,16 @@ class JobService:
+ 
+         # El id lo genera el dominio, antes de enviar: sirve de clave de
+         # idempotencia para reintentar contra el clúster (PROTOCOLO §4.2).
+-        job = Job(dataset_id=dataset.id, algorithm=chosen, params=stored_params)
++        # Con `Idempotency-Key` el id es DETERMINISTA: reintentar tras perder la respuesta
++        # devuelve el mismo job en vez de crear otro (API_REMOTA §7).
++        job_id = {"id": str(uuid5(_IDEMPOTENCY_NS, key))} if key else {}
++        job = Job(dataset_id=dataset.id, algorithm=chosen, params=stored_params, **job_id)
+         try:
+             stored = self._jobs.add(job)
++        except JobAlreadyExists:
++            if key is None:
++                raise
++            return self._replay(job, key)
+         except ClusterUnavailable as error:
+             raise SubmissionFailed(str(error), job.id) from error
+         # `meta` pone `created_at`: se devuelve su versión para que POST y GET coincidan.
+@@ -101,3 +124,19 @@ class JobService:
+ 
+     def list_jobs(self) -> list[Job]:
+         return self._jobs.list()
++
++    def _replay(self, job: Job, key: str) -> Job:
++        """Misma clave: mismo cuerpo => el job existente; cuerpo distinto => conflicto."""
++        try:
++            existing = self._jobs.get(job.id)
++        except ClusterUnavailable as error:
++            raise SubmissionFailed(str(error), job.id) from error
++        same = (
++            existing is not None
++            and existing.dataset_id == job.dataset_id
++            and existing.algorithm == job.algorithm
++            and existing.params == job.params
++        )
++        if not same:
++            raise IdempotencyKeyConflict(key)
++        return existing
+diff --git a/src/storm/application/services/model_service.py b/src/storm/application/services/model_service.py
+index 897ca6b..4963874 100644
+--- a/src/storm/application/services/model_service.py
++++ b/src/storm/application/services/model_service.py
+@@ -37,5 +37,11 @@ class ModelService:
+         return [self.describe(model) for model in models]
+ 
+     def describe(self, model: Model) -> ModelView:
++        # `meta` ya devuelve el algoritmo: evita una lectura por modelo (N+1 con ReadIndex).
++        if model.algorithm is not None:
++            try:
++                return ModelView(model=model, algorithm=Algorithm(model.algorithm))
++            except ValueError:
++                pass
+         job = self._jobs.get(model.job_id)
+         return ModelView(model=model, algorithm=job.algorithm if job else None)
+diff --git a/src/storm/infrastructure/cluster/peer_stats.py b/src/storm/infrastructure/cluster/peer_stats.py
+new file mode 100644
+index 0000000..5dee31e
+--- /dev/null
++++ b/src/storm/infrastructure/cluster/peer_stats.py
+@@ -0,0 +1,45 @@
++"""Canal api<->api de solo lectura para las estadísticas agregadas (PROTOCOLO §13)."""
++
++from __future__ import annotations
++
++import http.client
++import json
++from concurrent.futures import ThreadPoolExecutor
++
++from storm.application.services.inference_stats_service import PeerSampleSource, Sample
++from storm.infrastructure.cluster.meta_client import Endpoint
++
++SAMPLES_PATH = "/internal/inference/samples"
++
++
++class HttpPeerSamples(PeerSampleSource):
++    def __init__(self, peers: list[Endpoint], token: str, timeout_s: float = 1.0) -> None:
++        self._peers = peers
++        self._token = token
++        self._timeout = timeout_s
++
++    def fetch(self) -> tuple[list[Sample], list[str]]:
++        if not self._peers:
++            return [], []
++        samples: list[Sample] = []
++        missing: list[str] = []
++        with ThreadPoolExecutor(max_workers=len(self._peers)) as pool:
++            futures = [(p, pool.submit(self._one, p)) for p in self._peers]
++            for peer, fut in futures:
++                try:
++                    samples.extend(fut.result())
++                except Exception:  # noqa: BLE001 - un par caído no rompe la consulta
++                    missing.append(peer.node_id)
++        return samples, missing
++
++    def _one(self, peer: Endpoint) -> list[Sample]:
++        conn = http.client.HTTPConnection(peer.addr, timeout=self._timeout)
++        try:
++            conn.request("GET", SAMPLES_PATH, headers={"Authorization": f"Bearer {self._token}"})
++            resp = conn.getresponse()
++            raw = resp.read()
++        finally:
++            conn.close()
++        if resp.status != 200:
++            raise RuntimeError(f"{peer.node_id}: http {resp.status}")
++        return [Sample(m, float(lat), bool(ok)) for m, lat, ok in json.loads(raw)["samples"]]
+diff --git a/src/storm/infrastructure/cluster/remote_cluster.py b/src/storm/infrastructure/cluster/remote_cluster.py
+new file mode 100644
+index 0000000..7b0c52c
+--- /dev/null
++++ b/src/storm/infrastructure/cluster/remote_cluster.py
+@@ -0,0 +1,62 @@
++"""Montaje del clúster real para el `api` de un nodo (docs/API_REMOTA.md §10)."""
++
++from __future__ import annotations
++
++from pathlib import Path
++
++from storm.api.settings import Settings
++from storm.application.interfaces.cluster import ClusterPorts
++from storm.infrastructure.cluster.meta_client import MetaClient, parse_peers
++from storm.infrastructure.cluster.remote import (
++    RemoteDatasetRepository,
++    RemoteJobRepository,
++    RemoteModelRepository,
++    RemoteWorkerDirectory,
++)
++from storm.infrastructure.cluster.remote_artifacts import (
++    RemoteArtifactStore,
++    ReplicaDatasetBlobStore,
++)
++from storm.infrastructure.cluster.replica_client import ReplicaClient, parse_store_peers
++
++
++class ClusterConfigError(RuntimeError):
++    """Falta o es inválida la configuración del clúster: el nodo no debe arrancar."""
++
++
++def build_cluster(settings: Settings) -> ClusterPorts:
++    spec = settings.meta_peers or ",".join(settings.meta_endpoints)
++    if not spec:
++        raise ClusterConfigError("falta STORM_META_PEERS (o STORM_META_ENDPOINTS)")
++    if not settings.store_peers:
++        raise ClusterConfigError("falta STORM_STORE_PEERS")
++    if not settings.token_client:
++        raise ClusterConfigError("falta STORM_TOKEN_CLIENT")
++    try:
++        store_peers = parse_store_peers(settings.store_peers)
++        replicas = ReplicaClient(
++            settings.node_id,
++            store_peers,
++            settings.token_client,
++            rf=settings.store_rf,
++            transfer_s=settings.store_transfer_ms / 1000,
++            deadline_s=settings.store_deadline_ms / 1000,
++            retry_s=settings.store_retry_ms / 1000,
++        )
++    except ValueError as error:
++        raise ClusterConfigError(str(error)) from error
++    meta = MetaClient(
++        parse_peers(spec, settings.node_id),
++        settings.token_client,
++        attempt_timeout_s=settings.meta_timeout_ms / 1000,
++        deadline_s=settings.meta_deadline_ms / 1000,
++    )
++    cache = Path(settings.artifact_cache or settings.artifacts_root) / "api-cache"
++    return ClusterPorts(
++        datasets=RemoteDatasetRepository(meta),
++        jobs=RemoteJobRepository(meta),
++        models=RemoteModelRepository(meta),
++        artifacts=RemoteArtifactStore(replicas, cache),
++        workers=RemoteWorkerDirectory(meta),
++        dataset_blobs=ReplicaDatasetBlobStore(replicas),
++    )
+diff --git a/tests/unit/test_api_idempotency_key.py b/tests/unit/test_api_idempotency_key.py
+new file mode 100644
+index 0000000..dee16e6
+--- /dev/null
++++ b/tests/unit/test_api_idempotency_key.py
+@@ -0,0 +1,79 @@
++"""`Idempotency-Key` opcional en POST /jobs (docs/API_REMOTA.md §7). Aditivo: v1 intacto."""
++
++import pytest
++from fastapi.testclient import TestClient
++
++from storm.api.app import create_app
++from storm.api.settings import Settings
++from storm.infrastructure.cluster.fake_cluster import FakeCluster
++
++
++@pytest.fixture
++def env(tmp_path):
++    root = tmp_path / "datasets"
++    root.mkdir()
++    (root / "mpg.csv").write_bytes(b"a,b\n1,2\n")
++    cluster = FakeCluster()
++    client = TestClient(
++        create_app(Settings(database_url="sqlite://", datasets_root=str(root)), cluster.ports())
++    )
++    ds = client.post("/datasets", json={"name": "auto-mpg", "path": "mpg.csv"}).json()
++    return client, ds
++
++
++def body(ds, **kw):
++    return {"dataset_id": ds["id"], "algorithm": "linear_regression", "target": "mpg", **kw}
++
++
++def test_same_key_same_body_returns_the_same_job_and_creates_one(env):
++    client, ds = env
++    h = {"Idempotency-Key": "pedido-1"}
++    first = client.post("/jobs", json=body(ds), headers=h)
++    second = client.post("/jobs", json=body(ds), headers=h)
++    assert first.status_code == second.status_code == 201
++    assert first.json()["id"] == second.json()["id"]
++    assert len(client.get("/jobs").json()) == 1
++
++
++def test_same_key_different_body_is_a_conflict(env):
++    client, ds = env
++    h = {"Idempotency-Key": "pedido-2"}
++    client.post("/jobs", json=body(ds), headers=h)
++    other = client.post("/jobs", json=body(ds, params={"test_size": 0.3}), headers=h)
++    assert other.status_code == 409
++    assert other.json()["error"] == "idempotency_key_conflict"
++    assert len(client.get("/jobs").json()) == 1
++
++
++def test_different_keys_make_different_jobs(env):
++    client, ds = env
++    a = client.post("/jobs", json=body(ds), headers={"Idempotency-Key": "a"}).json()["id"]
++    b = client.post("/jobs", json=body(ds), headers={"Idempotency-Key": "b"}).json()["id"]
++    assert a != b
++
++
++def test_without_the_header_behaviour_is_v1(env):
++    client, ds = env
++    ids = {client.post("/jobs", json=body(ds)).json()["id"] for _ in range(3)}
++    assert len(ids) == 3  # sin clave, cada POST es un job nuevo (como en v1)
++
++
++@pytest.mark.parametrize("key", ["", "   ", "x" * 201])
++def test_invalid_key_is_422(env, key):
++    client, ds = env
++    r = client.post("/jobs", json=body(ds), headers={"Idempotency-Key": key})
++    assert r.status_code == 422 and r.json()["error"] == "invalid_job_params"
++
++
++def test_key_derives_the_same_job_id_on_any_node(tmp_path):
++    """El id sale de la clave: dos `api` distintos coinciden sin hablar entre sí."""
++    ids = []
++    for n in range(2):
++        root = tmp_path / f"d{n}"
++        root.mkdir()
++        (root / "mpg.csv").write_bytes(b"a,b\n1,2\n")
++        c = TestClient(create_app(Settings(database_url="sqlite://", datasets_root=str(root)),
++                                  FakeCluster().ports()))
++        ds = c.post("/datasets", json={"name": "x", "path": "mpg.csv"}).json()
++        ids.append(c.post("/jobs", json=body(ds), headers={"Idempotency-Key": "k"}).json()["id"])
++    assert ids[0] == ids[1]
+diff --git a/tests/unit/test_api_node.py b/tests/unit/test_api_node.py
+index 13c3965..de23ee4 100644
+--- a/tests/unit/test_api_node.py
++++ b/tests/unit/test_api_node.py
+@@ -28,15 +28,25 @@ def test_healthz_is_not_part_of_the_v1_openapi_contract(tmp_path):
+ 
+ def test_node_app_with_fake_backend_answers_healthz(tmp_path, monkeypatch):
+     monkeypatch.setenv("STORM_API_BACKEND", "fake")
++    monkeypatch.setenv("STORM_ALLOW_FAKE_BACKEND", "1")
+     monkeypatch.setenv("STORM_DATABASE_URL", "sqlite://")
+     monkeypatch.setenv("STORM_DATASETS_ROOT", str(tmp_path))
+     monkeypatch.setenv("STORM_ARTIFACTS_ROOT", str(tmp_path / "artifacts"))
+     assert TestClient(create_node_app()).get("/healthz").status_code == 200
+ 
+ 
+-def test_node_app_default_backend_refuses_to_start_until_block_5(monkeypatch):
+-    monkeypatch.delenv("STORM_API_BACKEND", raising=False)
+-    with pytest.raises(RuntimeError, match="Bloque 5"):
++def test_fake_backend_requires_explicit_opt_in(monkeypatch):
++    monkeypatch.setenv("STORM_API_BACKEND", "fake")
++    monkeypatch.delenv("STORM_ALLOW_FAKE_BACKEND", raising=False)
++    with pytest.raises(RuntimeError, match="STORM_ALLOW_FAKE_BACKEND"):
++        create_node_app()
++
++
++def test_default_backend_is_the_real_cluster_and_refuses_incomplete_config(monkeypatch):
++    for var in ("STORM_API_BACKEND", "STORM_META_PEERS", "STORM_META_ENDPOINTS",
++                "STORM_STORE_PEERS", "STORM_TOKEN_CLIENT"):
++        monkeypatch.delenv(var, raising=False)
++    with pytest.raises(RuntimeError, match="STORM_META_PEERS"):
+         create_node_app()
+ 
+ 
+diff --git a/tests/unit/test_api_remote_cluster.py b/tests/unit/test_api_remote_cluster.py
+new file mode 100644
+index 0000000..47de22d
+--- /dev/null
++++ b/tests/unit/test_api_remote_cluster.py
+@@ -0,0 +1,223 @@
++"""La API pública completa montada con `build_cluster` sobre `meta` y `store` falsos.
++
++Comprueba el contrato v1 de extremo a extremo por el camino REAL de composición (settings ->
++clientes HTTP) y las respuestas ante fallos, incluidos dobles fallos (docs/API_REMOTA.md §9).
++"""
++
++import joblib
++import pandas as pd
++import pytest
++from fastapi.testclient import TestClient
++from sklearn.linear_model import LinearRegression
++
++from fake_meta import FakeMeta
++from fake_store import FakeStores
++from storm.api.app import create_app
++from storm.api.settings import Settings
++from storm.infrastructure.cluster.remote_cluster import ClusterConfigError, build_cluster
++
++
++@pytest.fixture
++def world(tmp_path):
++    meta, stores = FakeMeta(n=3), FakeStores()
++    seed = tmp_path / "seed"
++    seed.mkdir()
++    (seed / "iris.csv").write_text("a,b\n1,2\n3,4\n")
++    settings = Settings(
++        database_url="sqlite://",
++        datasets_root=str(tmp_path / "unused"),
++        artifacts_root=str(tmp_path / "artifacts"),
++        datasets_source=str(seed),
++        node_id="n1",
++        meta_peers=meta.peers(),
++        store_peers=",".join(f"{i}={a}" for i, a in stores.peers.items()),
++        token_client="tok",
++        meta_timeout_ms=300,
++        meta_deadline_ms=800,
++        store_transfer_ms=2000,
++        store_deadline_ms=1500,
++        store_retry_ms=20,
++        active_ttl_ms=1000,
++        active_stale_max_ms=30000,
++    )
++    client = TestClient(create_app(settings, build_cluster(settings)))
++    yield client, meta, stores, settings
++    meta.close()
++    stores.close()
++
++
++def make_model(world, version=1, active=False):
++    client, meta, stores, settings = world
++    from storm.infrastructure.cluster.replica_client import ReplicaClient, parse_store_peers
++
++    replicas = ReplicaClient("n1", parse_store_peers(settings.store_peers), "tok",
++                             transfer_s=2, deadline_s=1.5, retry_s=0.02)
++    src = settings.artifacts_root + f"-src{version}.joblib"
++    X = pd.DataFrame({"a": [1.0, 2.0, 3.0, 4.0], "b": [0.0, 1.0, 0.0, 1.0]})
++    joblib.dump({"model": LinearRegression().fit(X, [2 * a + b for a, b in zip(X["a"], X["b"])]),
++                 "features": ["a", "b"], "target": "y"}, src)
++    ref = replicas.put(f"models/job-{version}/1/model.joblib", src)
++    return meta.add_model("iris-lr", version, f"job-{version}", active=active,
++                          artifact={"key": ref.key, "checksum": ref.checksum,
++                                    "size": ref.size, "replicas": list(ref.replicas)})
++
++
++def register(client, name="iris"):
++    return client.post("/datasets", json={"name": name, "path": "iris.csv"})
++
++
++def test_v1_flow_dataset_job_model_inference(world):
++    client, meta, stores, _ = world
++    r = register(client)
++    assert r.status_code == 201
++    ds = r.json()
++    assert set(ds) == {"id", "name", "path", "format", "size_bytes", "created_at"}  # v1 intacto
++    assert len(stores.holders(f"datasets/{ds['id']}/data")) == 3
++    assert client.get(f"/datasets/{ds['id']}").json()["name"] == "iris"
++
++    j = client.post("/jobs", json={"dataset_id": ds["id"], "algorithm": "kmeans"})
++    assert j.status_code == 201 and j.json()["status"] == "PENDING"
++    assert client.get(f"/jobs/{j.json()['id']}").json() == j.json()  # POST y GET coinciden
++
++    mid = make_model(world)
++    listed = client.get("/models", params={"name": "iris-lr"}).json()
++    assert listed[0]["algorithm"] == "mlp" and meta.count("GET", "/v1/jobs/") == 1  # sin N+1
++    assert client.post(f"/models/{mid}/deploy").status_code == 200
++    pred = client.post(f"/inference/{mid}", json={"features": {"a": 5.0, "b": 1.0}})
++    assert pred.status_code == 200 and pred.json()["prediction"] == pytest.approx(11.0)
++    assert client.get("/inference/stats").json()["global"]["total"] == 1
++
++
++def test_missing_job_and_dataset_keep_v1_errors(world):
++    client, *_ = world
++    assert client.get("/jobs/nope").status_code == 404
++    assert client.get("/jobs/nope").json()["error"] == "job_not_found"
++    assert client.get("/datasets/nope").json()["error"] == "dataset_not_found"
++    assert register(client).status_code == 201
++    dup = register(client)
++    assert dup.status_code == 409 and dup.json()["error"] == "dataset_already_exists"
++
++
++def test_queue_full_is_submission_failed_and_creates_no_job(world):
++    client, meta, *_ = world
++    ds = register(client).json()
++    meta.queue_max = 0
++    r = client.post("/jobs", json={"dataset_id": ds["id"], "algorithm": "kmeans"})
++    assert r.status_code == 503 and r.json()["error"] == "submission_failed"
++    assert meta.jobs == {}
++    assert client.get(f"/jobs/{r.json()['job_id']}").status_code == 404
++
++
++def test_lost_response_then_unknown_outcome_job_may_exist(world):
++    client, meta, *_ = world
++    ds = register(client).json()
++    meta.no_quorum_after_apply = 10_000  # aplica siempre, nunca confirma
++    r = client.post("/jobs", json={"dataset_id": ds["id"], "algorithm": "kmeans"})
++    assert r.status_code == 503 and r.json()["error"] == "submission_failed"
++    assert "desconocido" in r.json()["detail"]
++    meta.no_quorum_after_apply = 0
++    assert client.get(f"/jobs/{r.json()['job_id']}").status_code == 200  # el job SÍ existe
++
++
++def test_idempotency_key_makes_a_lost_response_safe_end_to_end(world):
++    client, meta, *_ = world
++    ds = register(client).json()
++    h = {"Idempotency-Key": "k-1"}
++    meta.no_quorum_after_apply = 10_000
++    first = client.post("/jobs", json={"dataset_id": ds["id"], "algorithm": "kmeans"}, headers=h)
++    assert first.status_code == 503  # el cliente no vio la respuesta
++    meta.no_quorum_after_apply = 0
++    retry = client.post("/jobs", json={"dataset_id": ds["id"], "algorithm": "kmeans"}, headers=h)
++    assert retry.status_code == 201 and retry.json()["id"] == first.json()["job_id"]
++    assert len(meta.jobs) == 1  # F8: reintento tras respuesta perdida, un solo job
++
++
++def test_leaderless_meta_is_503_cluster_unavailable_on_reads_and_writes(world):
++    client, meta, *_ = world
++    meta.leader = None
++    for r in (client.get("/jobs"), client.get("/models"), client.get("/workers"), register(client)):
++        assert r.status_code == 503 and r.json()["error"] == "cluster_unavailable"
++
++
++def test_meta_leader_change_is_transparent_to_the_client(world):
++    client, meta, *_ = world
++    register(client)
++    meta.leader = 2
++    assert client.get("/datasets").status_code == 200
++    meta.leader = 1
++    assert client.get("/datasets").status_code == 200
++
++
++def test_register_with_too_few_stores_is_dataset_upload_failed(world):
++    client, meta, stores, _ = world
++    for n in ("n3", "n4", "n5"):
++        stores.stop(n)
++    r = register(client)
++    assert r.status_code == 503 and r.json()["error"] == "dataset_upload_failed"
++    assert meta.datasets == {}
++
++
++def test_double_failure_meta_node_and_two_stores_api_keeps_working(world):
++    """Nivel 2: cae un `meta` (el líder) y dos `store`; registrar, desplegar e inferir siguen."""
++    client, meta, stores, _ = world
++    mid = make_model(world)  # artefacto subido antes del fallo
++    meta.stop(0)  # el líder cae
++    meta.leader = 1  # la «elección» elige otro
++    stores.stop("n2")
++    stores.stop("n5")
++    assert register(client).status_code == 201
++    assert client.post(f"/models/{mid}/deploy").status_code == 200
++    r = client.post(f"/inference/{mid}", json={"features": {"a": 1.0, "b": 0.0}})
++    assert r.status_code == 200
++
++
++def _client_with(world, **overrides):
++    import dataclasses
++
++    _, _, _, settings = world
++    cfg = dataclasses.replace(settings, **overrides)
++    return TestClient(create_app(cfg, build_cluster(cfg)))
++
++
++def test_inference_survives_meta_outage_only_through_stale_if_error(world):
++    """TTL=0 fuerza la lectura a `meta` en cada petición: lo que sirve entonces es la ventana."""
++    _, meta, *_ = world
++    mid = make_model(world)
++    client = _client_with(world, active_ttl_ms=0, active_stale_max_ms=30000)
++    assert client.post(f"/models/{mid}/deploy").status_code == 200
++    meta.leader = None  # sin quórum
++    r = client.post(f"/inference/{mid}", json={"features": {"a": 2.0, "b": 1.0}})
++    assert r.status_code == 200  # sirve el puntero conocido (obsolescencia declarada)
++
++
++def test_inference_fails_with_503_when_stale_window_is_disabled(world):
++    _, meta, *_ = world
++    mid = make_model(world)
++    client = _client_with(world, active_ttl_ms=0, active_stale_max_ms=0)
++    assert client.post(f"/models/{mid}/deploy").status_code == 200
++    meta.leader = None
++    r = client.post(f"/inference/{mid}", json={"features": {"a": 2.0, "b": 1.0}})
++    assert r.status_code == 503 and r.json()["error"] == "cluster_unavailable"
++
++
++def test_deploy_with_all_replicas_down_is_503_and_active_unchanged(world):
++    client, meta, stores, _ = world
++    old = make_model(world, version=1, active=True)
++    new = make_model(world, version=2)
++    for node in meta.models[new]["artifact"]["replicas"]:
++        stores.stop(node)
++    r = client.post(f"/models/{new}/deploy")
++    assert r.status_code == 503 and r.json()["error"] == "model_artifact_unavailable"
++    assert meta.models[old]["is_active"] and not meta.models[new]["is_active"]
++
++
++def test_build_cluster_refuses_incomplete_configuration(tmp_path):
++    with pytest.raises(ClusterConfigError, match="STORM_META_PEERS"):
++        build_cluster(Settings(store_peers="n1=n1:7002", token_client="t"))
++    with pytest.raises(ClusterConfigError, match="STORM_STORE_PEERS"):
++        build_cluster(Settings(meta_peers="n1=n1:7001", token_client="t"))
++    with pytest.raises(ClusterConfigError, match="STORM_TOKEN_CLIENT"):
++        build_cluster(Settings(meta_peers="n1=n1:7001", store_peers="n1=n1:7002"))
++    with pytest.raises(ClusterConfigError, match="RF"):
++        build_cluster(Settings(meta_peers="n1=n1:7001", store_peers="n1=n1:7002,n2=n2:7002",
++                               token_client="t", store_rf=3))
+diff --git a/tests/unit/test_deployment_pointer_cache.py b/tests/unit/test_deployment_pointer_cache.py
+new file mode 100644
+index 0000000..4bb62ee
+--- /dev/null
++++ b/tests/unit/test_deployment_pointer_cache.py
+@@ -0,0 +1,162 @@
++"""Política de lectura del puntero «modelo activo» (docs/API_REMOTA.md §6)."""
++
++import pytest
++
++from storm.application.interfaces.cluster import ClusterUnavailable
++from storm.application.interfaces.model_loader import ModelLoader
++from storm.application.interfaces.model_repository import ModelNotFound, ModelRepository
++from storm.application.services.deployment_service import DeploymentService, ModelNotDeployed
++from storm.domain.model import Model
++
++
++class Clock:
++    def __init__(self):
++        self.t = 0.0
++
++    def __call__(self):
++        return self.t
++
++
++class Models(ModelRepository):
++    """`meta` simulado: versiones de un nombre con un activo; cuenta lecturas; puede caer."""
++
++    def __init__(self):
++        self.models = {
++            f"m{v}": Model(id=f"m{v}", name="n", version=v, job_id=f"j{v}",
++                           artifact_path=f"p{v}", metrics={}, is_active=(v == 1))
++            for v in (1, 2)
++        }
++        self.reads = 0
++        self.down = False
++
++    def _check(self):
++        if self.down:
++            raise ClusterUnavailable("sin quórum")
++
++    def get(self, model_id):
++        self._check()
++        self.reads += 1
++        return self.models.get(model_id)
++
++    def list_by_name(self, name):
++        self._check()
++        return sorted(self.models.values(), key=lambda m: m.version)
++
++    def set_active(self, name, model_id):
++        self._check()
++        for k, m in list(self.models.items()):
++            self.models[k] = Model(**{**m.__dict__, "is_active": k == model_id})
++        return self.models[model_id]
++
++    def create(self, *a, **k): ...
++    def get_by_job_id(self, job_id): ...
++    def list(self): ...
++    def get_active(self, name): ...
++
++
++class Loader(ModelLoader):
++    def __init__(self):
++        self.loads = []
++
++    def load(self, ref):
++        self.loads.append(ref)
++        return f"loaded:{ref}"
++
++
++def make(ttl=1.0, stale=30.0, models=None, clock=None):
++    models = models or Models()
++    clock = clock or Clock()
++    svc = DeploymentService(models, Loader(), active_ttl_s=ttl, stale_max_s=stale, monotonic=clock)
++    return svc, models, clock
++
++
++def test_fresh_view_is_served_without_asking_meta():
++    svc, models, clock = make()
++    svc.get_loaded("m1")
++    clock.t = 0.9
++    svc.get_loaded("m1")
++    assert models.reads == 1
++    clock.t = 1.1
++    svc.get_loaded("m1")
++    assert models.reads == 2
++
++
++def test_ttl_zero_reads_meta_on_every_request():
++    svc, models, _ = make(ttl=0.0, stale=0.0)
++    for _ in range(3):
++        svc.get_loaded("m1")
++    assert models.reads == 3
++
++
++def test_deploy_is_visible_immediately_on_the_same_node_even_with_a_long_ttl():
++    """A4: read-your-writes en el nodo que despliega."""
++    svc, models, _ = make(ttl=3600.0)
++    svc.get_loaded("m1")
++    svc.deploy("m2")
++    reads = models.reads
++    _, loaded = svc.get_loaded("m2")
++    assert loaded == "loaded:p2" and models.reads == reads  # ni siquiera hace falta leer
++    with pytest.raises(ModelNotDeployed):
++        svc.get_loaded("m1")  # la versión anterior dejó de servirse en este nodo
++
++
++def test_other_node_sees_the_new_pointer_within_ttl():
++    """A5: la obsolescencia entre nodos está acotada por el TTL."""
++    shared, clock = Models(), Clock()
++    a, _, _ = make(models=shared, clock=clock)
++    b, _, _ = make(models=shared, clock=clock)
++    b.get_loaded("m1")  # B cachea que m1 es el activo (t=0)
++    a.deploy("m2")  # A cambia el puntero en meta
++    clock.t = 0.5
++    b.get_loaded("m1")  # dentro del TTL: B aún sirve la versión anterior (declarado)
++    clock.t = 1.01
++    with pytest.raises(ModelNotDeployed):
++        b.get_loaded("m1")  # pasado el TTL: B ya ve el puntero nuevo
++    assert b.get_loaded("m2")[0].is_active
++
++
++def test_meta_down_serves_the_old_view_until_stale_max_then_fails():
++    svc, models, clock = make(ttl=1.0, stale=30.0)
++    svc.get_loaded("m1")
++    models.down = True
++    clock.t = 10.0  # caducó el TTL pero no el máximo
++    assert svc.get_loaded("m1")[0].id == "m1"
++    clock.t = 30.0
++    assert svc.get_loaded("m1")[0].id == "m1"
++    clock.t = 30.5
++    with pytest.raises(ClusterUnavailable):
++        svc.get_loaded("m1")
++
++
++def test_meta_down_without_any_prior_view_fails():
++    svc, models, _ = make()
++    models.down = True
++    with pytest.raises(ClusterUnavailable):
++        svc.get_loaded("m1")
++
++
++def test_stale_if_error_disabled_with_zero_max():
++    svc, models, clock = make(ttl=1.0, stale=0.0)
++    svc.get_loaded("m1")
++    models.down = True
++    clock.t = 1.5
++    with pytest.raises(ClusterUnavailable):
++        svc.get_loaded("m1")
++
++
++def test_unknown_model_is_not_cached_and_raises_not_found():
++    svc, models, _ = make()
++    with pytest.raises(ModelNotFound):
++        svc.get_loaded("zzz")
++    with pytest.raises(ModelNotFound):
++        svc.get_loaded("zzz")
++    assert models.reads == 2
++
++
++def test_never_serves_a_model_that_was_not_active_when_last_read():
++    svc, models, _ = make()
++    with pytest.raises(ModelNotDeployed):
++        svc.get_loaded("m2")  # m2 nunca fue activo: jamás se sirve
++    models.down = True
++    with pytest.raises(ModelNotDeployed):
++        svc.get_loaded("m2")  # ni siquiera con meta caído
+diff --git a/tests/unit/test_stats_aggregation.py b/tests/unit/test_stats_aggregation.py
+new file mode 100644
+index 0000000..7dad61d
+--- /dev/null
++++ b/tests/unit/test_stats_aggregation.py
+@@ -0,0 +1,152 @@
++"""Estadísticas agregadas entre nodos (docs/API_REMOTA.md §8)."""
++
++import json
++import random
++import threading
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++
++import pytest
++from fastapi.testclient import TestClient
++
++from storm.api.app import create_app
++from storm.api.settings import Settings
++from storm.application.services.inference_stats_service import (
++    InferenceStatsService,
++    PeerSampleSource,
++    Sample,
++)
++from storm.domain.inference_log import InferenceLog
++from storm.infrastructure.cluster.fake_cluster import FakeCluster
++from storm.infrastructure.cluster.meta_client import Endpoint
++from storm.infrastructure.cluster.peer_stats import HttpPeerSamples
++
++
++class Logs:
++    def __init__(self, rows):
++        self.rows = rows
++
++    def list(self):
++        return [InferenceLog(m, lat, ok) for m, lat, ok in self.rows]
++
++    def add(self, log): ...
++
++
++class Peers(PeerSampleSource):
++    def __init__(self, rows, missing=()):
++        self.rows, self.missing = rows, list(missing)
++
++    def fetch(self):
++        return [Sample(m, lat, ok) for m, lat, ok in self.rows], self.missing
++
++
++def rows(seed, n):
++    r = random.Random(seed)
++    return [(r.choice("abc"), round(r.uniform(1, 100), 3), r.random() > 0.2) for _ in range(n)]
++
++
++@pytest.mark.parametrize("seed", range(20))
++def test_aggregate_equals_stats_of_the_union(seed):
++    """A8: repartir los logs entre N nodos no cambia el resultado (p95 incluido)."""
++    r = random.Random(seed)
++    allrows = rows(seed, r.randint(0, 60))
++    nodes = r.randint(1, 5)
++    parts = [[] for _ in range(nodes)]
++    for row in allrows:
++        parts[r.randrange(nodes)].append(row)
++    me, others = parts[0], parts[1:]
++    agg = InferenceStatsService(Logs(me), Peers([x for p in others for x in p]))
++    single = InferenceStatsService(Logs(allrows))
++    assert agg.stats() == single.stats()
++
++
++def test_single_node_without_peers_is_identical_to_v1():
++    data = rows(1, 25)
++    assert InferenceStatsService(Logs(data)).stats()["global"]["total"] == 25
++
++
++def test_missing_peers_are_reported_sorted(tmp_path):
++    svc = InferenceStatsService(Logs(rows(2, 5)), Peers([], missing=["n4", "n3"]))
++    _, missing = svc.stats_with_missing()
++    assert missing == ["n3", "n4"]
++
++
++def make_app(tmp_path, stats_peers=None, token_node="nodo-tok"):
++    root = tmp_path / "d"
++    root.mkdir(exist_ok=True)
++    app = create_app(
++        Settings(database_url="sqlite://", datasets_root=str(root), token_node=token_node,
++                 node_id="n1"),
++        FakeCluster().ports(),
++    )
++    if stats_peers is not None:
++        app.state.inference_stats_service = InferenceStatsService(
++            app.state.inference_stats_service._logs, stats_peers
++        )
++    return app
++
++
++def test_stats_route_adds_missing_header_and_keeps_v1_body(tmp_path):
++    client = TestClient(make_app(tmp_path, Peers([], missing=["n3"])))
++    r = client.get("/inference/stats")
++    assert r.status_code == 200 and r.headers["X-Storm-Stats-Missing"] == "n3"
++    assert set(r.json()) == {"global", "by_model"}
++
++
++def test_stats_route_has_no_header_when_everyone_answered(tmp_path):
++    client = TestClient(make_app(tmp_path, Peers([])))
++    assert "X-Storm-Stats-Missing" not in client.get("/inference/stats").headers
++
++
++def test_internal_samples_require_the_node_token(tmp_path):
++    client = TestClient(make_app(tmp_path))
++    assert client.get("/internal/inference/samples").status_code == 401
++    bad = client.get("/internal/inference/samples", headers={"Authorization": "Bearer otro"})
++    assert bad.status_code == 401 and bad.json()["error"] == "unauthenticated"
++    ok = client.get("/internal/inference/samples", headers={"Authorization": "Bearer nodo-tok"})
++    assert ok.status_code == 200 and ok.json() == {"node_id": "n1", "samples": []}
++
++
++def test_internal_samples_do_not_exist_without_a_node_token(tmp_path):
++    client = TestClient(make_app(tmp_path, token_node=None))
++    assert client.get("/internal/inference/samples").status_code == 404
++
++
++def test_internal_route_is_not_in_the_v1_openapi(tmp_path):
++    paths = TestClient(make_app(tmp_path)).get("/openapi.json").json()["paths"]
++    assert not any(p.startswith("/internal") for p in paths)
++
++
++def _peer_server(samples):
++    class H(BaseHTTPRequestHandler):
++        def log_message(self, *a): ...
++
++        def do_GET(self):
++            if self.headers.get("Authorization") != "Bearer nodo-tok":
++                self.send_response(401)
++                self.send_header("Content-Length", "0")
++                self.end_headers()
++                return
++            raw = json.dumps({"node_id": "x", "samples": samples}).encode()
++            self.send_response(200)
++            self.send_header("Content-Length", str(len(raw)))
++            self.end_headers()
++            self.wfile.write(raw)
++
++    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
++    threading.Thread(target=lambda: srv.serve_forever(poll_interval=0.01), daemon=True).start()
++    return srv, f"127.0.0.1:{srv.server_address[1]}"
++
++
++def test_http_peer_samples_collects_and_reports_unreachable_and_unauthorized():
++    s1, a1 = _peer_server([["m1", 10.0, True], ["m1", 20.0, False]])
++    s2, a2 = _peer_server([["m2", 5.0, True]])
++    try:
++        peers = [Endpoint("n2", a1), Endpoint("n3", a2), Endpoint("n4", "127.0.0.1:1")]
++        got, missing = HttpPeerSamples(peers, "nodo-tok", 0.5).fetch()
++        assert sorted((s.model_id, s.latency_ms, s.success) for s in got) == [
++            ("m1", 10.0, True), ("m1", 20.0, False), ("m2", 5.0, True)]
++        assert missing == ["n4"]
++        bad, miss2 = HttpPeerSamples(peers[:1], "mal-token", 0.5).fetch()
++        assert bad == [] and miss2 == ["n2"]  # un 401 cuenta como par ausente, no como éxito
++    finally:
++        s1.shutdown(); s2.shutdown()
+-- 
+2.43.0
+

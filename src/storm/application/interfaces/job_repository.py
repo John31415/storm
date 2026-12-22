@@ -9,8 +9,11 @@ class JobAlreadyExists(Exception):
 
 class JobRepository(ABC):
     @abstractmethod
-    def add(self, job: Job) -> None:
-        """Persiste un job nuevo. Lanza JobAlreadyExists si el id ya existe."""
+    def add(self, job: Job) -> Job | None:
+        """Persiste un job nuevo. Lanza JobAlreadyExists si el id ya existe.
+
+        Devuelve el job tal como quedó guardado si la fuente de verdad lo modifica
+        (p. ej. `created_at` lo fija `meta`); None si es el mismo objeto."""
 
     @abstractmethod
     def get(self, job_id: str) -> Job | None: ...

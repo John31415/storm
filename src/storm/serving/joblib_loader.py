@@ -9,6 +9,7 @@ from storm.application.interfaces.model_loader import (
     LoadedModel,
     ModelLoader,
 )
+from storm.domain.model import ArtifactRef
 
 
 class _SklearnModel(LoadedModel):
@@ -46,11 +47,17 @@ class JoblibModelLoader(ModelLoader):
     def __init__(self, store: ArtifactStore) -> None:
         self._store = store
 
-    def load(self, artifact_ref: str) -> LoadedModel:
+    def load(self, artifact_ref: str | ArtifactRef) -> LoadedModel:
+        label = artifact_ref.key if isinstance(artifact_ref, ArtifactRef) else artifact_ref
         try:
-            bundle = joblib.load(self._store.open_local(artifact_ref))
+            path = (
+                self._store.fetch(artifact_ref)
+                if isinstance(artifact_ref, ArtifactRef)
+                else self._store.open_local(artifact_ref)
+            )
+            bundle = joblib.load(path)
             return _SklearnModel(bundle["model"], list(bundle["features"]))
         except ArtifactNotFound:
-            raise ArtifactUnavailable(artifact_ref) from None
+            raise ArtifactUnavailable(label) from None
         except Exception as error:
-            raise ArtifactUnavailable(f"{artifact_ref}: {error}") from error
+            raise ArtifactUnavailable(f"{label}: {error}") from error

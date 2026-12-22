@@ -1,12 +1,12 @@
 """Fábrica de la API de un nodo: `uvicorn storm.api.main:create_node_app --factory`.
 
-Elige de dónde sale el estado distribuido con STORM_API_BACKEND:
+STORM_API_BACKEND:
 
-  cluster  (por defecto) clientes HTTP de `meta` y `store`. NO implementado hasta el
-           Bloque 5: falla al arrancar con un mensaje claro en vez de simular.
-  fake     FakeCluster en memoria. SOLO andamiaje del Bloque 1, para que el nodo
-           arranque y responda /healthz. Cada nodo tendría su propio estado aislado:
-           no es un sistema distribuido, y el compose lo declara explícitamente.
+  cluster  (por defecto) clientes HTTP de `meta` y `store` (docs/API_REMOTA.md). Falla al
+           arrancar, con un mensaje claro, si falta configuración: nunca simula.
+  fake     FakeCluster en memoria. SOLO para pruebas: cada nodo tendría su propio estado
+           aislado y no sería un sistema distribuido. Exige STORM_ALLOW_FAKE_BACKEND=1
+           para que no pueda llegar a producción por error.
 """
 from __future__ import annotations
 
@@ -22,6 +22,11 @@ def create_node_app() -> FastAPI:
     settings = Settings.from_env()
     backend = os.environ.get("STORM_API_BACKEND", "cluster")
     if backend == "fake":
+        if os.environ.get("STORM_ALLOW_FAKE_BACKEND") != "1":
+            raise RuntimeError(
+                "STORM_API_BACKEND=fake es solo para pruebas: requiere "
+                "STORM_ALLOW_FAKE_BACKEND=1"
+            )
         from storm.infrastructure.cluster.fake_cluster import FakeCluster
         from storm.infrastructure.storage.filesystem_artifact_store import (
             FilesystemArtifactStore,
@@ -30,8 +35,7 @@ def create_node_app() -> FastAPI:
         cluster = FakeCluster(artifacts=FilesystemArtifactStore(settings.artifacts_root))
         return create_app(settings, cluster.ports())
     if backend == "cluster":
-        raise RuntimeError(
-            "STORM_API_BACKEND=cluster: el cliente HTTP de meta/store llega en el "
-            "Bloque 5. Usa STORM_API_BACKEND=fake solo para pruebas de infraestructura."
-        )
+        from storm.infrastructure.cluster.remote_cluster import build_cluster
+
+        return create_app(settings, build_cluster(settings))
     raise RuntimeError(f"STORM_API_BACKEND inválido: {backend!r} (cluster|fake)")

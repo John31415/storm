@@ -1,6 +1,8 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from storm.domain.model import ArtifactRef
+
 
 class ArtifactAlreadyExists(Exception):
     """Ya existe un artefacto con esa clave. Los artefactos son inmutables."""
@@ -34,3 +36,12 @@ class ArtifactStore(ABC):
 
     @abstractmethod
     def exists(self, ref: str) -> bool: ...
+
+    def fetch(self, artifact: ArtifactRef) -> Path:
+        """Ruta local de un artefacto REGISTRADO (clave + checksum + réplicas).
+
+        Por defecto ignora checksum y réplicas (almacenes locales). Los almacenes remotos
+        lo sobrescriben y verifican el contenido contra `artifact.checksum`.
+        Lanza ArtifactNotFound si no se puede obtener verificado.
+        """
+        return self.open_local(artifact.key)

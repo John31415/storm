@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 
 from storm.api.schemas.inference import InferenceRequest, InferenceResponse
 from storm.application.services.inference_service import InferenceService
@@ -20,8 +20,13 @@ def get_stats_service(request: Request) -> InferenceStatsService:
 @router.get(
     "/stats", response_model=InferenceStatsResponse, response_model_by_alias=True
 )
-def inference_stats(service: InferenceStatsService = Depends(get_stats_service)):
-    return service.stats()
+def inference_stats(
+    response: Response, service: InferenceStatsService = Depends(get_stats_service)
+):
+    body, missing = service.stats_with_missing()
+    if missing:  # cabecera aditiva: el cuerpo conserva el formato v1
+        response.headers["X-Storm-Stats-Missing"] = ",".join(missing)
+    return body
 
 
 @router.post("/{model_id}", response_model=InferenceResponse)

@@ -23,6 +23,10 @@ class Dataset:
     size_bytes: int
     id: str = field(default_factory=lambda: str(uuid4()))
     created_at: datetime = field(default_factory=_now)
+    # Réplicas en `store` (PROTOCOLO §12.2). Vacíos = registro por ruta (sin blob).
+    checksum: str | None = None
+    blob_key: str | None = None
+    replicas: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.name.strip():

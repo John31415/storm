@@ -9,7 +9,7 @@ class DatasetAlreadyExists(Exception):
 
 class DatasetRepository(ABC):
     @abstractmethod
-    def add(self, dataset: Dataset) -> None:
+    def add(self, dataset: Dataset) -> Dataset | None:
         """Persiste un dataset. Lanza DatasetAlreadyExists si hay conflicto."""
 
     @abstractmethod

@@ -1,5 +1,7 @@
 """Política de lectura del puntero «modelo activo» (docs/API_REMOTA.md §6)."""
 
+import time
+
 import pytest
 
 from storm.application.interfaces.cluster import ClusterUnavailable
@@ -160,3 +162,120 @@ def test_never_serves_a_model_that_was_not_active_when_last_read():
     models.down = True
     with pytest.raises(ModelNotDeployed):
         svc.get_loaded("m2")  # ni siquiera con meta caído
+
+
+# --- modo degradado: cambio posterior a la medida A7 ----------------------------------------------
+
+import threading  # noqa: E402
+
+
+class BlockingModels(Models):
+    """`get` puede quedarse esperando (meta sin quórum agota su plazo de 5 s) y cuenta las llamadas
+    concurrentes: así se comprueba que las peticiones NO esperan y que solo hay un sondeo en vuelo."""
+
+    def __init__(self):
+        super().__init__()
+        self.block = threading.Event()  # si está activo, get espera a `release`
+        self.release = threading.Event()
+        self.in_flight = 0
+        self.max_in_flight = 0
+        self._m = threading.Lock()
+
+    def get(self, model_id):
+        with self._m:
+            self.in_flight += 1
+            self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        try:
+            if self.block.is_set():
+                self.release.wait(0.3)  # «el plazo de meta» simulado; real: 5 s
+                raise ClusterUnavailable("sin quórum (tras esperar el plazo)")
+            return super().get(model_id)
+        finally:
+            with self._m:
+                self.in_flight -= 1
+
+
+def join_probes(svc, timeout=5):
+    for t in list(svc._probe_threads.values()):
+        t.join(timeout)
+
+
+def test_degraded_requests_do_not_wait_for_meta_and_only_one_probe_runs():
+    models = BlockingModels()
+    svc, _, clock = make(ttl=1.0, stale=30.0, models=models)
+    svc.get_loaded("m1")  # vista fresca
+    models.block.set()
+    clock.t = 1.5
+    # La PRIMERA petición que descubre el corte sí espera (aquí: get lanza al soltar el plazo).
+    models.release.set()
+    svc.get_loaded("m1")  # falla -> modo degradado, sirve la vista vieja
+    models.release.clear()
+    assert "m1" in svc._degraded
+    # A partir de aquí ninguna petición espera, aunque el sondeo siga bloqueado en meta.
+    done = []
+    for i in range(20):
+        t0 = time.monotonic()
+        clock.t = 2.0 + i * 0.1
+        model, _ = svc.get_loaded("m1")
+        done.append(time.monotonic() - t0)
+        assert model.id == "m1"
+    assert sum(done) < 1.0, done  # si esperasen a meta serían 20 x 0,3 s = 6 s
+    assert models.max_in_flight == 1  # un único sondeo en vuelo (single-flight)
+    models.release.set()
+    join_probes(svc)
+
+
+def test_degraded_without_a_usable_view_fails_fast_instead_of_waiting():
+    models = BlockingModels()
+    svc, _, clock = make(ttl=1.0, stale=30.0, models=models)
+    svc.get_loaded("m1")
+    models.down = True
+    clock.t = 10.0
+    svc.get_loaded("m1")  # descubre el corte (get lanza ClusterUnavailable al instante)
+    models.block.set()
+    clock.t = 31.0  # vista más vieja que stale_max
+    t0 = time.monotonic()
+    with pytest.raises(ClusterUnavailable):
+        svc.get_loaded("m1")
+    assert time.monotonic() - t0 < 0.2  # 503 inmediato; esperar a meta serían 0,3 s
+    models.release.set()
+    join_probes(svc)
+
+
+def test_recovery_the_probe_refreshes_the_view_and_leaves_degraded_mode():
+    models = BlockingModels()
+    svc, _, clock = make(ttl=1.0, stale=30.0, models=models)
+    svc.get_loaded("m1")
+    models.down = True
+    clock.t = 5.0
+    svc.get_loaded("m1")  # degradado, sirve la vista vieja
+    join_probes(svc)
+    assert "m1" in svc._degraded
+    models.down = False  # meta vuelve; mientras tanto, alguien desplegó m2
+    models.set_active("n", "m2")
+    clock.t = 6.0
+    svc.get_loaded("m1")  # lanza un sondeo; aún sirve la vista vieja
+    join_probes(svc)
+    assert "m1" not in svc._degraded
+    clock.t = 6.1
+    with pytest.raises(ModelNotDeployed):
+        svc.get_loaded("m1")  # ya ve el puntero nuevo: m1 dejó de estar activo
+
+
+def test_healthy_path_is_unchanged_by_degraded_mode():
+    svc, models, clock = make(ttl=1.0, stale=30.0)
+    for _ in range(3):
+        svc.get_loaded("m1")
+    assert models.reads == 1 and not svc._degraded and not svc._probe_threads
+
+
+def test_never_serves_a_never_active_model_even_when_degraded():
+    models = BlockingModels()
+    svc, _, clock = make(ttl=1.0, stale=30.0, models=models)
+    with pytest.raises(ModelNotDeployed):
+        svc.get_loaded("m2")
+    models.down = True
+    clock.t = 5.0
+    with pytest.raises(ModelNotDeployed):
+        svc.get_loaded("m2")  # la vista dice «no activo»: se respeta aunque meta esté caído
+    join_probes(svc)

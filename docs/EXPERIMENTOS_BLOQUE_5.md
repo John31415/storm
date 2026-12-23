@@ -142,6 +142,10 @@ Modelo desplegado en n4; se matan los `meta` de n1, n2 y n3; inferencias válida
 | P7.3 | inferencias que empiezan ≥ 36 s tras el fallo: todas 503 `cluster_unavailable` (fracción 1) | ventana agotada |
 | P7.4 | `GET /jobs` durante el corte: todas 503 `cluster_unavailable`; p50 ∈ [4500 ; 6000] ms | sin quórum |
 | P7.5 | tras revivir los `meta`: primera inferencia < 500 ms en ∈ [1 ; 20] s | elección + TTL |
+| P7.6 | **(A7′, tras el arreglo)** inferencias que empiezan ≤ 25 s con latencia > 1000 ms ∈ [0 ; 1] | solo la primera petición que descubre el corte espera el plazo de `meta`; después el modo degradado sirve la vista vieja sin esperar |
+| P7.7 | **(A7′)** inferencias que empiezan ≥ 36 s: todas 503 `cluster_unavailable` con p50 ≤ 500 ms | sin vista válida y en modo degradado se falla al instante |
+
+P7.6 y P7.7 se escribieron **después de ver A7** (ver §5); en A7′ no se juzga P7.2, que describía el defecto.
 
 **Riesgo declarado antes de medir:** P7.2 describe un defecto de diseño (la inferencia se queda esperando el plazo
 completo de `meta` en cada petición). Si se confirma, se corrige (no reintentar el refresco mientras dure un
@@ -175,7 +179,37 @@ Partición de red y sobrecarga (Bloque 6); tres fallos salvo A3-P3.5 y A7; nodo 
 (F4); `Idempotency-Key` con clientes que **no** la envían (declarado at-least-once); sensibilidad del TTL más allá de
 1000 y 0; `meta` con cientos de jobs; el límite de memoria de la caché de artefactos del `api`.
 
-## 4. Resultados
+## 4. Resultados parciales (se completan al cierre)
 
-*(se rellena tras ejecutar: observado / veredicto por predicción, fallos de instrumento, predicciones falladas,
-no evaluables, cambios posteriores a la medida)*
+| Escenario | Predicciones OK | Fuera / no evaluables |
+|---|---|---|
+| control | 3/3 | — |
+| A0 | 6/6 | — |
+| A1 | 7/7 | — |
+| A2 | 5/6 | **P2.6** (0,3 s frente a [1 ; 15]): estimación pesimista mía, no un defecto |
+| A3 | 3/4 | **P3.2** (6,5–6,7 s en 3 ejecuciones frente a ≤ 3 s): arranque en frío de scikit-learn; ver §5 |
+| A3d | 2/2 | primera ejecución de P3.5/P3.6: **no evaluable** (defecto del instrumento) |
+| D1–D4 | 22/24 | **Pd.5** en D2 y D3 (4,6 s frente a [8 ; 60]): cota inferior mía mal calibrada; mecanismo sin verificar |
+| A5 | 6/6 | — |
+| A6 | 4/4 | — |
+| A7 | 4/5 | **P7.2**: la mediana ocultaba la cola; ver §5 |
+
+## 5. Cambios posteriores a la medida (declarados)
+
+1. **A3 partido en `a3` y `a3d`** (instrumento). La primera ejecución usó un conjunto de réplicas capturado antes de que el
+   reparador lo moviera: `deploy2` devolvió 200 con el modelo activo, legítimamente. `a3d` lee el registro justo antes de matar.
+   Los datos de la primera ejecución se conservan y se declaran **no evaluables** para P3.5/P3.6.
+2. **Precarga de scikit-learn al arrancar el `api`** (diseño, `serving/warmup.py`). Causa medida: el primer `deploy` de un proceso
+   `api` tarda 6,4–7,7 s (5 medidas) frente a 33–42 ms el segundo. Re-medida A/B con la imagen reconstruida:
+   **sin precarga 6449 ms; con precarga 78 ms** (P3.2 OK). Dos ejecuciones previas usaron una imagen **sin el parche** (olvido mío:
+   el código Python va dentro de la imagen) y se conservan como mediciones válidas de arranque en frío.
+3. **Guardia de imagen desactualizada y registro de tiempos por job** (instrumento): el arnés avisa si `serving/warmup.py` falta
+   en la imagen y guarda worker y tiempos de cada job, para poder explicar Pd.5.
+4. **Modo degradado del puntero activo** (diseño, `DeploymentService`). A7 mostró que con `meta` sin quórum cada petición
+   esperaba el plazo completo de 5 s antes de servir la vista vieja (13 inferencias en 25 s: 8 en el primer segundo y ≈ 5 de ≈ 5 s).
+   Ahora, tras un fallo, el modelo pasa a degradado: las peticiones no esperan y un único sondeo de fondo comprueba a `meta`.
+   Se re-mide como **A7′** con P7.6/P7.7.
+
+## 6. Resultados finales
+
+*(se rellena tras A7′: observado / veredicto por predicción, y la lista de predicciones falladas)*

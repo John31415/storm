@@ -38,5 +38,5 @@ want d4      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run d4; }
 want a5      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run a5; }
 want a6      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run a6 --ttl-ms 1000;
                   fresh STORM_API_ACTIVE_TTL_MS=0;    run a6 --ttl-ms 0; }
-want a7      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run a7; }
+want a7      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run a7 ${A7_AFTER_FIX:+--after-fix}; }
 echo; echo "### campaña terminada; datos en $OUT/"

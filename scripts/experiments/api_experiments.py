@@ -53,6 +53,9 @@ PRED = {
     "P7.1": (0, 0, "inferencias ≤25 s con estado ≠200"), "P7.2": (4500, 6000, "latencia p50 ms en ≤25 s"),
     "P7.3": (1, 1, "fracción 503 cluster_unavailable en ≥36 s"),
     "P7.4": (4500, 6000, "GET /jobs: p50 ms (-1 si alguno no fue 503)"), "P7.5": (1, 20, "s hasta inferencia <500 ms"),
+    # Escritas DESPUÉS de ver A7 (declarado): predicciones sobre el arreglo del modo degradado (A7').
+    "P7.6": (0, 1, "A7': inferencias ≤25 s con latencia > 1000 ms"),
+    "P7.7": (0, 500, "A7': 503 de ≥36 s, p50 ms (-1 si alguno no fue 503 cluster_unavailable)"),
     "PC.1": (1, 1, "fracción de fallos contra api caído"), "PC.2": (1, 1, "fantasmas detectados"),
     "PC.3": (1, 1, "TTL real == esperado"),
 }
@@ -702,8 +705,17 @@ def s_a7(c: Ctx):
     stop.set(); [t.join() for t in th]
     early = [x for x in infs if x[0] <= 25]
     late = [x for x in infs if x[0] >= 36]
+    slow = [x for x in early if x[2] > 1000]
+    print(f"  distribución: {len(early)} inferencias ≤25 s, {len(slow)} con > 1000 ms "
+          f"(inicios s: {[round(x[0], 1) for x in slow]}); primeras latencias ms: "
+          f"{[round(x[2]) for x in early[:15]]}")
     judge("P7.1", sum(1 for x in early if x[1] != 200), f"n={len(early)}")
-    judge("P7.2", L.pct([x[2] for x in early], 0.5) if early else None)
+    if c.a.after_fix:
+        judge("P7.6", len(slow))
+        all503 = bool(late) and all(x[1] == 503 and x[3] == "cluster_unavailable" for x in late)
+        judge("P7.7", L.pct([x[2] for x in late], 0.5) if all503 else -1, f"n={len(late)}")
+    else:
+        judge("P7.2", L.pct([x[2] for x in early], 0.5) if early else None)
     judge("P7.3", (sum(1 for x in late if x[1] == 503 and x[3] == "cluster_unavailable") / len(late)) if late else None, f"n={len(late)}")
     allj = all(x[1] == 503 and x[3] == "cluster_unavailable" for x in jobs)
     judge("P7.4", L.pct([x[2] for x in jobs], 0.5) if allj and jobs else -1, f"n={len(jobs)}")
@@ -733,6 +745,8 @@ def main() -> int:
     ap.add_argument("--dataset", default="auto-mpg")
     ap.add_argument("--algorithm", default="linear_regression")
     ap.add_argument("--target", default="mpg")
+    ap.add_argument("--after-fix", action="store_true",
+                    help="A7' (tras el arreglo del modo degradado): juzga P7.6/P7.7 en vez de P7.2")
     a = ap.parse_args()
     c = Ctx(a)
     print(f"== {a.scenario}  (TTL esperado {a.ttl_ms} ms, dataset {c.rel})")

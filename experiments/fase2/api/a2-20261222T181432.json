@@ -1,0 +1,107 @@
+{
+ "verdicts": [
+  {
+   "id": "P2.1",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "operaciones fallidas",
+   "note": "[]"
+  },
+  {
+   "id": "P2.2",
+   "pred": [
+    300,
+    3000
+   ],
+   "obs": 639.6243979979772,
+   "verdict": "OK",
+   "desc": "latencia m\u00e1x en [kill,+10s] ms",
+   "note": ""
+  },
+  {
+   "id": "P2.3",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "operaciones > 5000 ms",
+   "note": ""
+  },
+  {
+   "id": "P2.4",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "violaciones exactamente-una-vez",
+   "note": "{}"
+  },
+  {
+   "id": "P2.5",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "jobs sin SUCCEEDED",
+   "note": ""
+  },
+  {
+   "id": "P2.6",
+   "pred": [
+    1,
+    15
+   ],
+   "obs": 0.25433152500045253,
+   "verdict": "FUERA",
+   "desc": "s hasta seguidor",
+   "note": ""
+  }
+ ],
+ "data": {
+  "fault": {
+   "ts": 1797977652612,
+   "what": "kill -9 n1:meta (l\u00edder)"
+  },
+  "revive": {
+   "seconds": 0.25433152500045253
+  },
+  "load": {
+   "ops": 122,
+   "failed": 0,
+   "failed_detail": [],
+   "latency_ms": {
+    "n": 122,
+    "p50": 9.10680500237504,
+    "p95": 34.69079099886585,
+    "max": 639.6243979979772
+   },
+   "window_max_ms": 639.6243979979772,
+   "over_5s": 0,
+   "status0_attempt_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null,
+    "max": null
+   },
+   "retried_ops": 0
+  },
+  "exactly_once": {
+   "lost": [],
+   "duplicated": [],
+   "phantom": [],
+   "unknown_resolved_present": [],
+   "unknown_resolved_absent": []
+  },
+  "unfinished": []
+ }
+}

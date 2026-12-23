@@ -2,7 +2,7 @@
 """Campaña del Bloque 5: la API pública sobre el clúster real (docs/EXPERIMENTOS_BLOQUE_5.md).
 
 Uso:  python3 scripts/experiments/api_experiments.py <escenario> [--ttl-ms 1000] [--dataset auto-mpg]
-Escenarios: control a0 a1 a2 a3 d1 d2 d3 d4 a5 a6 a7     (ejecutar `control` primero)
+Escenarios: control a0 a1 a2 a3 a3d d1 d2 d3 d4 a5 a6 a7     (ejecutar `control` primero)
 
 Los rangos de PRED son los del documento de predicciones, fijados ANTES de medir: no se tocan.
 Cada ejecución imprime un veredicto por predicción y guarda JSON en experiments/fase2/api/.
@@ -463,14 +463,12 @@ def s_d4(c: Ctx):
 def s_a3(c: Ctx):
     c.drain()
     ds = c.register()
-    m1, m2 = c.make_models(ds, 2)
+    (m1,) = c.make_models(ds, 1)
     r1 = (meta_get(f"/v1/models/{m1}", c.token) or {}).get("artifact", {})
-    r2 = (meta_get(f"/v1/models/{m2}", c.token) or {}).get("artifact", {})
     R1 = [int(x[1:]) for x in r1.get("replicas", [])]
-    R2 = [int(x[1:]) for x in r2.get("replicas", [])]
     x = next(n for n in NODES if n not in R1)   # nodo sin copia y con la caché vacía
     y = R1[2] if len(R1) >= 3 else next(n for n in NODES if n != x)
-    print(f"  m1 réplicas={R1} m2 réplicas={R2} x={x} (despliega con 2 caídas) y={y} (referencia)")
+    print(f"  m1 réplicas={R1} x={x} (despliega con 2 caídas) y={y} (referencia)")
     assert request("POST", api_url(y) + f"/models/{m1}/deploy").status == 200
     feats = c.features(y, m1)
     ref = c.predict(y, m1, feats).body.get("prediction")
@@ -484,24 +482,42 @@ def s_a3(c: Ctx):
     sha = L.sh("docker", "exec", CONT(x), "sh", "-c",
                f"sha256sum /data/artifacts/api-cache/{digest}.joblib | cut -d' ' -f1")
     judge("P3.4", 1 if sha.stdout.strip() == digest else 0, f"sha={sha.stdout.strip()[:12]} esperado={digest[:12]}")
+    # Diagnóstico (NO es una predicción): segundo despliegue en x, ya con sklearn importado y el
+    # artefacto en caché. Separa el coste de arranque en frío del coste de las réplicas caídas.
+    warm = request("POST", api_url(x) + f"/models/{m1}/deploy", timeout=30)
+    print(f"  diagnóstico: deploy en frío {dep.ms:.0f} ms; repetido en x (caliente) {warm.ms:.0f} ms")
     for n in R1[:2]:
         L.start_proc(n, "store")
-    for n in R1[:2]:
-        L.wait_healthy(n, "store")
-    time.sleep(10)  # deja que el reparador reponga réplicas
+    L.wait_ready(c.token)
+    save("a3", {"R1": R1, "x": x, "deploy_ms_cold": dep.ms, "deploy_ms_warm": warm.ms})
+
+
+def s_a3d(c: Ctx):
+    """P3.5/P3.6: TODAS las réplicas REGISTRADAS de un modelo caídas (fuera del nivel 2).
+    El registro se lee justo antes de matar: la reparación puede haberlo movido (defecto del
+    instrumento detectado en la primera ejecución de A3, declarado en el documento)."""
+    c.drain()
+    ds = c.register()
+    m1, m2 = c.make_models(ds, 2)
+    assert request("POST", api_url(2) + f"/models/{m1}/deploy").status == 200
+    art = (meta_get(f"/v1/models/{m2}", c.token) or {}).get("artifact", {})
+    R2 = [int(x[1:]) for x in art.get("replicas", [])]
     z = next(n for n in NODES if n not in R2)
+    print(f"  m2 réplicas registradas AHORA={R2}; z={z} despliega m2 con todas ellas caídas")
     for n in R2:
         L.kill_proc(n, "store")
+    now_reg = (meta_get(f"/v1/models/{m2}", c.token) or {}).get("artifact", {}).get("replicas", [])
     dep2 = request("POST", api_url(z) + f"/models/{m2}/deploy", timeout=30)
     code = dep2.error_code()
-    judge("P3.5", dep2.status if code == "model_artifact_unavailable" else -1, f"error={code} {dep2.ms:.0f} ms")
+    judge("P3.5", dep2.status if code == "model_artifact_unavailable" else -1,
+          f"status={dep2.status} error={code!r} {dep2.ms:.0f} ms body={str(dep2.body)[:120]}")
     models = meta_get("/v1/models", c.token) or []
     act = {m["id"]: m["is_active"] for m in models}
-    judge("P3.6", 1 if act.get(m1) and not act.get(m2) else 0)
+    judge("P3.6", 1 if act.get(m1) and not act.get(m2) else 0, f"registro tras matar={now_reg}")
     for n in R2:
         L.start_proc(n, "store")
     L.wait_ready(c.token)
-    save("a3", {"R1": R1, "R2": R2, "x": x, "deploy_ms": dep.ms, "deploy2": dep2.body})
+    save("a3d", {"R2": R2, "registry_after_kill": now_reg, "deploy2": dep2.body, "deploy2_status": dep2.status})
 
 
 # --- A5 -----------------------------------------------------------------------------------------------------
@@ -692,7 +708,7 @@ def s_a7(c: Ctx):
     save("a7", {"kill_ms": t_kill, "inferences": infs, "jobs": jobs})
 
 
-SCENARIOS = {"control": s_control, "a0": s_a0, "a1": s_a1, "a2": s_a2, "a3": s_a3, "d1": s_d1, "d2": s_d2,
+SCENARIOS = {"control": s_control, "a0": s_a0, "a1": s_a1, "a2": s_a2, "a3": s_a3, "a3d": s_a3d, "d1": s_d1, "d2": s_d2,
              "d3": s_d3, "d4": s_d4, "a5": s_a5, "a6": s_a6, "a7": s_a7}
 
 

@@ -1,0 +1,11 @@
+== a1  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  fallo inyectado: {'ts': 1797977597425, 'what': 'kill -9 n1:api'}
+  OK           P1.1       pred=[0, 0] obs=0  (operaciones fallidas) []
+  OK           P1.2       pred=[0, 100] obs=7.5  (p95 intentos con error de conexión ms) 
+  OK           P1.7       pred=[0, 1000] obs=65.0  (latencia máx en ventana ms) 
+  OK           P1.3       pred=[0, 0] obs=0  (violaciones exactamente-una-vez) {}
+  OK           P1.4       pred=[0, 0] obs=0  (jobs sin SUCCEEDED) 
+  OK           P1.6       pred=[1, 1] obs=1  (cabecera stats == n1) cabecera=['n1']
+  OK           P1.5       pred=[2, 20] obs=4.5  (s hasta api sano) 
+
+  guardado: experiments/fase2/api/a1-20261222T181343.json   FUERA de predicción: 0/7

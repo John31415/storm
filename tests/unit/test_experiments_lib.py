@@ -167,6 +167,6 @@ def test_every_scenario_is_registered_and_judges_only_known_ids():
     src = inspect.getsource(E)
     used = set(re.findall(r'"(P[0-9]\.[0-9]+|Pd\.[0-9]+|PC\.[0-9]+)', src))  # llamadas Y diccionarios
     assert used <= set(E.PRED), used - set(E.PRED)
-    assert set(E.SCENARIOS) == {"control", "a0", "a1", "a2", "a3", "d1", "d2", "d3", "d4", "a5", "a6", "a7"}
+    assert set(E.SCENARIOS) == {"control", "a0", "a1", "a2", "a3", "a3d", "d1", "d2", "d3", "d4", "a5", "a6", "a7"}
     for pm in (E.dpm("D1"),):
         assert {v.split("[")[0] for v in pm.values()} <= set(E.PRED)

@@ -1,0 +1,10 @@
+== a2  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  fallo inyectado: {'ts': 1797977652612, 'what': 'kill -9 n1:meta (líder)'}
+  OK           P2.1       pred=[0, 0] obs=0  (operaciones fallidas) []
+  OK           P2.2       pred=[300, 3000] obs=639.6  (latencia máx en [kill,+10s] ms) 
+  OK           P2.3       pred=[0, 0] obs=0  (operaciones > 5000 ms) 
+  OK           P2.4       pred=[0, 0] obs=0  (violaciones exactamente-una-vez) {}
+  OK           P2.5       pred=[0, 0] obs=0  (jobs sin SUCCEEDED) 
+  FUERA        P2.6       pred=[1, 15] obs=0.3  (s hasta seguidor) 
+
+  guardado: experiments/fase2/api/a2-20261222T181432.json   FUERA de predicción: 1/6

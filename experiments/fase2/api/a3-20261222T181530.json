@@ -1,0 +1,110 @@
+{
+ "verdicts": [
+  {
+   "id": "P3.1",
+   "pred": [
+    200,
+    200
+   ],
+   "obs": 200,
+   "verdict": "OK",
+   "desc": "deploy status",
+   "note": ""
+  },
+  {
+   "id": "P3.2",
+   "pred": [
+    30,
+    3000
+   ],
+   "obs": 6720.733030997508,
+   "verdict": "FUERA",
+   "desc": "deploy ms",
+   "note": ""
+  },
+  {
+   "id": "P3.3",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "predicci\u00f3n == referencia",
+   "note": "ref=-16.438334972652054 got={'model_id': '3c93edd5-4295-5547-bdbc-8cb94dac3ed7', 'prediction': -16.438334972652054}"
+  },
+  {
+   "id": "P3.4",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "sha cach\u00e9 == checksum",
+   "note": "sha=001916ed38fe esperado=001916ed38fe"
+  },
+  {
+   "id": "P3.5",
+   "pred": [
+    503,
+    503
+   ],
+   "obs": -1,
+   "verdict": "FUERA",
+   "desc": "deploy con 3 r\u00e9plicas ca\u00eddas: status",
+   "note": "error= 2799 ms"
+  },
+  {
+   "id": "P3.6",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 0,
+   "verdict": "FUERA",
+   "desc": "activo sin cambios",
+   "note": ""
+  }
+ ],
+ "data": {
+  "R1": [
+   1,
+   4,
+   2
+  ],
+  "R2": [
+   2,
+   4,
+   5
+  ],
+  "x": 3,
+  "deploy_ms": 6720.733030997508,
+  "deploy2": {
+   "id": "a34bdb04-ca6a-5af1-8672-cf1deb80fbbd",
+   "name": "exp5-c8ce2651-linear_regression",
+   "version": 1,
+   "algorithm": "linear_regression",
+   "job_id": "95760d11-b14f-5fad-9762-e9618bdbe2b1",
+   "metrics": {
+    "features": [
+     "cylinders",
+     "displacement",
+     "horsepower",
+     "weight",
+     "acceleration",
+     "model year",
+     "origin"
+    ],
+    "mae": 2.4197802491974496,
+    "n_test": 79,
+    "n_train": 313,
+    "r2": 0.7901500386760351,
+    "rmse": 3.2727457003009515,
+    "rows_dropped": 6
+   },
+   "created_at": "2026-12-22T22:15:03.045187Z",
+   "is_active": true
+  }
+ }
+}

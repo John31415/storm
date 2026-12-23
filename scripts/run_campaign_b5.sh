@@ -30,6 +30,7 @@ want a0      && run a0
 want a1      && run a1
 want a2      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run a2; }
 want a3      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run a3; }
+want a3d     && { fresh STORM_API_ACTIVE_TTL_MS=1000; run a3d; }
 want d1      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run d1; }
 want d2      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run d2; }
 want d3      && { fresh STORM_API_ACTIVE_TTL_MS=1000; run d3; }

@@ -41,6 +41,8 @@ class Settings:
     active_ttl_ms: int = 0
     active_stale_max_ms: int = 0
     stats_peer_timeout_ms: int = 1000
+    # Precarga de scikit-learn en un hilo de fondo al arrancar (False en tests: no hace falta).
+    preload_ml: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -68,4 +70,5 @@ class Settings:
             active_ttl_ms=_int_env("STORM_API_ACTIVE_TTL_MS", 1000),
             active_stale_max_ms=_int_env("STORM_API_ACTIVE_STALE_MAX_MS", 30000),
             stats_peer_timeout_ms=_int_env("STORM_API_STATS_PEER_TIMEOUT_MS", 1000),
+            preload_ml=env("STORM_API_PRELOAD_ML", "1").strip().lower() not in ("0", "false", "no", ""),
         )

@@ -1,0 +1,43 @@
+{
+ "verdicts": [
+  {
+   "id": "P3.5",
+   "pred": [
+    503,
+    503
+   ],
+   "obs": 503,
+   "verdict": "OK",
+   "desc": "deploy con 3 r\u00e9plicas ca\u00eddas: status",
+   "note": "status=503 error='model_artifact_unavailable' 48 ms body={'error': 'model_artifact_unavailable', 'detail': 'models/4cf39fc5-16be-54a6-a906-daae07d5cd46/1/model.joblib'}"
+  },
+  {
+   "id": "P3.6",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "activo sin cambios",
+   "note": "registro tras matar=['n2', 'n3', 'n1']"
+  }
+ ],
+ "data": {
+  "R2": [
+   2,
+   3,
+   1
+  ],
+  "registry_after_kill": [
+   "n2",
+   "n3",
+   "n1"
+  ],
+  "deploy2": {
+   "error": "model_artifact_unavailable",
+   "detail": "models/4cf39fc5-16be-54a6-a906-daae07d5cd46/1/model.joblib"
+  },
+  "deploy2_status": 503
+ }
+}

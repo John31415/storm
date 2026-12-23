@@ -1,0 +1,6 @@
+== a3d  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  m2 réplicas registradas AHORA=[2, 3, 1]; z=4 despliega m2 con todas ellas caídas
+  OK           P3.5       pred=[503, 503] obs=503  (deploy con 3 réplicas caídas: status) status=503 error='model_artifact_unavailable' 48 ms body={'error': 'model_artifact_unavailable', 'detail': 'models/4cf39fc5-16be-54a6-a906-daae07d5cd46/1/model.joblib'}
+  OK           P3.6       pred=[1, 1] obs=1  (activo sin cambios) registro tras matar=['n2', 'n3', 'n1']
+
+  guardado: experiments/fase2/api/a3d-20261222T230118.json   FUERA de predicción: 0/2

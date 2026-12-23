@@ -1,10 +1,9 @@
 == a3  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
-  m1 réplicas=[1, 4, 2] m2 réplicas=[2, 4, 5] x=3 (despliega con 2 caídas) y=2 (referencia)
+  m1 réplicas=[1, 4, 5] x=2 (despliega con 2 caídas) y=5 (referencia)
   OK           P3.1       pred=[200, 200] obs=200  (deploy status) 
-  FUERA        P3.2       pred=[30, 3000] obs=6720.7  (deploy ms) 
-  OK           P3.3       pred=[1, 1] obs=1  (predicción == referencia) ref=-16.438334972652054 got={'model_id': '3c93edd5-4295-5547-bdbc-8cb94dac3ed7', 'prediction': -16.438334972652054}
+  FUERA        P3.2       pred=[30, 3000] obs=6611.0  (deploy ms) 
+  OK           P3.3       pred=[1, 1] obs=1  (predicción == referencia) ref=-16.438334972652054 got={'model_id': '0478e83a-82c2-5d24-a621-abee2164a614', 'prediction': -16.438334972652054}
   OK           P3.4       pred=[1, 1] obs=1  (sha caché == checksum) sha=001916ed38fe esperado=001916ed38fe
-  FUERA        P3.5       pred=[503, 503] obs=-1  (deploy con 3 réplicas caídas: status) error= 2799 ms
-  FUERA        P3.6       pred=[1, 1] obs=0  (activo sin cambios) 
+  diagnóstico: deploy en frío 6611 ms; repetido en x (caliente) 33 ms
 
-  guardado: experiments/fase2/api/a3-20261222T181530.json   FUERA de predicción: 3/6
+  guardado: experiments/fase2/api/a3-20261222T230042.json   FUERA de predicción: 1/4

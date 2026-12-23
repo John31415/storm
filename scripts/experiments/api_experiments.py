@@ -489,7 +489,8 @@ def s_a3(c: Ctx):
     for n in R1[:2]:
         L.start_proc(n, "store")
     L.wait_ready(c.token)
-    save("a3", {"R1": R1, "x": x, "deploy_ms_cold": dep.ms, "deploy_ms_warm": warm.ms})
+    save("a3", {"R1": R1, "x": x, "deploy_ms_cold": dep.ms, "deploy_ms_warm": warm.ms,
+                "preload_env": L.api_env(x, "STORM_API_PRELOAD_ML")})
 
 
 def s_a3d(c: Ctx):

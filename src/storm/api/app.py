@@ -10,6 +10,7 @@ from storm.api.routes import jobs as jobs_routes
 from storm.api.routes import models as models_routes
 from storm.api.routes import workers as workers_routes
 from storm.api.settings import Settings
+from storm.serving.warmup import start_preload
 from storm.application.interfaces.cluster import ClusterPorts
 from storm.application.services.dataset_service import DatasetService
 from storm.application.services.deployment_service import DeploymentService
@@ -84,6 +85,7 @@ def create_app(
             others, settings.token_node, settings.stats_peer_timeout_ms / 1000
         )
     app.state.token_node = settings.token_node
+    app.state.preload_thread = start_preload() if settings.preload_ml else None
     app.state.node_id = node_id
     app.state.inference_stats_service = InferenceStatsService(inference_logs, peers)
     app.state.worker_service = WorkerService(cluster.workers)

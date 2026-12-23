@@ -1,0 +1,123 @@
+{
+ "verdicts": [
+  {
+   "id": "Pd.1[D1]",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "operaciones fallidas",
+   "note": "[]"
+  },
+  {
+   "id": "Pd.2[D1]",
+   "pred": [
+    0,
+    3500
+   ],
+   "obs": 839.4200760012609,
+   "verdict": "OK",
+   "desc": "latencia m\u00e1x en ventana ms",
+   "note": ""
+  },
+  {
+   "id": "Pd.3[D1]",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "violaciones exactamente-una-vez",
+   "note": "{}"
+  },
+  {
+   "id": "Pd.4[D1]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "ciclo completo OK",
+   "note": "paso=fin"
+  },
+  {
+   "id": "Pd.5[D1]",
+   "pred": [
+    8,
+    60
+   ],
+   "obs": 9.731024688000616,
+   "verdict": "OK",
+   "desc": "s hasta SUCCEEDED del ciclo",
+   "note": ""
+  },
+  {
+   "id": "Pd.8[D1]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "cabecera stats exacta",
+   "note": "cabecera=[]"
+  }
+ ],
+ "data": {
+  "fault": {
+   "ts": 1797995275866,
+   "what": "kill -9 meta de n1 (l\u00edder) y n2"
+  },
+  "cycle": {
+   "ok": true,
+   "step": "fin",
+   "dataset_id": "786a5adc-48b5-45e3-9653-176fed413a2e",
+   "replicas": [
+    "n3",
+    "n1",
+    "n4"
+   ],
+   "job_id": "ea424e52-a4d5-53fc-92c5-832063366d6f",
+   "job_secs": 9.731024688000616,
+   "total_secs": 12.706470429002366
+  },
+  "stats_missing": [],
+  "stats_ms": 119.20426299911924,
+  "stats_ok": 1,
+  "revive": {
+   "seconds": 0.25329076799971517
+  },
+  "load": {
+   "ops": 124,
+   "failed": 0,
+   "failed_detail": [],
+   "latency_ms": {
+    "n": 124,
+    "p50": 10.687868001696188,
+    "p95": 77.7437490032753,
+    "max": 839.4200760012609
+   },
+   "window_max_ms": 839.4200760012609,
+   "over_5s": 0,
+   "status0_attempt_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null,
+    "max": null
+   },
+   "retried_ops": 0
+  },
+  "exactly_once": {
+   "lost": [],
+   "duplicated": [],
+   "phantom": [],
+   "unknown_resolved_present": [],
+   "unknown_resolved_absent": []
+  },
+  "unfinished": []
+ }
+}

@@ -1,0 +1,146 @@
+{
+ "verdicts": [
+  {
+   "id": "Pd.1[D2]",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "operaciones fallidas",
+   "note": "[]"
+  },
+  {
+   "id": "Pd.2[D2]",
+   "pred": [
+    0,
+    3500
+   ],
+   "obs": 180.206425000506,
+   "verdict": "OK",
+   "desc": "latencia m\u00e1x en ventana ms",
+   "note": ""
+  },
+  {
+   "id": "Pd.3[D2]",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "violaciones exactamente-una-vez",
+   "note": "{}"
+  },
+  {
+   "id": "Pd.4[D2]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "ciclo completo OK",
+   "note": "paso=fin"
+  },
+  {
+   "id": "Pd.5[D2]",
+   "pred": [
+    8,
+    60
+   ],
+   "obs": 4.608695311006159,
+   "verdict": "FUERA",
+   "desc": "s hasta SUCCEEDED del ciclo",
+   "note": ""
+  },
+  {
+   "id": "Pd.7[D2]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "r\u00e9plicas del dataset \u2286 vivos",
+   "note": "['n1', 'n5', 'n4']"
+  },
+  {
+   "id": "Pd.6[D2]",
+   "pred": [
+    5,
+    15
+   ],
+   "obs": 11.18,
+   "verdict": "OK",
+   "desc": "s hasta registro reparado",
+   "note": ""
+  },
+  {
+   "id": "Pd.8[D2]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "cabecera stats exacta",
+   "note": "cabecera=[]"
+  }
+ ],
+ "data": {
+  "fault": {
+   "ts": 1797995327309,
+   "what": "kill -9 store de n2 y n3"
+  },
+  "cycle": {
+   "ok": true,
+   "step": "fin",
+   "dataset_id": "b6fefd2a-b6ec-49b3-899c-29a79f67aa87",
+   "replicas": [
+    "n1",
+    "n5",
+    "n4"
+   ],
+   "job_id": "483f23f5-c395-517c-b5be-846f76510f40",
+   "job_secs": 4.608695311006159,
+   "total_secs": 7.920420030000969
+  },
+  "repair_s": 11.18,
+  "stats_missing": [],
+  "stats_ms": 90.99402200081386,
+  "stats_ok": 1,
+  "revive": {
+   "seconds": 0.2700512439987506
+  },
+  "load": {
+   "ops": 126,
+   "failed": 0,
+   "failed_detail": [],
+   "latency_ms": {
+    "n": 126,
+    "p50": 10.216962000413332,
+    "p95": 39.61174400319578,
+    "max": 180.206425000506
+   },
+   "window_max_ms": 180.206425000506,
+   "over_5s": 0,
+   "status0_attempt_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null,
+    "max": null
+   },
+   "retried_ops": 0
+  },
+  "exactly_once": {
+   "lost": [],
+   "duplicated": [],
+   "phantom": [],
+   "unknown_resolved_present": [],
+   "unknown_resolved_absent": []
+  },
+  "unfinished": []
+ }
+}

@@ -162,7 +162,17 @@ def save(name: str, data: dict) -> None:
 # --- control -----------------------------------------------------------------------------------------
 
 
+def check_image(n: int = 1) -> bool:
+    ok = L.image_has(n, "serving/warmup.py")
+    if not ok:
+        print("  AVISO: la imagen NO contiene serving/warmup.py: está desactualizada. "
+              "Ejecuta `bash scripts/build_image.sh` y repite; los resultados de esta ejecución "
+              "no sirven para la precarga.")
+    return ok
+
+
 def s_control(c: Ctx):
+    check_image()
     expected = str(c.a.ttl_ms)
     got = L.api_env(1, "STORM_API_ACTIVE_TTL_MS")
     judge("PC.3", 1 if got == expected else 0, f"entorno real={got!r} esperado={expected!r}")
@@ -319,7 +329,9 @@ def fault_scenario(c: Ctx, name: str, pmap: dict, start_node: int, fault, revive
     rep = exactly_once(set(load.attempted), load.accepted, [j["id"] for j in present], other)
     unfinished = [j["id"] for j in present if j["id"] in load.attempted and j["status"] != "SUCCEEDED"]
     lr = L.load_report(load.ops, fault_ms=ts)
-    data.update(load=lr, exactly_once=rep, unfinished=unfinished)
+    data.update(load=lr, exactly_once=rep, unfinished=unfinished,
+                jobs=[{k: j.get(k) for k in ("id", "worker", "attempt", "status", "created_at", "started_at",
+                                             "finished_at", "error_code")} for j in present])
     judge(pmap["failed"], lr["failed"], str(lr["failed_detail"][:3]))
     if "status0" in pmap:
         judge(pmap["status0"], lr["status0_attempt_ms"]["p95"])
@@ -461,6 +473,7 @@ def s_d4(c: Ctx):
 
 
 def s_a3(c: Ctx):
+    image_ok = check_image(2)
     c.drain()
     ds = c.register()
     (m1,) = c.make_models(ds, 1)
@@ -490,7 +503,7 @@ def s_a3(c: Ctx):
         L.start_proc(n, "store")
     L.wait_ready(c.token)
     save("a3", {"R1": R1, "x": x, "deploy_ms_cold": dep.ms, "deploy_ms_warm": warm.ms,
-                "preload_env": L.api_env(x, "STORM_API_PRELOAD_ML")})
+                "preload_env": L.api_env(x, "STORM_API_PRELOAD_ML"), "image_has_warmup": image_ok})
 
 
 def s_a3d(c: Ctx):

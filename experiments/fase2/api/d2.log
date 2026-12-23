@@ -1,0 +1,13 @@
+== d2  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  fallo inyectado: {'ts': 1797995327309, 'what': 'kill -9 store de n2 y n3'}
+  ciclo: {'ok': True, 'step': 'fin', 'dataset_id': 'b6fefd2a-b6ec-49b3-899c-29a79f67aa87', 'replicas': ['n1', 'n5', 'n4'], 'job_id': '483f23f5-c395-517c-b5be-846f76510f40', 'job_secs': 4.608695311006159, 'total_secs': 7.920420030000969}
+  OK           Pd.1[D2]   pred=[0, 0] obs=0  (operaciones fallidas) []
+  OK           Pd.2[D2]   pred=[0, 3500] obs=180.2  (latencia máx en ventana ms) 
+  OK           Pd.3[D2]   pred=[0, 0] obs=0  (violaciones exactamente-una-vez) {}
+  OK           Pd.4[D2]   pred=[1, 1] obs=1  (ciclo completo OK) paso=fin
+  FUERA        Pd.5[D2]   pred=[8, 60] obs=4.6  (s hasta SUCCEEDED del ciclo) 
+  OK           Pd.7[D2]   pred=[1, 1] obs=1  (réplicas del dataset ⊆ vivos) ['n1', 'n5', 'n4']
+  OK           Pd.6[D2]   pred=[5, 15] obs=11.2  (s hasta registro reparado) 
+  OK           Pd.8[D2]   pred=[1, 1] obs=1  (cabecera stats exacta) cabecera=[]
+
+  guardado: experiments/fase2/api/d2-20261222T230911.json   FUERA de predicción: 1/8

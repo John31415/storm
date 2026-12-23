@@ -1,0 +1,13 @@
+== d3  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  fallo inyectado: {'ts': 1797995378168, 'ts_bounds': [1797995377660, 1797995378168, 1797995378168, 1797995378582], 'what': 'docker kill n4 y n5 (cota: después del 1.º)'}
+  ciclo: {'ok': True, 'step': 'fin', 'dataset_id': '354ff52e-9b85-4b2a-b3f0-7cc57c2e35ba', 'replicas': ['n1', 'n3', 'n2'], 'job_id': '68768179-97fb-5931-9951-638a3e9e2793', 'job_secs': 4.605573701002868, 'total_secs': 8.128161936998367}
+  OK           Pd.1[D3]   pred=[0, 0] obs=0  (operaciones fallidas) []
+  OK           Pd.2[D3]   pred=[0, 3500] obs=192.6  (latencia máx en ventana ms) 
+  OK           Pd.3[D3]   pred=[0, 0] obs=0  (violaciones exactamente-una-vez) {}
+  OK           Pd.4[D3]   pred=[1, 1] obs=1  (ciclo completo OK) paso=fin
+  FUERA        Pd.5[D3]   pred=[8, 60] obs=4.6  (s hasta SUCCEEDED del ciclo) 
+  OK           Pd.7[D3]   pred=[1, 1] obs=1  (réplicas del dataset ⊆ vivos) ['n1', 'n3', 'n2']
+  OK           Pd.6[D3]   pred=[5, 15] obs=11.6  (s hasta registro reparado) 
+  OK           Pd.8[D3]   pred=[1, 1] obs=1  (cabecera stats exacta) cabecera=['n4', 'n5']
+
+  guardado: experiments/fase2/api/d3-20261222T231003.json   FUERA de predicción: 1/8

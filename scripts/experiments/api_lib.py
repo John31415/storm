@@ -368,6 +368,13 @@ def start_node(n: int) -> None:
     sh("docker", "start", CONT(n), timeout=30)
 
 
+def image_has(n: int, rel: str) -> bool:
+    """¿Contiene el contenedor este fichero de src/storm? Detecta una imagen DESACTUALIZADA
+    (el código Python va dentro de la imagen: tras tocarlo hay que reconstruirla)."""
+    r = sh("docker", "exec", CONT(n), "sh", "-c", f"test -f /app/src/storm/{rel}", timeout=15)
+    return r.returncode == 0
+
+
 def api_env(n: int, var: str) -> str | None:
     """Valor de una variable en el entorno REAL del proceso api (evita etiquetar mal un escenario)."""
     r = sh("docker", "exec", CONT(n), "sh", "-c",

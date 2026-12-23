@@ -1,0 +1,125 @@
+{
+ "verdicts": [
+  {
+   "id": "Pd.1[D4]",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "operaciones fallidas",
+   "note": "[]"
+  },
+  {
+   "id": "Pd.2[D4]",
+   "pred": [
+    0,
+    3500
+   ],
+   "obs": 650.7656190005946,
+   "verdict": "OK",
+   "desc": "latencia m\u00e1x en ventana ms",
+   "note": ""
+  },
+  {
+   "id": "Pd.3[D4]",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "violaciones exactamente-una-vez",
+   "note": "{}"
+  },
+  {
+   "id": "Pd.4[D4]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "ciclo completo OK",
+   "note": "paso=fin"
+  },
+  {
+   "id": "Pd.5[D4]",
+   "pred": [
+    8,
+    60
+   ],
+   "obs": 10.250336142999004,
+   "verdict": "OK",
+   "desc": "s hasta SUCCEEDED del ciclo",
+   "note": ""
+  },
+  {
+   "id": "Pd.8[D4]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "cabecera stats exacta",
+   "note": "cabecera=['n1']"
+  }
+ ],
+ "data": {
+  "fault": {
+   "ts": 1797995432993,
+   "what": "kill -9 n1:api y n2:meta (l\u00edder)"
+  },
+  "cycle": {
+   "ok": true,
+   "step": "fin",
+   "dataset_id": "d697e611-6cbd-473f-a2ce-39cb8e2c6475",
+   "replicas": [
+    "n2",
+    "n4",
+    "n1"
+   ],
+   "job_id": "eb379f0e-0597-594a-8225-e0901fd5d166",
+   "job_secs": 10.250336142999004,
+   "total_secs": 13.471629881998524
+  },
+  "stats_missing": [
+   "n1"
+  ],
+  "stats_ms": 86.35398300248198,
+  "stats_ok": 1,
+  "revive": {
+   "seconds": 4.307017143997655
+  },
+  "load": {
+   "ops": 150,
+   "failed": 0,
+   "failed_detail": [],
+   "latency_ms": {
+    "n": 150,
+    "p50": 10.625695002090652,
+    "p95": 44.02600799949141,
+    "max": 650.7656190005946
+   },
+   "window_max_ms": 650.7656190005946,
+   "over_5s": 0,
+   "status0_attempt_ms": {
+    "n": 1,
+    "p50": 1.7613489981158637,
+    "p95": 1.7613489981158637,
+    "max": 1.7613489981158637
+   },
+   "retried_ops": 1
+  },
+  "exactly_once": {
+   "lost": [],
+   "duplicated": [],
+   "phantom": [],
+   "unknown_resolved_present": [],
+   "unknown_resolved_absent": []
+  },
+  "unfinished": []
+ }
+}

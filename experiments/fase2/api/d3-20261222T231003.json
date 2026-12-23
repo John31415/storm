@@ -1,0 +1,155 @@
+{
+ "verdicts": [
+  {
+   "id": "Pd.1[D3]",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "operaciones fallidas",
+   "note": "[]"
+  },
+  {
+   "id": "Pd.2[D3]",
+   "pred": [
+    0,
+    3500
+   ],
+   "obs": 192.5561550015118,
+   "verdict": "OK",
+   "desc": "latencia m\u00e1x en ventana ms",
+   "note": ""
+  },
+  {
+   "id": "Pd.3[D3]",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "desc": "violaciones exactamente-una-vez",
+   "note": "{}"
+  },
+  {
+   "id": "Pd.4[D3]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "ciclo completo OK",
+   "note": "paso=fin"
+  },
+  {
+   "id": "Pd.5[D3]",
+   "pred": [
+    8,
+    60
+   ],
+   "obs": 4.605573701002868,
+   "verdict": "FUERA",
+   "desc": "s hasta SUCCEEDED del ciclo",
+   "note": ""
+  },
+  {
+   "id": "Pd.7[D3]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "r\u00e9plicas del dataset \u2286 vivos",
+   "note": "['n1', 'n3', 'n2']"
+  },
+  {
+   "id": "Pd.6[D3]",
+   "pred": [
+    5,
+    15
+   ],
+   "obs": 11.551,
+   "verdict": "OK",
+   "desc": "s hasta registro reparado",
+   "note": ""
+  },
+  {
+   "id": "Pd.8[D3]",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "cabecera stats exacta",
+   "note": "cabecera=['n4', 'n5']"
+  }
+ ],
+ "data": {
+  "fault": {
+   "ts": 1797995378168,
+   "ts_bounds": [
+    1797995377660,
+    1797995378168,
+    1797995378168,
+    1797995378582
+   ],
+   "what": "docker kill n4 y n5 (cota: despu\u00e9s del 1.\u00ba)"
+  },
+  "cycle": {
+   "ok": true,
+   "step": "fin",
+   "dataset_id": "354ff52e-9b85-4b2a-b3f0-7cc57c2e35ba",
+   "replicas": [
+    "n1",
+    "n3",
+    "n2"
+   ],
+   "job_id": "68768179-97fb-5931-9951-638a3e9e2793",
+   "job_secs": 4.605573701002868,
+   "total_secs": 8.128161936998367
+  },
+  "repair_s": 11.551,
+  "stats_missing": [
+   "n4",
+   "n5"
+  ],
+  "stats_ms": 80.16791100089904,
+  "stats_ok": 1,
+  "revive": {
+   "seconds": null
+  },
+  "load": {
+   "ops": 141,
+   "failed": 0,
+   "failed_detail": [],
+   "latency_ms": {
+    "n": 141,
+    "p50": 10.318553999240976,
+    "p95": 48.01556400343543,
+    "max": 192.5561550015118
+   },
+   "window_max_ms": 192.5561550015118,
+   "over_5s": 0,
+   "status0_attempt_ms": {
+    "n": 2,
+    "p50": 0.5480849940795451,
+    "p95": 0.8447979998891242,
+    "max": 0.8447979998891242
+   },
+   "retried_ops": 2
+  },
+  "exactly_once": {
+   "lost": [],
+   "duplicated": [],
+   "phantom": [],
+   "unknown_resolved_present": [],
+   "unknown_resolved_absent": []
+  },
+  "unfinished": []
+ }
+}

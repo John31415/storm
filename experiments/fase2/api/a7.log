@@ -1,0 +1,8 @@
+== a7  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  OK           P7.1       pred=[0, 0] obs=0  (inferencias ≤25 s con estado ≠200) n=13
+  FUERA        P7.2       pred=[4500, 6000] obs=21.7  (latencia p50 ms en ≤25 s) 
+  OK           P7.3       pred=[1, 1] obs=1.0  (fracción 503 cluster_unavailable en ≥36 s) n=2
+  OK           P7.4       pred=[4500, 6000] obs=5006.5  (GET /jobs: p50 ms (-1 si alguno no fue 503)) n=10
+  OK           P7.5       pred=[1, 20] obs=1.2  (s hasta inferencia <500 ms) 
+
+  guardado: experiments/fase2/api/a7-20261222T232751.json   FUERA de predicción: 1/5

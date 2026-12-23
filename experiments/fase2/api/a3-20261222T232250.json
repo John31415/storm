@@ -1,0 +1,60 @@
+{
+ "verdicts": [
+  {
+   "id": "P3.1",
+   "pred": [
+    200,
+    200
+   ],
+   "obs": 200,
+   "verdict": "OK",
+   "desc": "deploy status",
+   "note": ""
+  },
+  {
+   "id": "P3.2",
+   "pred": [
+    30,
+    3000
+   ],
+   "obs": 78.45740400080103,
+   "verdict": "OK",
+   "desc": "deploy ms",
+   "note": ""
+  },
+  {
+   "id": "P3.3",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "predicci\u00f3n == referencia",
+   "note": "ref=-16.438334972652054 got={'model_id': '9c102f50-1e9c-51f2-aa06-6e5d811f5bcd', 'prediction': -16.438334972652054}"
+  },
+  {
+   "id": "P3.4",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "sha cach\u00e9 == checksum",
+   "note": "sha=001916ed38fe esperado=001916ed38fe"
+  }
+ ],
+ "data": {
+  "R1": [
+   1,
+   2,
+   4
+  ],
+  "x": 3,
+  "deploy_ms_cold": 78.45740400080103,
+  "deploy_ms_warm": 39.74264599673916,
+  "preload_env": "1",
+  "image_has_warmup": true
+ }
+}

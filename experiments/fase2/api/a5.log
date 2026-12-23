@@ -1,0 +1,9 @@
+== a5  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
+  OK           P5.1       pred=[8, 8] obs=8  (ensayos F8 con clave con 1 job) 
+  OK           P5.2       pred=[4, 4] obs=4  (ensayos F8 sin clave con 2 jobs) 
+  OK           P5.3       pred=[1, 1] obs=1  (F9 misma clave: 1 id y 10×201) ids=1 201=10 presentes=1
+  OK           P5.4       pred=[1, 1] obs=1  (registros concurrentes 201) [201, 409, 409, 409, 409]
+  OK           P5.5       pred=[4, 4] obs=4  (registros concurrentes 409) 
+  OK           P5.6       pred=[3, 4] obs=4  (blobs huérfanos creados) limpieza a los 10 min: no se espera
+
+  guardado: experiments/fase2/api/a5-20261222T232457.json   FUERA de predicción: 0/6

@@ -1,0 +1,85 @@
+{
+ "verdicts": [
+  {
+   "id": "P5.1",
+   "pred": [
+    8,
+    8
+   ],
+   "obs": 8,
+   "verdict": "OK",
+   "desc": "ensayos F8 con clave con 1 job",
+   "note": ""
+  },
+  {
+   "id": "P5.2",
+   "pred": [
+    4,
+    4
+   ],
+   "obs": 4,
+   "verdict": "OK",
+   "desc": "ensayos F8 sin clave con 2 jobs",
+   "note": ""
+  },
+  {
+   "id": "P5.3",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "F9 misma clave: 1 id y 10\u00d7201",
+   "note": "ids=1 201=10 presentes=1"
+  },
+  {
+   "id": "P5.4",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "desc": "registros concurrentes 201",
+   "note": "[201, 409, 409, 409, 409]"
+  },
+  {
+   "id": "P5.5",
+   "pred": [
+    4,
+    4
+   ],
+   "obs": 4,
+   "verdict": "OK",
+   "desc": "registros concurrentes 409",
+   "note": ""
+  },
+  {
+   "id": "P5.6",
+   "pred": [
+    3,
+    4
+   ],
+   "obs": 4,
+   "verdict": "OK",
+   "desc": "blobs hu\u00e9rfanos creados",
+   "note": "limpieza a los 10 min: no se espera"
+  }
+ ],
+ "data": {
+  "orphans": [
+   "datasets/136ec7bc-49ee-4d23-a467-79271bf48750/data",
+   "datasets/bab41a68-9af1-497d-b03c-0ff63dac97e2/data",
+   "datasets/d7f8f190-29d8-4e71-978d-fb78d0f72b8d/data",
+   "datasets/decd29bc-8a44-4040-b22a-496b3daf4731/data"
+  ],
+  "statuses": [
+   201,
+   409,
+   409,
+   409,
+   409
+  ]
+ }
+}

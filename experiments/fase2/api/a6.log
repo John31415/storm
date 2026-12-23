@@ -1,0 +1,4 @@
+== a6  (TTL esperado 0 ms, dataset auto-mpg/auto-mpg.csv)
+  OK           P6.4       pred=[0, 200] obs=68.7  (ventana máx ms (TTL 0)) mediana=36 ms
+
+  guardado: experiments/fase2/api/a6-20261222T232628.json   FUERA de predicción: 0/1

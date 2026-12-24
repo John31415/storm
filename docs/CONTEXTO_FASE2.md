@@ -2,54 +2,62 @@
 
 > Documento vivo. Se pega (o adjunta) en cada chat de bloque. Al cerrar un bloque se actualizan las secciones 2, 3, 8, 9 y 12.
 > Creado en el Bloque 0 (10 dic 2026). Base: repo en commit `ad0935a`, Fase 1 congelada (rama `ray-prototype`).
-> **Actualizado en el cierre del Bloque 4 (20 dic 2026).** Trabajo en la rama `native-go-runtime`.
+> **Actualizado en el cierre del Bloque 5 (23 dic 2026).** Trabajo en la rama `native-go-runtime`.
 
 ## 1. Reglas del juego (no negociables)
 
 | Regla | Consecuencia |
 |---|---|
 | Ray queda prohibido como dependencia runtime | La parte distribuida se reescribe en Go. El resto del código se conserva |
-| Prohibida toda librería que oculte una operación distribuida | Sin librerías de Raft, etcd, bases replicadas, service discovery. Solo stdlib de Go + serialización |
+| Prohibida toda librería que oculte una operación distribuida | Sin librerías de Raft, etcd, bases replicadas, service discovery, **balanceadores**. Solo stdlib de Go + serialización. En Python, el cliente HTTP es la stdlib (`httpx` es dependencia de desarrollo y **no está en la imagen**) |
 | Nivel 2: el sistema sigue funcionando con **dos fallos simultáneos** | Dos procesos, dos nodos, o un proceso y un nodo distintos. Un nodo caído arrastra todos sus procesos |
-| Contrato observable v1 congelado | Mismas rutas, ciclo `PENDING→RUNNING→SUCCEEDED\|FAILED`, un modelo activo por nombre, rollback con `deploy`, errores `{"error","detail"}`. Solo mejoras de FASE1 §4.7: tiempos reales, campo `worker`, errores normalizados |
+| Contrato observable v1 congelado | Mismas rutas, ciclo `PENDING→RUNNING→SUCCEEDED\|FAILED`, un modelo activo por nombre, rollback con `deploy`, errores `{"error","detail"}`. Solo mejoras de FASE1 §4.7 y las extensiones **aditivas** de `PROTOCOLO.md` §13 |
 | Defensa individual | Cada bloque cierra con una ficha de defensa (invariantes, dónde vive cada garantía, predicción ante cada fallo) |
 | Entrega del informe de arquitectura | **1 ene 2027, 23:59 UTC−04:00** |
 | **Prohibido `docker compose`** (el profesor) | Todo se orquesta con `docker run`/`docker network` desde `scripts/cluster_env.sh`; los nodos se resuelven por `--network-alias nX` |
 | Terminología | Nuestras unidades son **BLOQUES**. "Fase 1/2/3" son solo las del curso |
+| **El código Python va dentro de la imagen** | Tras tocar Go **o** Python: `bash scripts/build_image.sh` y `bash scripts/cluster_fresh.sh`. El arnés avisa si la imagen está desactualizada |
 
 Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 
-## 2. Estado real del repo (al cierre del Bloque 4)
+## 2. Estado real del repo (al cierre del Bloque 5)
 
-- **Python 3.11** (FastAPI, SQLAlchemy/SQLite solo para tests y logs de inferencia, scikit-learn, pandas). **Ray ya no es dependencia.** 316 tests (a reconfirmar).
-- Arquitectura por capas: `domain/` → `application/{interfaces,services}` → `infrastructure/` + `serving/` + `ml/` + `worker/` → `api/`. Raíz de composición única: `create_app(settings, cluster)`; `api/main.py` expone `create_node_app`.
-- **Puerto del clúster en Python:** `ClusterPorts`. Hoy lo implementa `FakeCluster` (en memoria); en el Bloque 5, clientes HTTP. La API corre con `STORM_API_BACKEND=fake` **solo hasta el Bloque 5**.
+- **Python 3.11** (FastAPI, SQLAlchemy/SQLite solo para tests y logs de inferencia, scikit-learn, pandas). **Ray ya no es dependencia.** **462 tests.** `src/storm/infrastructure/execution` (`training_tasks`, `task_registry`) **retirado**.
+- Arquitectura por capas: `domain/` → `application/{interfaces,services}` → `infrastructure/` + `serving/` + `ml/` + `worker/` → `api/`. Raíz de composición: `create_app(settings, cluster)`; `api/main.py` expone `create_node_app`, que usa
+  **`build_cluster(settings)`** (`infrastructure/cluster/remote_cluster.py`). `FakeCluster` solo para tests (`STORM_ALLOW_FAKE_BACKEND=1`).
+- **Clientes Python (stdlib) en `infrastructure/cluster/`:** `meta_client.py` (lista de endpoints, líder, `no_quorum` ⇒ reintento con el mismo id hasta 5 s, `outcome_unknown`), `replica_client.py` (mismo algoritmo que `internal/blobclient`; contraste con
+  `testdata/order_vectors.json`), `remote.py` (repositorios y directorio de workers), `remote_artifacts.py` (`RemoteArtifactStore`, subida de datasets), `peer_stats.py` (canal `api↔api`).
+- **Serving:** `DeploymentService` lee el puntero «modelo activo» con ReadIndex + TTL 1000 ms + stale-if-error 30 s + **modo degradado** (las peticiones no esperan a `meta`; sondeo de fondo); `serving/warmup.py` precarga scikit-learn al arrancar.
+  `POST /jobs` acepta `Idempotency-Key`; `GET /inference/stats` agrega los logs de todos los nodos (`X-Storm-Stats-Missing`).
 - **Go (stdlib):** `go.mod`, `cmd/{meta,store,worker,nodeinit,blobctl}`, `internal/{clock,config,httpx,ids,logx,nodeinit,proto,service,simnet,raft,meta,worker,store,blobclient}`.
-  - **`meta`:** Raft propio de 5 réplicas (B2) + membresía y scheduling (B3) + **réplicas de blobs (B4):** `min_replicas` en `commit` y datasets (I4), `Dataset.Replicas`, comando `set_replicas` (CAS), **reparador y reconciliador de huérfanos en el líder** (`internal/meta/repair.go`: `PlanRepair`/`PlanOrphans` puros, bucle con gracia 5 s, modo rápido `Busy` 200 ms, orden por riesgo), `HTTPStores` (cliente de `store`).
-  - **`store` (B4):** blobs inmutables con cabecera-checksum de 83 bytes, publicación con `link(2)`, lectura verificada y cuarentena de corruptos; rutas PUT/GET/HEAD/DELETE `/v1/blobs/{key...}`, `POST /v1/pull/{key...}`, `GET /v1/inventory`; matriz de roles. Detalle: `docs/STORE.md` y `docs/PROTOCOLO.md` §12.
-  - **`worker`:** agente real (B3) con `StoreSink` y `StoreDatasets` (B4) sobre `internal/blobclient` (RF=3 exacto, candidatos por rendezvous, lectura verificada, caché por contenido). Subproceso Python con kill de grupo y `Pdeathsig`.
-  - **`blobctl` (B4):** `put|get|ls|seed-dataset`, dentro de la imagen como `storm-blobctl`. **Equivalente Go temporal del `api` de Python:** el Bloque 5 lo sustituye.
-  - **Código muerto:** `LocalSink` y `LocalDatasets` ya no se usan.
-- **Infraestructura:** imagen `storm:native` (los binarios Go van **dentro**: tras cambiar Go hay que `bash scripts/build_image.sh`); clúster de 5 nodos con `docker run` (2 CPU y 2,5 GB por nodo, sin reinicio automático); contenedores `storm-nX-1`, `meta` publicado en `900X`, API en `800X`; `store` y `worker` **no** se publican al host (se accede con `docker exec`); volúmenes `storm_nX-data`; `datasets/` montado de solo lectura en `/seed/datasets`; caché de datasets del worker en `/data/dscache`. `cluster_env.sh` **fija** `STORM_WORKER_*`, `STORM_META_*` y `STORM_STORE_*` en los 5 nodos. Scripts: `{build_image,cluster_up,cluster_down,cluster_fresh}.sh`, `scripts/faults/` (F1–F7, F16), `scripts/{smoke_worker.py,worker_logs.sh,run_campaign_b3.sh,run_campaign_b4.sh}`, `scripts/experiments/{meta,worker,store}_experiments.py`.
-- **Runner de entrenamiento:** `python -m storm.worker.run` (PROTOCOLO §7), probado.
+  - **`meta`:** Raft propio de 5 réplicas (B2) + membresía y scheduling (B3) + réplicas de blobs, reparador y reconciliador en el líder (B4).
+  - **`store`:** blobs inmutables con cabecera-checksum, `link(2)`, lectura verificada, cuarentena de corruptos; matriz de roles (`docs/STORE.md`, `PROTOCOLO.md` §12).
+  - **`worker`:** agente real con `StoreSink` y `StoreDatasets` sobre `internal/blobclient`. **`blobctl`:** `put|get|ls|seed-dataset` (ya no se usa para registrar datasets: lo hace el `api`).
+  - **Código muerto pendiente (Bloque 6):** `LocalSink`/`LocalDatasets` (`internal/worker/local.go`, `io_test.go`), `internal/proto` (sin importadores) y `scripts/huerfanos.py`.
+- **Infraestructura:** imagen `storm:native` (binarios Go **y** código Python dentro); clúster de 5 nodos con `docker run` (2 CPU y 2,5 GB por nodo, sin reinicio automático); contenedores `storm-nX-1`, `meta` publicado en `900X`, **API en `800X`**;
+  `store` y `worker` **no** se publican (acceso con `docker exec`); volúmenes `storm_nX-data`; `datasets/` montado de solo lectura en `/seed/datasets` (**`STORM_API_DATASETS_SOURCE`**, no `STORM_DATASETS_ROOT`, que es la caché del worker `/data/dscache`).
+  `cluster_env.sh` **fija** `STORM_WORKER_*`, `STORM_META_*`, `STORM_STORE_*` y `STORM_API_*` en los 5 nodos (`STORM_API_PRELOAD_ML`, `STORM_API_ACTIVE_TTL_MS`, `STORM_API_ACTIVE_STALE_MAX_MS`, plazos de `meta`).
+  Scripts: `{build_image,cluster_up,cluster_down,cluster_fresh}.sh`, `scripts/faults/` (F1–F7, F16), `scripts/{smoke_worker.py,smoke_api.py,run_campaign_b3.sh,run_campaign_b4.sh,run_campaign_b5.sh,bundle_bloque_N.sh}`,
+  `scripts/experiments/{meta,worker,store,api}_experiments.py` (+ `api_lib.py`).
+- **Runner de entrenamiento:** `python -m storm.worker.run` (PROTOCOLO §7); sus tests cubren ya los **cuatro** algoritmos.
 
 ## 3. El corte: qué se queda y qué se sustituye
 
 | Pieza actual | Destino |
 |---|---|
-| `ml/*`, `training_tasks`, `task_registry` | `ml/*` se queda en Python (se invoca como subproceso). `training_tasks`/`task_registry` **no dependen de Ray** (se comprobó con `git grep`); solo se usan entre sí y en sus tests: retirada o conservación a decidir en B5 |
-| `domain/*`, `domain/job_params.py` | Se quedan |
-| `api/*`, `DatasetService`, `ModelService`, `InferenceService`, `InferenceStatsService` | Se quedan casi igual |
-| `serving/JoblibModelLoader` | Se queda. Solo cambia el `ArtifactStore` que recibe |
-| `JobService` | Hecho: solo lectura (las transiciones las gobierna `meta`) |
-| `Executor` / `RayExecutor` | Retirados. Queda `list_workers` servida por la membresía |
-| `Sqlite*Repository` (jobs, modelos, datasets) | Se sustituyen por `Remote*Repository` contra `meta` (**Bloque 5**) |
-| `FilesystemArtifactStore` | Se sustituye por `RemoteArtifactStore` (cliente de `store`, RF=3, mismo algoritmo que `internal/blobclient`) (**Bloque 5**) |
-| `SqliteInferenceLogRepository` | Se mantiene **local por nodo**; estadísticas agregadas consultando a todos los nodos |
-| `scripts/huerfanos.py` | **Hecho en B4:** su función es el reconciliador de `meta`. El script puede retirarse |
-| Subida de datasets | **B4:** `blobctl seed-dataset` (Go). **B5:** el `api` de Python sube a 3 `store` y registra con `replicas` |
+| `ml/*` | Se queda en Python (subproceso del worker) |
+| `domain/*`, `domain/job_params.py` | Se quedan. `Model` gana `artifact` y `algorithm`; `Dataset`, `blob_key`/`checksum`/`replicas` (valores por defecto) |
+| `api/*`, `DatasetService`, `ModelService`, `InferenceService`, `InferenceStatsService` | Se quedan; `DatasetService` sube a `store` antes de registrar; `InferenceStatsService` agrega entre nodos |
+| `JobService` | Solo lectura de transiciones (las gobierna `meta`) + `Idempotency-Key` |
+| `Executor` / `RayExecutor` | Retirados. `list_workers` la sirve la membresía de `meta` |
+| `Sqlite*Repository` (jobs, modelos, datasets) | **Sustituidos por `Remote*Repository`** (solo quedan para tests) |
+| `FilesystemArtifactStore` | **Sustituido por `RemoteArtifactStore`** (solo queda para tests) |
+| `SqliteInferenceLogRepository` | Se mantiene **local por nodo**; estadísticas agregadas consultando a los pares |
+| `training_tasks`, `task_registry` | **Retirados (B5)** |
+| `scripts/huerfanos.py` | Su función es el reconciliador de `meta`; **retirar** (`git rm`) |
 
-**Estado del corte tras el Bloque 4:** hecho el agente, la membresía, el scheduling, `store`, el reparador y el reconciliador. **Pendiente:** `Remote*Repository` y `RemoteArtifactStore` (B5), alineación de `internal/proto` con el servidor (deuda de B4), retirada de código muerto (`LocalSink`, `LocalDatasets`, `training_tasks`, `task_registry`).
+**Estado del corte tras el Bloque 5:** hecho el agente, la membresía, el scheduling, `store`, el reparador, el reconciliador, **los repositorios remotos, el almacén remoto de artefactos y la API sobre el clúster real**.
+**Pendiente:** retirar el código muerto de Go (§2) y el script `huerfanos.py`.
 
 ## 4. Arquitectura objetivo
 
@@ -57,10 +65,10 @@ Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 
 | Proceso | Lenguaje | Rol |
 |---|---|---|
-| `meta` | Go | Réplica de un grupo Raft propio (5 miembros, quórum 3). Máquina de estados: datasets, jobs, modelos, activo por nombre, membresía de workers, leases, **registro de réplicas de blobs**. WAL en disco local. En el líder: scheduler, reparador y reconciliador |
+| `meta` | Go | Réplica de un grupo Raft propio (5 miembros, quórum 3). Máquina de estados: datasets, jobs, modelos, activo por nombre, membresía de workers, leases, registro de réplicas de blobs. WAL en disco local. En el líder: scheduler, reparador y reconciliador |
 | `store` | Go | Blobs de datasets y artefactos con checksum. RF=3. Un artefacto es durable cuando hay 3 copias confirmadas **y** registradas por Raft |
 | `worker` | Go + subproceso Python | Se registra y envía latidos. Ejecuta jobs con lease y token de `attempt`. Sube el artefacto a 3 `store`, luego reporta `commit` |
-| `api` | Python (FastAPI) | Sin estado propio. Cualquier nodo atiende. Resuelve el líder de `meta` y sirve inferencia |
+| `api` | Python (FastAPI) | **Sin estado propio** (salvo logs de inferencia locales y cachés descartables). Cualquier nodo atiende. Resuelve el líder de `meta`, sube datasets a 3 `store`, sirve inferencia. **El failover entre `api` lo hace el cliente** |
 
 | Responsabilidad de Ray | Quién la asume ahora |
 |---|---|
@@ -71,46 +79,53 @@ Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 | Membresía y fallos (H3, H8) | **Hecho (B3):** latidos + lease (7 s) + autoexpiración del agente (5 s) |
 | Huérfanos (H2) | **Hecho (B4):** reconciliador en el líder de `meta` (limpiar, nunca promover) |
 | Reparación de réplicas | **Hecho (B4):** reparador en el líder; gracia 5 s desde el primer fallo; CAS |
-| Serving | El puntero «modelo activo» vive en Raft; cualquier `api` carga el artefacto desde cualquier réplica (**B5**) |
+| Serving | **Hecho (B5):** el puntero «modelo activo» vive en Raft; cualquier `api` carga el artefacto verificado desde cualquier réplica; lectura con TTL, stale-if-error y modo degradado |
+| Reintento seguro en el borde público | **Hecho (B5):** `Idempotency-Key` ⇒ `job_id` determinista |
 
-**Omisiones justificables en el informe:** sin gossip/DHT, sin gRPC, sin autoscaling, sin scrub ni recolección de excedentes.
+**Omisiones justificables en el informe:** sin gossip/DHT, sin gRPC, sin autoscaling, sin scrub ni recolección de excedentes, sin balanceador de `api` (el cliente conmuta).
 
 ## 5. Análisis rápido de doble fallo
 
 | Par de fallos | Qué debe ocurrir | Evidencia |
 |---|---|---|
-| 2 `meta` | Quedan 3 de 5: hay quórum | B2: 30 pruebas, exactamente una vez |
-| 2 `worker` | Jobs en vuelo expiran lease y se reasignan; `max_attempts=3` cubre dos muertos y uno vivo | B3: un worker (P1, P2); dos simultáneos en tests unitarios |
+| 2 `meta` | Quedan 3 de 5: hay quórum | B2: 30 pruebas; **B5 D1:** 0 fallos, 839 ms máx, ciclo completo OK |
+| 2 `worker` | Jobs en vuelo expiran lease y se reasignan; `max_attempts=3` cubre dos muertos y uno vivo | B3: un worker; dos simultáneos en tests unitarios |
 | Líder `meta` + worker con el job | `attempt 2` tras elección + lease | B3, P7: mediana 7,85 s, 1 modelo |
 | Nodo congelado | El agente se autoexpira y se re-registra | B3, P3 |
-| **2 `store`** | Queda ≥1 copia; reparación a los 2 nodos libres; un job nuevo termina en los 3 `store` vivos | **B4, R2:** 6,5–8,1 s; 10/10 jobs nuevos en los 3 vivos |
-| **2 nodos / nodo + `store`** | Quórum 3/5; el nuevo líder reinicia la gracia; reparación a los supervivientes | **B4, R3/R4:** 7,1–8,5 s; lecturas 100 % |
-| 2 `api` | El cliente prueba el siguiente endpoint | B5-B6 |
+| 2 `store` | Queda ≥1 copia; reparación; un job nuevo termina en los 3 `store` vivos | B4 R2: 6,5–8,1 s; **B5 D2:** 0 fallos, dataset en los 3 vivos |
+| 2 nodos / nodo + `store` | Quórum 3/5; el nuevo líder reinicia la gracia; reparación | B4 R3/R4; **B5 D3:** `docker kill` n4+n5, 0 fallos, cabecera `n4,n5` |
+| 2 `api` / `api` + líder de `meta` | El cliente prueba el siguiente endpoint | **B5 A1, D4:** 0 fallos; el `api` revive en 4,5 s |
+| `deploy` con 2 de 3 réplicas caídas | Se descarga de la superviviente, verificada | **B5 A3:** 200, predicción idéntica, SHA correcto |
 
-Límite honesto: un tercer fallo posterior no está cubierto; con ≥3 `store` caídos no se crean artefactos nuevos (`artifact_upload_failed`).
+Límite honesto: un tercer fallo posterior no está cubierto; con ≥3 `store` caídos no se crean artefactos nuevos (`artifact_upload_failed`, `dataset_upload_failed`); con 3 `meta` caídos solo hay inferencia con vista vieja ≤ 30 s (A7′).
 
 ## 6. Frontera Python ↔ Go
 
-Todo por `net/http` + JSON, con token por rol. **Fijado en `docs/PROTOCOLO.md`** (manda sobre este resumen; §11 y §12 son las enmiendas de B3 y B4). Puertos por nodo: `meta :7001`, `store :7002`, `worker :7003`, API `:8000`. Todo proceso Go responde `GET /healthz` sin autenticación.
+Todo por `net/http` + JSON, con token por rol. **Fijado en `docs/PROTOCOLO.md`** (manda sobre este resumen; §11, §12 y §13 son las enmiendas de B3, B4 y B5). Puertos por nodo: `meta :7001`, `store :7002`, `worker :7003`, API `:8000`. Todo proceso Go responde `GET /healthz` sin autenticación.
 
-- **`api` → `meta`:** `POST/GET /v1/datasets` (con `replicas`), `POST /v1/jobs` (idempotente por `id`), `GET /v1/jobs[/{id}]`, `GET /v1/models` (incluye `artifact.replicas`), `POST /v1/models/{id}/activate`, `GET /v1/workers`, `GET /v1/status` (diagnóstico local, no contrato v1).
+- **`api` → `meta`:** `POST/GET /v1/datasets` (con `replicas`), `POST /v1/jobs` (idempotente por `id`), `GET /v1/jobs[/{id}]`, `GET /v1/models` (incluye `artifact.replicas`), `POST /v1/models/{id}/activate`, `GET /v1/workers`.
 - **`worker` → `meta`:** `register` (con `nonce` y `slots`), `heartbeat`, `claim`, `started`, `commit` (≥3 réplicas distintas), `fail`.
 - **`api`/`worker` → `store`:** `PUT/GET/HEAD /v1/blobs/{key...}` con checksum; `DELETE`, `POST /v1/pull/{key...}` y `GET /v1/inventory` solo para el rol `node`. Matriz de roles en `PROTOCOLO.md` §12.1.
+- **`api` ↔ `api` (B5):** `GET /internal/inference/samples` con token `node` (§13.2).
 - **`worker` (Go) → entrenamiento (Python):** subproceso `python -m storm.worker.run`, payload JSON por stdin, una línea JSON por stdout.
 
-## 7. Cambios previstos en el código Python (1 a 5 hechos en el Bloque 1; el 6 sigue pendiente)
+## 7. Cambios previstos en el código Python — **todos hechos** (1–5 en B1; 6 en B4–B5)
 
-6. **Datasets:** al registrar, el `api` sube el fichero a `store` (RF=3) y registra con `replicas`; mantiene «registro por ruta relativa» como etiqueta lógica. **El lado Go está hecho (B4); falta el cliente Python (B5).** Hoy los datasets se siembran con `blobctl`.
+6. **Datasets:** al registrar, el `api` sube el fichero a `store` (RF=3) y registra con `replicas`. **Hecho (B5).**
 
 ## 8. Decisiones y supuestos
 
 **Fijados** (confirmados por el estudiante): ML y resto del código Python se quedan en Python; no se crea repo nuevo; almacenamiento local con ficheros propios y WAL; 5 nodos.
 
-**Fijados en los Bloques 1 a 3** (ver `docs/DECISIONES.md`, `docs/WORKERS.md`): rama `native-go-runtime`; ciclo v1 sin `RUNNING→PENDING`; `job_id` del cliente; Raft propio (latido 100 ms, elección [500, 1000) ms); CP en partición; lecturas ReadIndex; WAL propio; `docker compose` prohibido; `heartbeat_ms` 1000, `lease_ms` 7000, `worker_self_ms` 5000, `max_attempts` 3, `max_queue` 16, `slots` 1; `incarnation` por Raft; scheduling «menos carga primero».
+**Fijados en los Bloques 1 a 4** (ver `docs/DECISIONES.md`, `docs/WORKERS.md`, `docs/STORE.md`): rama `native-go-runtime`; ciclo v1 sin `RUNNING→PENDING`; `job_id` del cliente; Raft propio (latido 100 ms, elección [500, 1000) ms); CP en partición; lecturas ReadIndex; WAL propio;
+`docker compose` prohibido; `heartbeat_ms` 1000, `lease_ms` 7000, `worker_self_ms` 5000, `max_attempts` 3, `max_queue` 16, `slots` 1; `incarnation` por Raft; scheduling «menos carga primero»; RF=3 exacto y `min_replicas`=3; reparador y reconciliador en el líder de `meta`;
+limpiar, nunca promover; gracia 5 s; `Parallel`=2 + `Busy` 200 ms; huérfanos a los 30 s (datasets 10 min); matriz de roles de `store`; `fail artifact_upload_failed` si no hay 3 confirmaciones en 30 s.
 
-**Fijados en el Bloque 4** (ver `docs/STORE.md`, `docs/DECISIONES.md` «Actualización del Bloque 4»): RF=3 exacto y `min_replicas`=3; contenido inmutable + registro por Raft; cabecera-checksum dentro del fichero; reparador y reconciliador en el líder de `meta`; limpiar, nunca promover; gracia 5 s medida por el líder, reinicio al cambiar de líder; `Parallel`=2 + `Busy` 200 ms + orden por riesgo; huérfanos a los 30 s (datasets 10 min); matriz de roles de `store`; `fail artifact_upload_failed` si no hay 3 confirmaciones en 30 s; datasets por `blobctl` hasta el B5.
+**Fijados en el Bloque 5** (ver `docs/API_REMOTA.md`, `docs/DECISIONES.md` «Actualización del Bloque 5», `docs/PROTOCOLO.md` §13): cliente HTTP de la stdlib; cliente de `meta` con plazo 5 s (intento 1 s) y reintento con el mismo id; **failover entre `api` en el cliente**;
+cliente de réplicas idéntico al de Go (contraste con vectores); descarga verificada contra el checksum de `meta`; `Idempotency-Key` ⇒ `job_id` determinista; lectura del puntero activo: **ReadIndex + TTL 1000 ms + stale-if-error 30 s + modo degradado**; precarga de ML;
+estadísticas por filas crudas entre nodos con token `node`; puertos no adelgazados; `fake` solo con `STORM_ALLOW_FAKE_BACKEND=1`.
 
-**Pendientes de decisión:** lecturas de `meta` para inferencia (B5: ReadIndex vs lease vs seguidor); alineación de `internal/proto`; retirada del código muerto; recolección de excedentes y del caché de datasets.
+**Pendientes de decisión:** alineación de `internal/proto` (propuesta: **eliminar**, sin importadores); recolección de excedentes y de las cachés (datasets del worker, artefactos del `api`); cortacircuitos global en `MetaClient` (hoy solo el puntero activo tiene modo degradado).
 
 **A consultar al profesor** (no bloquea, sin respuesta): (1) ¿se acepta `api` en Python y entrenamiento en subproceso Python, siendo toda la coordinación distribuida código propio en Go? (2) ¿se acepta la subida del dataset a `store` en el registro?
 
@@ -122,28 +137,34 @@ Todo por `net/http` + JSON, con token por rol. **Fijado en `docs/PROTOCOLO.md`**
 | 1 | Cimientos y frontera — **cerrado 11 dic** | 13 dic | m00, m02, m05 |
 | 2 | `meta`: Raft propio y máquina de estados — **cerrado 15 dic** | 16 dic | m09, m06, m08 |
 | 3 | Workers y scheduling — **cerrado 19 dic** | 19 dic | m07, m03, m04 |
-| 4 | `store`: RF=3, escritura atómica, checksums, commit del artefacto, reparación, reconciliación de huérfanos, datasets replicados — **cerrado 20 dic** | 22 dic | m08, m11, m07 |
-| 5 | Integración Python real: `Remote*Repository` y `RemoteArtifactStore`, cliente con lista de endpoints, serving, estadísticas agregadas, tokens, cliente Python de réplicas | 25 dic | m15, m04 |
-| 6 | Dos fallos, partición y heal, duplicados, respuesta perdida, sobrecarga (incluido F16 sobre el reparador); tests públicos | 28 dic | m07, m12 |
-| 7 | Harness de campaña (F0–F18 aplicables), registro experimental, instrumentación Ray/nativo, informe, declaración de IA, ficha de defensa | 31 dic | — |
+| 4 | `store`: RF=3, checksums, reparación, huérfanos, datasets replicados — **cerrado 20 dic** | 22 dic | m08, m11, m07 |
+| 5 | Integración Python real — **cerrado 23 dic** | 25 dic | (se recibieron cap. 8 y 12) |
+| 6 | Retirada del código muerto de Go; **partición y heal (F5/F6/F7)**, F3/F4, duplicados y respuesta perdida a nivel de red, **sobrecarga (F16/F17) incluida la API y el reparador**, ventana de arranque en frío, diagnóstico de Pd.5/Pd.6; tests públicos | 28 dic | m07, m12 (+ cap. 9) |
+| 7 | Harness de campaña común (F0–F18 aplicables), registro experimental, instrumentación Ray/nativo, informe, declaración de IA, ficha de defensa | 31 dic | — |
 
 ## 10. Qué subir a cada chat nuevo
 
 1. El prompt de apertura (`docs/PROMPT_BLOQUE_N.md`, lo genera el bloque anterior).
 2. Este documento actualizado, `Orientacion.md` y `Metodologia.md`.
-3. `docs/PROTOCOLO.md`, `docs/DECISIONES.md` y `docs/WORKERS.md` (y `docs/STORE.md` desde el Bloque 5).
+3. `docs/PROTOCOLO.md`, `docs/DECISIONES.md`, `docs/WORKERS.md`, `docs/STORE.md` y (desde el Bloque 6) `docs/API_REMOTA.md`.
 4. Las conferencias indicadas en la tabla.
 5. El paquete de código que genera `bash scripts/bundle_bloque_N.sh`.
-6. `FASE1.md` solo si el bloque lo pide. `EXPERIMENTOS_FASE_1.md` en 3 y 7; `EXPERIMENTOS_BLOQUE_4.md` en 6 y 7.
+6. `FASE1.md` solo si el bloque lo pide. `EXPERIMENTOS_FASE_1.md` en 3 y 7; `EXPERIMENTOS_BLOQUE_4.md` y `EXPERIMENTOS_BLOQUE_5.md` en 6 y 7.
 
-**Nota práctica:** los HTML de conferencias subidos en el Bloque 4 eran solo las páginas-resumen de los capítulos; el capítulo 9 (Replicación y consistencia) no estaba. Conviene subirlo si se quiere fundamentar la consistencia de lecturas del Bloque 5.
+**Nota práctica:** el capítulo 9 (Replicación y consistencia) **sigue sin estar** subido; conviene hacerlo antes del Bloque 6 para fundamentar la consistencia en partición. Las conferencias «m15» y «m04» del plan del Bloque 5 no llegaron.
 
-## 11. Hallazgos de Fase 1 que son requisitos de diseño
+## 11. Hallazgos que son requisitos de diseño
 
-H1 tarea atada al driver → job sobrevive a cualquier proceso salvo el worker. H2 resultado terminado perdido al reiniciar → commit durable por Raft. H3 fallo de tarea ≠ fallo de membresía → distinguir señales. H4 estado perezoso → eventos y tiempos reales. H5 texto de error filtrado → códigos propios. H6/H7 reparto y penalización por saturación → política explícita y línea base. H8 muertos acumulados → membresía que retira. H9 sin artefacto parcial → «persistir antes, commit después». H10 re-registro automático del worker. **Estado: H1–H10 resueltos en B1–B4; H2 completo con el reconciliador y el reparador (B4).**
+**De la Fase 1:** H1 tarea atada al driver → job sobrevive a cualquier proceso salvo el worker. H2 resultado terminado perdido al reiniciar → commit durable por Raft. H3 fallo de tarea ≠ fallo de membresía → distinguir señales. H4 estado perezoso → eventos y tiempos reales.
+H5 texto de error filtrado → códigos propios. H6/H7 reparto y penalización por saturación → política explícita y línea base. H8 muertos acumulados → membresía que retira. H9 sin artefacto parcial → «persistir antes, commit después». H10 re-registro automático del worker.
+**Estado: H1–H10 resueltos en B1–B4.**
+
+**De la Fase 2 (medidos en el Bloque 5):** B5-1 el primer `deploy` de un proceso `api` tarda 6,4–7,7 s por el arranque en frío de scikit-learn ⇒ precarga (78,5 ms). B5-2 con `meta` sin quórum cada petición esperaba el plazo de 5 s ⇒ modo degradado (773 frente a 13 inferencias en 25 s).
+B5-3 el reparador puede mover réplicas **durante** un experimento: leer el registro justo antes de inyectar el fallo. B5-4 el pre-chequeo de nombre no evita huérfanos bajo registros concurrentes (4 de 5). B5-5 ReadIndex cuesta 7,4 ms, no un latido.
+B5-6 la API v1 tiene una URL: el failover y la idempotencia de reintento son responsabilidad del cliente o de `Idempotency-Key`.
 
 ## 12. Estado
 
-- Bloques 0, 1, 2 y 3: cerrados.
-- **Bloque 4: cerrado (20 dic).** Ver `docs/RESUMEN_BLOQUE_4.md`, `docs/FICHA_BLOQUE_4.md`, `docs/STORE.md`, `docs/EXPERIMENTOS_BLOQUE_4.md` y `docs/DECISIONES.md`.
-- Bloque 5: pendiente de abrir (integración Python real; límite 25 dic). Prompt en `docs/PROMPT_BLOQUE_5.md`.
+- Bloques 0, 1, 2, 3 y 4: cerrados.
+- **Bloque 5: cerrado (23 dic).** Ver `docs/RESUMEN_BLOQUE_5.md`, `docs/FICHA_BLOQUE_5.md`, `docs/API_REMOTA.md`, `docs/EXPERIMENTOS_BLOQUE_5.md` y `docs/DECISIONES.md`.
+- Bloque 6: pendiente de abrir (límite 28 dic). Prompt en `docs/PROMPT_BLOQUE_6.md`.

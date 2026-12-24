@@ -179,20 +179,88 @@ Partición de red y sobrecarga (Bloque 6); tres fallos salvo A3-P3.5 y A7; nodo 
 (F4); `Idempotency-Key` con clientes que **no** la envían (declarado at-least-once); sensibilidad del TTL más allá de
 1000 y 0; `meta` con cientos de jobs; el límite de memoria de la caché de artefactos del `api`.
 
-## 4. Resultados parciales (se completan al cierre)
+## 4. Resultados (primera medida de cada predicción)
 
-| Escenario | Predicciones OK | Fuera / no evaluables |
-|---|---|---|
-| control | 3/3 | — |
-| A0 | 6/6 | — |
-| A1 | 7/7 | — |
-| A2 | 5/6 | **P2.6** (0,3 s frente a [1 ; 15]): estimación pesimista mía, no un defecto |
-| A3 | 3/4 | **P3.2** (6,5–6,7 s en 3 ejecuciones frente a ≤ 3 s): arranque en frío de scikit-learn; ver §5 |
-| A3d | 2/2 | primera ejecución de P3.5/P3.6: **no evaluable** (defecto del instrumento) |
-| D1–D4 | 22/24 | **Pd.5** en D2 y D3 (4,6 s frente a [8 ; 60]): cota inferior mía mal calibrada; mecanismo sin verificar |
-| A5 | 6/6 | — |
-| A6 | 4/4 | — |
-| A7 | 4/5 | **P7.2**: la mediana ocultaba la cola; ver §5 |
+Del total de **71** predicciones evaluadas en la primera medida: **64 dentro**, **5 fuera** y **2 no evaluables**
+(defecto del instrumento). Tras los cambios declarados en §5, P3.2, P3.5 y P3.6 pasan y A7′ pasa 6/6.
+
+| ID | Qué mide | Observado (1.ª medida) | Veredicto | Tras el cambio de diseño o de instrumento |
+|---|---|---|---|---|
+| PC.1 | fracción de fallos contra `api` caído | 1.0 | OK |  |
+| PC.2 | fantasmas detectados por el verificador | 1 | OK |  |
+| PC.3 | TTL real == esperado | 1 | OK |  |
+| P0.1 | 3 humos | 39/39 | OK |  |
+| P0.2 | `/healthz` p50 (suelo) | 3,7 ms | OK |  |
+| P0.3 | `GET /jobs/{id}` p50 | 7,4 ms | OK |  |
+| P0.4 | `GET /jobs/{id}` p95 | 8,6 ms | OK |  |
+| P0.5 | inferencia p50 | 22,8 ms | OK |  |
+| P0.6 | inferencia p95 | 29,1 ms | OK |  |
+| P1.1 | operaciones fallidas | 0 | OK |  |
+| P1.2 | intentos con error de conexión p95 | 7,5 ms | OK |  |
+| P1.3 | violaciones exactamente-una-vez | 0 | OK |  |
+| P1.4 | jobs sin `SUCCEEDED` | 0 | OK |  |
+| P1.5 | `api` sano tras revivir | 4,5 s | OK |  |
+| P1.6 | cabecera de estadísticas == `n1` | 1 | OK |  |
+| P1.7 | latencia máx en la ventana | 65,0 ms | OK |  |
+| P2.1 | operaciones fallidas | 0 | OK |  |
+| P2.2 | latencia máx en [kill, +10 s] | 639,6 ms | OK |  |
+| P2.3 | operaciones > 5 s | 0 | OK |  |
+| P2.4 | violaciones exactamente-una-vez | 0 | OK |  |
+| P2.5 | jobs sin `SUCCEEDED` | 0 | OK |  |
+| P2.6 | `meta` revivido vuelve como seguidor | 0,3 s | **FUERA** | — (cota inferior mía demasiado pesimista) |
+| P3.1 | `deploy` con 2 réplicas caídas: estado | 200 | OK |  |
+| P3.2 | latencia del `deploy` | 6720,7 ms (y 6611, 6625, 6471, 6449) | **FUERA** | **78,5 ms** con precarga (OK) |
+| P3.3 | predicción == referencia | 1 | OK |  |
+| P3.4 | SHA de la caché == checksum registrado | 1 | OK |  |
+| P3.5 | `deploy` con las 3 réplicas registradas caídas | −1 (no evaluable: registro desfasado) | **NO EVALUABLE** | 503 `model_artifact_unavailable`, 48 ms (OK, `a3d`) |
+| P3.6 | modelo activo sin cambios | 0 (no evaluable) | **NO EVALUABLE** | 1 (OK, `a3d`) |
+| Pd.1[D1] | operaciones fallidas | 0 | OK |  |
+| Pd.2[D1] | latencia máx en ventana | 839,4 ms | OK |  |
+| Pd.3[D1] | violaciones exactamente-una-vez | 0 | OK |  |
+| Pd.4[D1] | ciclo completo | 1 | OK |  |
+| Pd.5[D1] | job del ciclo hasta `SUCCEEDED` | 9,7 s | OK |  |
+| Pd.8[D1] | cabecera de estadísticas exacta | 1 | OK |  |
+| Pd.1[D2] | operaciones fallidas | 0 | OK |  |
+| Pd.2[D2] | latencia máx en ventana | 180,2 ms | OK |  |
+| Pd.3[D2] | violaciones exactamente-una-vez | 0 | OK |  |
+| Pd.4[D2] | ciclo completo | 1 | OK |  |
+| Pd.5[D2] | job del ciclo hasta `SUCCEEDED` | 4,6 s | **FUERA** | — (cota inferior mía mal calibrada) |
+| Pd.6[D2] | registro reparado | 11,2 s | OK |  |
+| Pd.7[D2] | réplicas del dataset ⊆ vivos | 1 | OK |  |
+| Pd.8[D2] | cabecera de estadísticas exacta | 1 | OK |  |
+| Pd.1[D3] | operaciones fallidas | 0 | OK |  |
+| Pd.2[D3] | latencia máx en ventana | 192,6 ms | OK |  |
+| Pd.3[D3] | violaciones exactamente-una-vez | 0 | OK |  |
+| Pd.4[D3] | ciclo completo | 1 | OK |  |
+| Pd.5[D3] | job del ciclo hasta `SUCCEEDED` | 4,6 s | **FUERA** | — (ídem) |
+| Pd.6[D3] | registro reparado | 11,6 s | OK |  |
+| Pd.7[D3] | réplicas del dataset ⊆ vivos | 1 | OK |  |
+| Pd.8[D3] | cabecera de estadísticas exacta (`n4,n5`) | 1 | OK |  |
+| Pd.1[D4] | operaciones fallidas | 0 | OK |  |
+| Pd.2[D4] | latencia máx en ventana | 650,8 ms | OK |  |
+| Pd.3[D4] | violaciones exactamente-una-vez | 0 | OK |  |
+| Pd.4[D4] | ciclo completo | 1 | OK |  |
+| Pd.5[D4] | job del ciclo hasta `SUCCEEDED` | 10,3 s | OK |  |
+| Pd.8[D4] | cabecera de estadísticas exacta (`n1`) | 1 | OK |  |
+| P5.1 | F8 con clave: ensayos con 1 job | 8/8 | OK |  |
+| P5.2 | F8 sin clave: ensayos con 2 jobs | 4/4 | OK |  |
+| P5.3 | F9 misma clave: 1 id y 10×201 | 1 | OK |  |
+| P5.4 | registros concurrentes: 201 | 1 | OK |  |
+| P5.5 | registros concurrentes: 409 | 4 | OK |  |
+| P5.6 | blobs huérfanos creados | 4 | OK |  |
+| P6.1 | ventana mediana (TTL 1000) | 520,9 ms | OK |  |
+| P6.2 | ventana máxima (TTL 1000) | 1004,1 ms | OK |  |
+| P6.3 | mismo nodo: hasta servir el nuevo | 54,5 ms | OK |  |
+| P6.4 | ventana máxima (TTL 0) | 68,7 ms (mediana 36) | OK |  |
+| P7.1 | inferencias ≤ 25 s con estado ≠ 200 | 0 (n=13) | OK | 0 (n=773) |
+| P7.2 | latencia p50 en ≤ 25 s | 21,7 ms | **FUERA** | no se juzga en A7′ |
+| P7.3 | fracción 503 `cluster_unavailable` en ≥ 36 s | 1,0 (n=2) | OK | 1,0 (n=1977) |
+| P7.4 | `GET /jobs` p50 durante el corte | 5006,5 ms | OK | 5008,2 ms |
+| P7.5 | primera inferencia < 500 ms tras revivir | 1,2 s | OK | 1,4 s |
+| P7.6 | (A7′) inferencias ≤ 25 s con > 1000 ms | — | — | **1** (OK; la primera petición) |
+| P7.7 | (A7′) 503 de ≥ 36 s: p50 | — | — | **5,6 ms** (OK) |
+
+Datos crudos y registros: `experiments/fase2/api/*.json` y `*.log` (cada JSON guarda los veredictos y los datos del escenario).
 
 ## 5. Cambios posteriores a la medida (declarados)
 
@@ -210,6 +278,40 @@ Partición de red y sobrecarga (Bloque 6); tres fallos salvo A3-P3.5 y A7; nodo 
    Ahora, tras un fallo, el modelo pasa a degradado: las peticiones no esperan y un único sondeo de fondo comprueba a `meta`.
    Se re-mide como **A7′** con P7.6/P7.7.
 
-## 6. Resultados finales
+## 6. Predicciones falladas, hallazgos y lo que no se explicó
 
-*(se rellena tras A7′: observado / veredicto por predicción, y la lista de predicciones falladas)*
+**Predicciones falladas y su causa (5 reales, 2 no evaluables):**
+
+| ID | Causa | Naturaleza |
+|---|---|---|
+| P2.6 | El `meta` revivido vuelve como seguidor en 0,3 s; puse el mínimo en 1 s | Mi estimación pesimista (equivale al R0 de B4). No hay defecto |
+| P3.2 | Arranque en frío de scikit-learn: 6,4–7,7 s en 5 medidas independientes frente a 33–42 ms en caliente | **Defecto de diseño real**, corregido con la precarga (78,5 ms) |
+| Pd.5 (D2, D3) | El job del ciclo tardó 4,6 s; predije 8–60 s. Los jobs de D1 y D4 tardaron ≈ 10 s | Cota inferior mía mal calibrada. Mecanismo **sin verificar** (§ siguiente) |
+| P7.2 | La mediana sobre 13 muestras la dominaron las 8 del primer segundo; la cola era de ≈ 5 s por petición (8 de ≈ 21 ms y escalones de 5031–5038 ms) | **Defecto de diseño real** (cada petición esperaba el plazo de `meta`), corregido con el modo degradado |
+| P3.5, P3.6 (1.ª ejecución) | Capturé las réplicas de `m2` antes de que el reparador las moviera; el `deploy` fue legítimo (200) | **Defecto del instrumento**; corregido en `a3d`; no evaluable |
+
+**Hallazgos con evidencia:**
+
+1. **ReadIndex no espera a un latido:** `GET /jobs/{id}` p50 = 7,4 ms y p95 = 8,6 ms (el rango predicho llegaba a 60 ms por si esperaba 100 ms).
+2. **Una elección de `meta` cuesta 640–840 ms** de latencia máxima visible al cliente (A2, D1, D4): coincide con la mediana de B2 (0,64–0,66 s).
+3. **Nivel 2 con la API en marcha:** en los 4 pares representativos (D1–D4) hubo 0 operaciones fallidas, 0 violaciones de «exactamente una vez» y el ciclo completo
+   (registrar dataset → job → `deploy` → inferencia) terminó bien durante el fallo.
+4. **La obsolescencia del puntero está acotada por el TTL:** ventana máxima 1004,1 ms con TTL 1000; 68,7 ms con TTL 0 (A6).
+5. **El pre-chequeo de nombre no evita huérfanos bajo concurrencia:** 5 registros simultáneos del mismo nombre → 1×201, 4×409 y **4** blobs huérfanos (A5). Se limpian a los 10 min (no esperado aquí; cubierto en B4 R6b).
+6. **El arranque en frío es una ventana real tras un failover:** una petición que llegue antes de que acabe la precarga paga lo que falte. **No medida.**
+7. **Sin caché, una lectura con `meta` sin quórum espera 5 s y da 503** (`GET /jobs` p50 = 5006–5008 ms). Es el plazo del cliente de `meta`, por diseño; **límite declarado**.
+
+**Lo que no se explicó (honestidad):**
+
+- **Pd.5:** hipótesis «el subproceso Python del worker tarda ≈ 10 s en frío y ≈ 4,6 s con la caché de páginas caliente». **Sin verificar**: D1–D4 se ejecutaron antes de que el arnés guardara worker y tiempos por job.
+  Falsación barata: relanzar `ONLY="d2"` y mirar `data.jobs` (worker, `started_at`, `finished_at`) del JSON.
+- **Pd.6:** el registro tardó 11,2–11,6 s en repararse, por encima de los 6,5–8,5 s de B4 (dentro del rango predicho [5 ; 15]). La medida de hoy incluye artefactos y datasets que la propia carga fue creando. No investigado.
+
+## 7. Cómo reproducir
+
+```bash
+bash scripts/build_image.sh                          # el código Python va dentro de la imagen
+ONLY="control a0" bash scripts/run_campaign_b5.sh
+bash scripts/run_campaign_b5.sh                      # todo (A7 sin --after-fix); A7′: A7_AFTER_FIX=1 ONLY=a7 ...
+STORM_API_PRELOAD_ML=0 ONLY="a3" bash scripts/run_campaign_b5.sh   # arranque en frío (control)
+```

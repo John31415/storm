@@ -1,8 +1,28 @@
-# STORM — API remota (Bloque 5): diseño previo al código
+# STORM — API remota (Bloque 5): diseño y estado final
 
-Estado: **BORRADOR para revisión** (20 dic 2026). Etiquetas: **[Hecho]** verificado en el bundle del Bloque 5 o en el código Go/Python;
-**[Decisión]** propuesta con razón, pendiente de tu visto bueno cuando lo indico; **[Suposición]** por medir (marcada ⟂ si es un valor numérico).
-No se escribe código hasta cerrar las decisiones de §13.
+Estado: **CERRADO con el Bloque 5 (23 dic 2026).** Este documento se escribió **antes** del código; lo que sigue a la tabla de errata es el diseño original y
+sirve como registro de lo que se decidió y por qué. Donde el código final difiere, **manda la errata**. Evidencia: `docs/EXPERIMENTOS_BLOQUE_5.md`; protocolo: `docs/PROTOCOLO.md` §13.
+Etiquetas: **[Hecho]** verificado; **[Decisión]** elegido con razón; **[Suposición]** sin medir.
+
+## Errata: diferencias entre el diseño original y lo implementado
+
+| § | Diseño original | Implementado | Por qué |
+|---|---|---|---|
+| 3 | Adelgazar `JobRepository.update_if_status` y `ModelRepository.create` | **No se adelgazaron**; los repos remotos lanzan `NotSupportedByCluster` | Reescribir los contratos de SQLite/`FakeCluster` sin cambiar comportamiento; ningún servicio los usa |
+| 3 | `add()` devuelve `None` | `JobRepository.add` y `DatasetRepository.add` devuelven el objeto guardado | El `created_at` lo fija `meta`; así POST y GET coinciden |
+| 5 | `ArtifactStore.fetch(ArtifactRef)` y `ModelLoader.load(ArtifactRef)` sustituyen a `str` | `fetch` con implementación por defecto; `load(str \| ArtifactRef)` | No romper los 350 tests previos |
+| 6 | ReadIndex + TTL 1000 + stale-if-error 30 s | **Añadido modo degradado**: tras un fallo, las peticiones no esperan a `meta`; un sondeo de fondo lo restablece | A7 midió que cada petición esperaba 5 s (13 inferencias en 25 s); A7′: 773 |
+| 6 | — | **Precarga de scikit-learn** al arrancar (`STORM_API_PRELOAD_ML`) | A3 midió 6,4–7,7 s en el primer `deploy` de un proceso; con precarga 78,5 ms |
+| 7 | `Idempotency-Key` «propuesta» | Implementada y medida (A5) | — |
+| 8 | Fila `X-Storm-Stats-Missing` y canal `api↔api` «propuesta de enmienda §13» | Enmienda **escrita** (`PROTOCOLO.md` §13.2) | — |
+| 9 | `cluster_unavailable`, `dataset_upload_failed`, `idempotency_key_conflict` propuestos | Implementados | — |
+| 10 | Lista de variables | Añadidas `STORM_API_PRELOAD_ML` y `STORM_API_STATS_PEER_TIMEOUT_MS`; `STORM_API_DATASETS_SOURCE` confirmada | — |
+| 12 | Retirar `LocalSink`/`LocalDatasets`, `internal/proto`, `training_tasks`, `task_registry`, `huerfanos.py` | **Python hecho** (`training_tasks`, `task_registry` y el paquete `execution`, tras portar 3 tests al runner). **Go y `huerfanos.py` pendientes** (se retiran al abrir el Bloque 6, tras ver `internal/worker/local.go`) | Se necesita ver los ficheros de Go que el paquete de código no incluía |
+| 13 | Decisiones 1–6 pendientes | Todas tomadas con las recomendaciones; ver `docs/DECISIONES.md` «Actualización del Bloque 5» | — |
+| 11 | Invariantes A1–A9 | Se añaden **A10** (modo degradado) y **A11** (`Idempotency-Key`); evidencia en `docs/FICHA_BLOQUE_5.md` §2 | — |
+
+**Límites declarados al cierre:** el failover entre `api` es del cliente; la primera petición que descubre un corte de `meta` espera todavía 5 s; una lectura sin caché espera 5 s con `meta` sin quórum; la ventana tras arrancar un `api` (hasta que acaba la precarga) no está medida;
+el plazo de transferencia del cliente de réplicas es por socket, no total; los tokens comparten el entorno del contenedor.
 
 ## 0. Hallazgos que cambian el plan (todos verificados)
 

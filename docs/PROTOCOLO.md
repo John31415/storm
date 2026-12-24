@@ -315,3 +315,61 @@ Fuente de verdad: `internal/blobclient/client.go`. **Orden de candidatos:** nodo
 ### 12.5 Qué cierra esta enmienda de §9
 
 El punto 3 de §9 (forma de la escritura en 3 `store` y de la promoción/limpieza de huérfanos) queda resuelto: §12.1–§12.4 y `docs/STORE.md`. Sigue abierto el 2 (lectura de `meta` para inferencia; Bloque 5) y el 5 (consulta al profesor).
+
+---
+
+## 13. Enmiendas del Bloque 5 (23 dic 2026) — **mandan sobre §4 y §5.5 en lo que contradigan**
+
+Verificadas contra `src/storm/infrastructure/cluster/*`, `src/storm/api/*` y el clúster real (`docs/EXPERIMENTOS_BLOQUE_5.md`). Diseño: `docs/API_REMOTA.md`.
+
+### 13.1 API pública v1: extensiones aditivas
+
+| Elemento | Definición |
+|---|---|
+| Cabecera `Idempotency-Key` en `POST /jobs` (opcional) | 1–200 caracteres tras `strip`; otro valor ⇒ `422 invalid_job_params`. `job_id = uuid5(5a7f2b0c-3d6e-4f1a-9b8c-0d1e2f3a4b5c, clave)`. Misma clave y mismo cuerpo ⇒ **el mismo job** (la respuesta repite `201` con el estado actual); misma clave y cuerpo distinto ⇒ `409 idempotency_key_conflict`. Sin cabecera: id aleatorio (v1) |
+| Cabecera de respuesta `X-Storm-Stats-Missing` en `GET /inference/stats` | `node_id`s separados por comas, ordenados, de los `api` que no respondieron. Ausente si respondieron todos. El cuerpo conserva el formato v1 |
+| `503 cluster_unavailable` | `meta` sin líder o sin quórum tras el plazo del cliente (5 s), o sin vista válida del puntero activo. `detail` incluye «resultado desconocido» si es una escritura que **puede** haberse aplicado |
+| `503 dataset_upload_failed` | No se confirmaron 3 réplicas del fichero del dataset en el plazo (30 s). No se registra nada |
+| `503 submission_failed` | `queue_full` de `meta` (el job **no** existe) o resultado desconocido (el job **puede** existir: se resuelve con `GET /jobs/{job_id}`). Siempre incluye `job_id` |
+
+### 13.2 Canal `api` ↔ `api` (solo lectura)
+
+`GET /internal/inference/samples` con `Authorization: Bearer <STORM_TOKEN_NODE>` → `200 {"node_id","samples":[[model_id,latency_ms,success],…]}` (solo filas locales). Token ausente o inválido ⇒
+`401 unauthenticated`. Si el nodo no tiene `STORM_TOKEN_NODE` configurado el endpoint no existe (`404`). No figura en el OpenAPI v1. Pares: `STORM_API_PEERS` (`n1=n1:8000,…`), timeout 1 s por par, en paralelo.
+**Límite:** los tres tokens comparten el entorno del contenedor: protegen contra llamantes externos, no entre procesos de un mismo nodo.
+
+### 13.3 Cliente de `meta` del `api` (docs/API_REMOTA.md §2)
+
+| Respuesta | Lectura | Escritura (id estable) |
+|---|---|---|
+| 2xx | devolver | devolver (`200` = ya existía) |
+| `503 not_leader` / `node_unavailable`, error de red o timeout | siguiente endpoint | siguiente endpoint |
+| `503 no_quorum` | siguiente ronda | **resultado desconocido**: se reintenta con el mismo id |
+| `503 queue_full` | — | definitivo, el job no se creó |
+| 4xx | definitivo | definitivo |
+| otros 5xx | siguiente endpoint | siguiente endpoint (resultado posiblemente aplicado) |
+
+Parámetros: intento `STORM_API_META_TIMEOUT_MS`=1000, plazo `STORM_API_META_DEADLINE_MS`=5000, pausa entre rondas 200 ms. Orden: nodo propio primero, resto por `node_id`.
+Un `outcome_unknown` solo se declara en escrituras con un intento ambiguo (timeout, corte tras enviar, `no_quorum`, 5xx); un `ConnectionRefused` o un `not_leader` no aplican nada.
+
+### 13.4 Cliente de réplicas del `api`
+
+Idéntico a §12.4 (misma función `Order`; contraste en `testdata/order_vectors.json`). Además: la descarga se verifica contra el checksum **registrado en `meta`** y se guarda en una caché por contenido
+`<cache>/<sha256><ext>`; un fichero sin verificar nunca llega a la caché. Plazo de una transferencia **por operación de socket**, acotado además por el plazo global.
+
+### 13.5 Lectura del puntero «modelo activo» (cierra el punto 2 de §9)
+
+Por `model_id`: vista con edad ≤ `STORM_API_ACTIVE_TTL_MS` (1000) ⇒ se usa sin consultar; si no, lectura ReadIndex de `GET /v1/models/{id}`. Si `meta` falla: se sirve la vista vieja si su edad ≤ `STORM_API_ACTIVE_STALE_MAX_MS` (30000) y el modelo pasa a **modo degradado**
+(las peticiones no esperan a `meta`; un sondeo de fondo, uno por modelo, lo restablece); sin vista válida, `503 cluster_unavailable` inmediato. `deploy` actualiza la vista local. `TTL=0` ⇒ ReadIndex en cada petición.
+Garantía: nunca se sirve un modelo que no haya sido activo; la obsolescencia está acotada por el TTL (normal) o por `stale_max` (sin quórum).
+
+### 13.6 Variables de entorno del `api`
+
+`STORM_API_BACKEND` (`cluster` | `fake`, este exige `STORM_ALLOW_FAKE_BACKEND=1`), `STORM_META_PEERS`, `STORM_STORE_PEERS`, `STORM_API_PEERS`, `STORM_TOKEN_CLIENT`, `STORM_TOKEN_NODE`, `STORM_NODE_ID`,
+`STORM_API_DATASETS_SOURCE` (de dónde **lee** el `api` el fichero a registrar; **no** es `STORM_DATASETS_ROOT`, que es la caché del worker), `STORM_API_ARTIFACT_CACHE`, `STORM_API_META_TIMEOUT_MS`, `STORM_API_META_DEADLINE_MS`,
+`STORM_API_ACTIVE_TTL_MS`, `STORM_API_ACTIVE_STALE_MAX_MS`, `STORM_API_STATS_PEER_TIMEOUT_MS`, `STORM_API_PRELOAD_ML` (1 por defecto en el clúster), y las de réplicas `STORM_STORE_RF`, `STORM_STORE_TRANSFER_TIMEOUT_MS`,
+`STORM_STORE_UPLOAD_DEADLINE_MS`, `STORM_STORE_RETRY_MS`.
+
+### 13.7 Qué cierra esta enmienda de §9
+
+El punto 2 de §9 (lectura de `meta` para inferencia) queda resuelto: §13.5. Sigue abierto el 5 (consulta al profesor).

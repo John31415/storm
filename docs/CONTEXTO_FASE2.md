@@ -29,11 +29,10 @@ Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
   `testdata/order_vectors.json`), `remote.py` (repositorios y directorio de workers), `remote_artifacts.py` (`RemoteArtifactStore`, subida de datasets), `peer_stats.py` (canal `api↔api`).
 - **Serving:** `DeploymentService` lee el puntero «modelo activo» con ReadIndex + TTL 1000 ms + stale-if-error 30 s + **modo degradado** (las peticiones no esperan a `meta`; sondeo de fondo); `serving/warmup.py` precarga scikit-learn al arrancar.
   `POST /jobs` acepta `Idempotency-Key`; `GET /inference/stats` agrega los logs de todos los nodos (`X-Storm-Stats-Missing`).
-- **Go (stdlib):** `go.mod`, `cmd/{meta,store,worker,nodeinit,blobctl}`, `internal/{clock,config,httpx,ids,logx,nodeinit,proto,service,simnet,raft,meta,worker,store,blobclient}`.
+- **Go (stdlib):** `go.mod`, `cmd/{meta,store,worker,nodeinit,blobctl}`, `internal/{clock,config,httpx,ids,logx,nodeinit,service,simnet,raft,meta,worker,store,blobclient}`.
   - **`meta`:** Raft propio de 5 réplicas (B2) + membresía y scheduling (B3) + réplicas de blobs, reparador y reconciliador en el líder (B4).
   - **`store`:** blobs inmutables con cabecera-checksum, `link(2)`, lectura verificada, cuarentena de corruptos; matriz de roles (`docs/STORE.md`, `PROTOCOLO.md` §12).
   - **`worker`:** agente real con `StoreSink` y `StoreDatasets` sobre `internal/blobclient`. **`blobctl`:** `put|get|ls|seed-dataset` (ya no se usa para registrar datasets: lo hace el `api`).
-  - **Código muerto pendiente (Bloque 6):** `LocalSink`/`LocalDatasets` (`internal/worker/local.go`, `io_test.go`), `internal/proto` (sin importadores) y `scripts/huerfanos.py`.
 - **Infraestructura:** imagen `storm:native` (binarios Go **y** código Python dentro); clúster de 5 nodos con `docker run` (2 CPU y 2,5 GB por nodo, sin reinicio automático); contenedores `storm-nX-1`, `meta` publicado en `900X`, **API en `800X`**;
   `store` y `worker` **no** se publican (acceso con `docker exec`); volúmenes `storm_nX-data`; `datasets/` montado de solo lectura en `/seed/datasets` (**`STORM_API_DATASETS_SOURCE`**, no `STORM_DATASETS_ROOT`, que es la caché del worker `/data/dscache`).
   `cluster_env.sh` **fija** `STORM_WORKER_*`, `STORM_META_*`, `STORM_STORE_*` y `STORM_API_*` en los 5 nodos (`STORM_API_PRELOAD_ML`, `STORM_API_ACTIVE_TTL_MS`, `STORM_API_ACTIVE_STALE_MAX_MS`, plazos de `meta`).
@@ -54,10 +53,10 @@ Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 | `FilesystemArtifactStore` | **Sustituido por `RemoteArtifactStore`** (solo queda para tests) |
 | `SqliteInferenceLogRepository` | Se mantiene **local por nodo**; estadísticas agregadas consultando a los pares |
 | `training_tasks`, `task_registry` | **Retirados (B5)** |
-| `scripts/huerfanos.py` | Su función es el reconciliador de `meta`; **retirar** (`git rm`) |
+| `scripts/huerfanos.py` | Su función es el reconciliador de `meta`; **retirado** |
 
 **Estado del corte tras el Bloque 5:** hecho el agente, la membresía, el scheduling, `store`, el reparador, el reconciliador, **los repositorios remotos, el almacén remoto de artefactos y la API sobre el clúster real**.
-**Pendiente:** retirar el código muerto de Go (§2) y el script `huerfanos.py`.
+**Pendiente:** nada del corte.
 
 ## 4. Arquitectura objetivo
 
@@ -139,7 +138,7 @@ estadísticas por filas crudas entre nodos con token `node`; puertos no adelgaza
 | 3 | Workers y scheduling — **cerrado 19 dic** | 19 dic | m07, m03, m04 |
 | 4 | `store`: RF=3, checksums, reparación, huérfanos, datasets replicados — **cerrado 20 dic** | 22 dic | m08, m11, m07 |
 | 5 | Integración Python real — **cerrado 23 dic** | 25 dic | (se recibieron cap. 8 y 12) |
-| 6 | Retirada del código muerto de Go; **partición y heal (F5/F6/F7)**, F3/F4, duplicados y respuesta perdida a nivel de red, **sobrecarga (F16/F17) incluida la API y el reparador**, ventana de arranque en frío, diagnóstico de Pd.5/Pd.6; tests públicos | 28 dic | m07, m12 (+ cap. 9) |
+| 6 | **partición y heal (F5/F6/F7)**, F3/F4, duplicados y respuesta perdida a nivel de red, **sobrecarga (F16/F17) incluida la API y el reparador**, ventana de arranque en frío, diagnóstico de Pd.5/Pd.6; tests públicos | 28 dic | m07, m12 (+ cap. 9) |
 | 7 | Harness de campaña común (F0–F18 aplicables), registro experimental, instrumentación Ray/nativo, informe, declaración de IA, ficha de defensa | 31 dic | — |
 
 ## 10. Qué subir a cada chat nuevo

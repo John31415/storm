@@ -28,48 +28,6 @@ func TestValidKey(t *testing.T) {
 	}
 }
 
-func TestLocalSinkChecksumIdempotentAndConflict(t *testing.T) {
-	root, src := t.TempDir(), filepath.Join(t.TempDir(), "m")
-	os.WriteFile(src, []byte("modelo"), 0o600)
-	s := LocalSink{Root: root, NodeID: "n2"}
-	a, err := s.Put(context.Background(), "models/j/1/model.joblib", src)
-	if err != nil || a.Size != 6 || len(a.Replicas) != 1 || a.Replicas[0] != "n2" || !strings.HasPrefix(a.Checksum, "sha256:") {
-		t.Fatalf("%+v %v", a, err)
-	}
-	if got, _ := os.ReadFile(filepath.Join(root, "models/j/1/model.joblib")); string(got) != "modelo" {
-		t.Fatal("contenido distinto")
-	}
-	if b, err := s.Put(context.Background(), "models/j/1/model.joblib", src); err != nil || b.Checksum != a.Checksum {
-		t.Fatalf("no idempotente: %v", err)
-	}
-	os.WriteFile(src, []byte("otro"), 0o600)
-	if _, err := s.Put(context.Background(), "models/j/1/model.joblib", src); err == nil {
-		t.Fatal("debería rechazar otro contenido en la misma clave")
-	}
-	if _, err := s.Put(context.Background(), "../fuera", src); err == nil {
-		t.Fatal("debería rechazar la clave")
-	}
-	ents, _ := os.ReadDir(filepath.Join(root, "models/j/1"))
-	if len(ents) != 1 {
-		t.Fatalf("quedaron temporales: %v", ents)
-	}
-}
-
-func TestLocalDatasets(t *testing.T) {
-	root := t.TempDir()
-	os.MkdirAll(filepath.Join(root, "auto-mpg"), 0o755)
-	os.WriteFile(filepath.Join(root, "auto-mpg/a.csv"), []byte("x"), 0o644)
-	d := LocalDatasets{Root: root}
-	if p, err := d.Materialize(context.Background(), DatasetRef{Path: "auto-mpg/a.csv"}); err != nil || p != "auto-mpg/a.csv" {
-		t.Fatalf("%q %v", p, err)
-	}
-	for _, bad := range []string{"", "../etc/passwd", "/etc/passwd", "auto-mpg", "nope.csv"} {
-		if _, err := d.Materialize(context.Background(), DatasetRef{Path: bad}); err == nil {
-			t.Errorf("aceptó %q", bad)
-		}
-	}
-}
-
 func script(t *testing.T, body string) []string {
 	p := filepath.Join(t.TempDir(), "r.sh")
 	os.WriteFile(p, []byte("#!/bin/sh\n"+body), 0o755)

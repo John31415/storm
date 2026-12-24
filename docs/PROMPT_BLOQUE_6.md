@@ -10,7 +10,6 @@ ADJUNTOS
 Ya están en el proyecto (no los adjunto): CONTEXTO_FASE2.md, DECISIONES.md, PROTOCOLO.md (§11, §12 y §13 = enmiendas de B3, B4 y B5), Orientacion.md, Metodologia.md. CONTEXTO_FASE2.md manda sobre este prompt; avísame de contradicciones.
 En este chat: docs/API_REMOTA.md, docs/STORE.md, docs/WORKERS.md, docs/RESUMEN_BLOQUE_5.md, docs/FICHA_BLOQUE_5.md, docs/EXPERIMENTOS_BLOQUE_4.md, docs/EXPERIMENTOS_BLOQUE_5.md, bloque6_codigo.tar.gz (lo genera `bash scripts/bundle_bloque_6.sh`),
 las conferencias m07 y m12 **y el capítulo 9 (Replicación y consistencia)**, que sigue sin estar subido y es necesario para razonar la partición. No les atribuyas decisiones que no estén en ellas.
-Además, para retirar el código muerto de Go, pégame la salida de: `cat internal/worker/local.go` y `cat internal/worker/io_test.go` y `git --no-pager grep -n 'worker\.\(Artifact\|DatasetRef\|ArtifactSink\|DatasetSource\)' -- '*.go' | head -30`.
 Si necesitas FASE1.md, RAFT.md o el código de un fichero concreto, pídemelo con el comando exacto.
 
 REGLAS DURAS
@@ -19,7 +18,7 @@ Tolerar DOS fallos simultáneos (5 nodos). Contrato v1 y PROTOCOLO congelados sa
 
 OBJETIVO
 Lo que la campaña común de la Fase 3 exige y B1–B5 no cubrieron, con evidencia y predicciones escritas ANTES:
-1. **Retirada del código muerto de Go:** `LocalSink`/`LocalDatasets` (`internal/worker/local.go`, `io_test.go`), `internal/proto` (150 + 74 líneas, sin importadores: eliminarlo) y `scripts/huerfanos.py`. Con `go build ./... && go test -count=1 ./...` en verde.
+1. **(Hecho al cierre del Bloque 5)** Código muerto de Go retirado; comprobar `go build` y `go test` en verde.
 2. **Partición y heal (F5, F6, F7)** con la API en marcha: qué hacen el `api`, `meta`, `store` y `worker` de cada lado; CP en `meta` (la minoría responde `cluster_unavailable` o vista vieja ≤ 30 s); la minoría no puede subir artefactos ni datasets (<3 `store`);
    tras reparar, qué se reconcilia (réplicas, huérfanos, excedentes). Decidir **Pre-Vote** con la medida (criterio de B2: hueco medio al reparar > 1,2 s) y **snapshots** si el log lo exige.
 3. **F3 (nodo lento) y F4 (pérdida de paquetes)** sobre `api`, `meta`, `store` y `worker`. Los scripts existentes actúan sobre el tráfico que SALE de `eth0`: declara ese límite.
@@ -31,7 +30,7 @@ Lo que la campaña común de la Fase 3 exige y B1–B5 no cubrieron, con evidenc
 8. Cierre: filas de DECISIONES, ficha de defensa, RESUMEN, CONTEXTO actualizado y prompt del Bloque 7.
 
 ENTREGABLES (en este orden, cada uno con tests antes de avanzar)
-1. Retirada del código muerto de Go y `huerfanos.py` (parche + comandos para compilar).
+1. (Hecho) Retirada del código muerto de Go y `huerfanos.py`.
 2. docs/PARTICION.md ANTES del código: qué hace cada componente en cada lado de F5/F6, qué se reconcilia en F7, invariantes y qué test los falsaría. Distingue hecho, decisión, suposición.
 3. Predicciones escritas, **commiteadas aparte** y codificadas en el arnés (`PRED`) con un test que las contraste con el documento (patrón de B5).
 4. Arnés de F3/F4/F5/F6/F7/F16/F17 sobre el clúster real (`scripts/experiments/`, `scripts/faults/`) con control positivo del instrumento antes de medir.

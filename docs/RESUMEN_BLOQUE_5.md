@@ -24,7 +24,7 @@
   estuve a punto de borrar `training_tasks` sin ver que 3 algoritmos solo tenían test por ahí.
 
 ## Deudas
-1. **Go sin retirar:** `LocalSink`/`LocalDatasets` (`internal/worker/local.go` y `io_test.go`), `internal/proto` (150 + 74 líneas, sin importadores) y `scripts/huerfanos.py`. Se retiran al abrir el Bloque 6 tras ver `local.go` (no estaba en el paquete).
+1. **RESUELTA tras el cierre (commits `5da5f20` y `9edd885`).** Estaba pendiente:  `LocalSink`/`LocalDatasets` (`internal/worker/local.go` y `io_test.go`), `internal/proto` (150 + 74 líneas, sin importadores) y `scripts/huerfanos.py`. Se retiran al abrir el Bloque 6 tras ver `local.go` (no estaba en el paquete).
 2. **Sin explicar:** Pd.5 (¿subproceso Python frío/caliente?) y Pd.6 (11 s frente a los 6,5–8,5 s de B4). Diagnóstico barato: `ONLY="d2"` y leer `data.jobs` del JSON.
 3. **Ventana tras arrancar un `api`** (hasta que acaba la precarga): no medida. **La primera petición que descubre un corte de `meta` espera 5 s.** Una lectura **sin** caché espera 5 s con `meta` sin quórum (se podría añadir un cortacircuitos al `MetaClient`).
 4. **Failover entre `api` en el cliente** (la API v1 tiene una URL): se declara en el informe; **partición, F3, F4 y F16 sin probar** (Bloque 6).

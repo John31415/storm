@@ -1,8 +1,10 @@
 == a7  (TTL esperado 1000 ms, dataset auto-mpg/auto-mpg.csv)
-  OK           P7.1       pred=[0, 0] obs=0  (inferencias ≤25 s con estado ≠200) n=13
-  FUERA        P7.2       pred=[4500, 6000] obs=21.7  (latencia p50 ms en ≤25 s) 
-  OK           P7.3       pred=[1, 1] obs=1.0  (fracción 503 cluster_unavailable en ≥36 s) n=2
-  OK           P7.4       pred=[4500, 6000] obs=5006.5  (GET /jobs: p50 ms (-1 si alguno no fue 503)) n=10
-  OK           P7.5       pred=[1, 20] obs=1.2  (s hasta inferencia <500 ms) 
+  distribución: 773 inferencias ≤25 s, 1 con > 1000 ms (inicios s: [0.0]); primeras latencias ms: [5055, 33, 24, 24, 24, 24, 29, 23, 29, 33, 23, 23, 25, 30, 26]
+  OK           P7.1       pred=[0, 0] obs=0  (inferencias ≤25 s con estado ≠200) n=773
+  OK           P7.6       pred=[0, 1] obs=1  (A7': inferencias ≤25 s con latencia > 1000 ms) 
+  OK           P7.7       pred=[0, 500] obs=5.6  (A7': 503 de ≥36 s, p50 ms (-1 si alguno no fue 503 cluster_unavailable)) n=1977
+  OK           P7.3       pred=[1, 1] obs=1.0  (fracción 503 cluster_unavailable en ≥36 s) n=1977
+  OK           P7.4       pred=[4500, 6000] obs=5008.2  (GET /jobs: p50 ms (-1 si alguno no fue 503)) n=10
+  OK           P7.5       pred=[1, 20] obs=1.4  (s hasta inferencia <500 ms) 
 
-  guardado: experiments/fase2/api/a7-20261222T232751.json   FUERA de predicción: 1/5
+  guardado: experiments/fase2/api/a7-20261223T161916.json   FUERA de predicción: 0/6

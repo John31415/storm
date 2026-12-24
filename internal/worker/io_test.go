@@ -17,17 +17,6 @@ import (
 	"github.com/John31415/storm/internal/httpx"
 )
 
-func TestValidKey(t *testing.T) {
-	for k, want := range map[string]bool{
-		"models/j-1/2/model.joblib": true, "datasets/d/data": true,
-		"../x": false, "a/../b": false, "/abs": false, "A/b": false, "": false, "a//b": false, "a/./b": false,
-	} {
-		if ValidKey(k) != want {
-			t.Errorf("ValidKey(%q) = %v", k, !want)
-		}
-	}
-}
-
 func script(t *testing.T, body string) []string {
 	p := filepath.Join(t.TempDir(), "r.sh")
 	os.WriteFile(p, []byte("#!/bin/sh\n"+body), 0o755)

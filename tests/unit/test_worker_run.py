@@ -173,3 +173,53 @@ def test_real_subprocess_with_garbage_exits_2(env):
     )
     assert proc.returncode == 2
     assert json.loads(proc.stdout)["error_code"] == "runner_crashed"
+
+
+# --- los otros tres algoritmos, por el camino REAL (runner) --------------------------------------
+# Antes solo se probaban a través de `training_tasks` (código heredado de Ray, retirado en el Bloque 5).
+
+
+def test_tfidf_logreg_trains_through_the_runner_and_the_model_predicts(env):
+    tmp, e = env
+    pd.DataFrame(
+        {
+            "title": ["stocks market", "football match"] * 20,
+            "description": ["oil shares profit", "goal team coach"] * 20,
+            "label": [1, 2] * 20,
+        }
+    ).to_csv(tmp / "datasets" / "news.csv", index=False)
+    code, res = call(request(tmp, algorithm="tfidf_logreg", dataset_path="news.csv",
+                             params={"target": "label"}), e)
+    assert code == 0 and res["ok"] is True, res
+    assert res["metrics"]["accuracy"] == 1.0
+    bundle = joblib.load(tmp / "out" / res["artifact_file"])
+    assert bundle["model"] is not None and bundle["features"]
+
+
+def test_kmeans_trains_through_the_runner(env):
+    tmp, e = env
+    pd.DataFrame({"x": [0.0, 0.1, 10.0, 10.1] * 10, "y": [0.0, 0.2, 10.0, 10.2] * 10}).to_csv(
+        tmp / "datasets" / "pts.csv", index=False
+    )
+    code, res = call(request(tmp, algorithm="kmeans", dataset_path="pts.csv",
+                             params={"features": ["x", "y"], "n_clusters": 2}), e)
+    assert code == 0 and res["ok"] is True, res
+    assert res["metrics"]["n_clusters"] == 2
+    assert (tmp / "out" / res["artifact_file"]).is_file()
+
+
+def test_mlp_trains_through_the_runner(env):
+    import warnings
+
+    tmp, e = env
+    rows = [[i % 2, *([200 if i % 2 == 0 else 0] * 4 + [0 if i % 2 == 0 else 200] * 4)] for i in range(60)]
+    pd.DataFrame(rows, columns=["label", *[f"pixel{i}" for i in range(8)]]).to_csv(
+        tmp / "datasets" / "digits.csv", index=False
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        code, res = call(request(tmp, algorithm="mlp", dataset_path="digits.csv",
+                                 params={"target": "label", "hidden_layer_size": 8, "max_iter": 100}), e)
+    assert code == 0 and res["ok"] is True, res
+    assert res["metrics"]["n_classes"] == 2
+    assert (tmp / "out" / res["artifact_file"]).is_file()

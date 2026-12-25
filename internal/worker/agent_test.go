@@ -20,6 +20,7 @@ type fakeMeta struct {
 	registers int
 	hbErr     error
 	hbRevoke  []Ref
+	hbFn      func() error // si no es nil, simula un latido que tarda (corre sin el cerrojo)
 	assign    []Assignment // se entregan una vez
 	startedFn func() error
 	commitFn  func() error
@@ -47,8 +48,12 @@ func (m *fakeMeta) Register(_ context.Context, r RegisterReq) (RegisterResp, err
 }
 func (m *fakeMeta) Heartbeat(_ context.Context, _ string, inc uint64, _ []Ref) ([]Ref, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.rec("heartbeat", inc)
+	if fn := m.hbFn; fn != nil {
+		m.mu.Unlock()
+		return nil, fn()
+	}
+	defer m.mu.Unlock()
 	rv := m.hbRevoke
 	m.hbRevoke = nil
 	return rv, m.hbErr
@@ -368,5 +373,50 @@ func TestNoClaimWhenNoFreeSlot(t *testing.T) {
 	g.step(time.Second)
 	if g.m.count("claim") != before {
 		t.Fatal("reclamó con el slot ocupado")
+	}
+}
+
+// H6-3 (docs/PARTICION.md): la autoexpiración debe cumplirse aunque Tick esté BLOQUEADO en un
+// RPC (red colgada). killedDuringHeartbeat lanza un latido que tarda `hang` y responde si el
+// runner fue matado antes de que ese latido volviera.
+func killedDuringHeartbeat(g *rig, hang time.Duration) (killed bool) {
+	g.m.mu.Lock()
+	g.m.hbFn = func() error {
+		g.clk.Advance(hang)
+		select {
+		case <-g.r.killed:
+			killed = true
+		case <-time.After(300 * time.Millisecond):
+		}
+		return errors.New("timeout")
+	}
+	g.m.mu.Unlock()
+	g.step(time.Second) // el latido sale 1 s después del último con ack
+	return killed
+}
+
+// Último ack en t; el latido sale en t+1 s y cuelga. La lease propia (5 s) vence en t+5 s.
+func TestSelfLeaseExpiresWhileHeartbeatHangs(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		healthy    int // latidos con ack antes del cuelgue: el vigilante debe renovarse
+		hang       time.Duration
+		wantKilled bool
+	}{
+		{"vence colgado", 0, 4100 * time.Millisecond, true},
+		{"vence tras latidos sanos", 10, 4100 * time.Millisecond, true},
+		{"aun no vence", 0, 3900 * time.Millisecond, false},
+		{"aun no vence tras latidos sanos", 10, 3900 * time.Millisecond, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.startJob()
+			for i := 0; i < tc.healthy; i++ {
+				g.step(time.Second)
+			}
+			if got := killedDuringHeartbeat(g, tc.hang); got != tc.wantKilled {
+				t.Fatalf("matado durante el latido = %v, esperaba %v", got, tc.wantKilled)
+			}
+		})
 	}
 }

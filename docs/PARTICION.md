@@ -74,7 +74,7 @@ conservador, no incorrecto. La inferencia sigue §13.5 del protocolo.
 |---|---|---|---|
 | P1 | La minoría no confirma ninguna escritura | quórum de Raft | un id enviado solo a la minoría aparece en el estado tras el heal, o la minoría devuelve 2xx a una escritura |
 | P2 | A lo sumo un modelo por job | `Commit` en `meta`, fencing `(attempt, incarnation)` | dos modelos para un `job_id`, o un commit de attempt viejo aceptado |
-| P3 | El runner aislado muere antes de que el líder pueda reasignar | agente, `self < lease` | `runner_killed` posterior al `assign` con `attempt+1`. **Se predice que puede fallar (H6-3)** |
+| P3 | El runner aislado muere antes de que el líder pueda reasignar | agente: `armLeaseLocked`, `self < lease` | `TestSelfLeaseExpiresWhileHeartbeatHangs`; en el clúster, `runner_killed` posterior al `assign` con `attempt+1` |
 | P4 | Partiendo de 3 réplicas sanas, todo blob registrado tiene ≥ 1 copia en la mayoría | RF=3 con minoría ≤ 2 (palomar) | un `get` falla en la mayoría |
 | P5 | El reconciliador nunca borra una copia registrada y correcta | `PlanOrphans` | `orphan_deleted` de una clave registrada con su checksum |
 | P6 | El puntero servido por la minoría se leyó bien hace ≤ 30 s | `DeploymentService._current` | una inferencia 200 pasados 30 s de la última lectura buena |
@@ -91,7 +91,7 @@ P4 **no** vale si el registro ya estaba degradado por un fallo anterior.
 |---|---|---|---|
 | H6-1 | El timeout de `http.client` no cubre la resolución DNS; un DNS lento rompería el plazo de 5 s de `MetaClient` | [Medido: refutado aquí] El nombre inalcanzable falla en 1–10 ms (`EAI_AGAIN`) | Sin cambios. Vale para este entorno |
 | H6-2 | `network disconnect` (F5) deja el nodo sin red y sin resolver **su propio** alias: no habla con su `meta` ni su `store` | [Medido: confirmado] | `f5_partition.sh` **no es una partición**. F5 se hace como `f6_partition.sh "n5" "n1,n2,n3,n4"` |
-| H6-3 | `Agent.Tick` comprueba la autoexpiración solo al empezar; después `Heartbeat` y `Claim` son síncronos (5 endpoints, 1 s cada uno). Con red colgada puede llegar pasado el lease de 7 s | [Código]. **No se manifiesta con F6**, donde los fallos son inmediatos | Test determinista que lo exponga; en el clúster, con `f4_loss.sh <nodo> 100` (§8.6) |
+| H6-3 | `Agent.Tick` comprobaba la autoexpiración solo al empezar; `Heartbeat` y `Claim` son síncronos (5 endpoints, 1 s cada uno), así que con red colgada el runner podía sobrevivir al lease de 7 s | [Test: reproducido y **corregido**] `TestSelfLeaseExpiresWhileHeartbeatHangs` | Vigilante `clock.AfterFunc` rearmado en cada ack (`armLeaseLocked`), independiente de `Tick`. **No medido aún en el clúster** (§8.6) |
 | H6-4 | El cliente de B5 conmuta solo ante error de conexión. Un cliente apuntando a un `api` de la minoría recibe 503 y **no cambia de nodo**, aunque la mayoría está sana | [Código de B5, según `DECISIONES`] | Riesgo para el nivel 2. Propuesta: conmutar también ante 503 `cluster_unavailable` en `GET`, `deploy` y `POST /jobs` **con** `Idempotency-Key`. No cambia el contrato del servidor |
 | H6-5 | `Repairer.Tick` espera a todas sus copias (`wg.Wait`). Una copia colgada (F3 congelado, F4) detiene sondeo y reparación hasta 65 s por origen | [Código] | Medir en F3/F4 antes de tocarlo |
 | H6-6 | Un error de DNS o de ruta marca la escritura como «resultado desconocido» | [Código]; [Medido] que el error en partición es de DNS, no `ConnectionRefused` | Conservador. Se declara |

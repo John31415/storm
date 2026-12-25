@@ -148,6 +148,9 @@ type Agent struct {
 	lastHB     time.Time
 	lastClaim  time.Time
 	runs       map[Ref]*run
+
+	watch    clock.Timer // vigilante de la lease propia (H6-3)
+	watchGen uint64      // invalida el callback de un temporizador ya sustituido
 }
 
 func New(cfg Config, d Deps) *Agent {
@@ -208,11 +211,49 @@ func (a *Agent) killAllLocked(reason string) {
 	}
 }
 
+// armLeaseLocked (re)programa la autoexpiración para lastAck+SelfLease. Tick también la
+// comprueba, pero Tick puede estar bloqueado en un RPC (hasta un timeout por endpoint de
+// meta): sin este temporizador el runner sobreviviría al lease del líder.
+func (a *Agent) armLeaseLocked() {
+	a.disarmLeaseLocked()
+	d := a.lastAck.Add(a.cfg.SelfLease).Sub(a.d.Clock.Now())
+	if d <= 0 {
+		a.expireLeaseLocked()
+		return
+	}
+	gen := a.watchGen
+	a.watch = a.d.Clock.AfterFunc(d, func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if gen == a.watchGen {
+			a.expireLeaseLocked()
+		}
+	})
+}
+
+func (a *Agent) disarmLeaseLocked() {
+	a.watchGen++
+	if a.watch != nil {
+		a.watch.Stop()
+		a.watch = nil
+	}
+}
+
+func (a *Agent) expireLeaseLocked() {
+	if !a.registered {
+		return
+	}
+	a.killAllLocked("self_lease_expired")
+	a.registered = false
+	a.d.Log.Warn("self_lease_expired", "event", "self_lease_expired", "node_id", a.cfg.NodeID)
+}
+
 // unregister: la identidad dejó de valer (409) o se perdió el lease propio.
 func (a *Agent) unregister(inc uint64, reason string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.registered && a.inc == inc {
+		a.disarmLeaseLocked()
 		a.killAllLocked(reason)
 		a.registered = false
 	}
@@ -231,10 +272,9 @@ func (a *Agent) Tick(ctx context.Context) {
 	// W10: sin ack durante worker_self_ms ⇒ el líder pronto expirará a este worker y
 	// reasignará: dejamos de ejecutar ANTES. Medido desde el ENVÍO del último latido.
 	if now.Sub(a.lastAck) >= a.cfg.SelfLease {
-		a.killAllLocked("self_lease_expired")
-		a.registered = false
+		a.disarmLeaseLocked()
+		a.expireLeaseLocked()
 		a.mu.Unlock()
-		a.d.Log.Warn("self_lease_expired", "event", "self_lease_expired", "node_id", a.cfg.NodeID)
 		return
 	}
 	inc := a.inc
@@ -257,6 +297,7 @@ func (a *Agent) Tick(ctx context.Context) {
 			a.mu.Lock()
 			if a.registered && a.inc == inc {
 				a.lastAck = now
+				a.armLeaseLocked()
 				for _, r := range revoke {
 					if ru, ok := a.runs[r]; ok {
 						a.d.Log.Warn("runner_killed", "event", "runner_killed", "job_id", r.JobID, "attempt", r.Attempt, "reason", "revoked")
@@ -304,6 +345,7 @@ func (a *Agent) register(ctx context.Context, now time.Time) {
 	if resp.HeartbeatMS > 0 {
 		a.cfg.Heartbeat = time.Duration(resp.HeartbeatMS) * time.Millisecond
 	}
+	a.armLeaseLocked()
 	a.mu.Unlock()
 	a.d.Log.Info("registered", "event", "registered", "node_id", a.cfg.NodeID, "incarnation", resp.Incarnation)
 }
@@ -422,6 +464,7 @@ func asErr(err error, target **Error) bool { return errors.As(err, target) }
 func (a *Agent) Shutdown() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.disarmLeaseLocked()
 	a.killAllLocked("shutdown")
 	a.registered = false
 }

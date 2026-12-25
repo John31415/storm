@@ -48,6 +48,19 @@ def call(base, method, path, body=None, headers=None, token=None):
             return e.code, {"raw": raw[:200].decode(errors="replace")}, dict(e.headers)
 
 
+def meta_read(path, tok):
+    """Lectura de `meta`: solo el LÍDER responde (ReadIndex); un seguidor da 503 not_leader.
+    Se prueba cada nodo hasta un 200 (antes se leía siempre el 900N del --node y solo pasaba
+    cuando ese nodo era el líder)."""
+    last = (0, None, {})
+    for n in range(1, 6):
+        r = call(f"http://localhost:{9000 + n}", "GET", path, token=tok)
+        if r[0] == 200:
+            return r
+        last = r
+    return last
+
+
 def env_token(name: str) -> str:
     for line in Path(".env").read_text().splitlines():
         if line.startswith(name + "="):
@@ -64,7 +77,6 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=180)
     a = ap.parse_args()
     api = f"http://localhost:{8000 + a.node}"
-    meta = f"http://localhost:{9000 + a.node}"
     tok = env_token("STORM_TOKEN_CLIENT")
 
     files = sorted(p for p in (Path("datasets") / a.dataset).glob("*") if p.suffix in (".csv", ".jsonl"))
@@ -82,7 +94,7 @@ def main() -> int:
     if st != 201:
         print(json.dumps(ds, indent=1))
         return 1
-    st, m_ds, _ = call(meta, "GET", f"/v1/datasets/{ds['id']}", token=tok)
+    st, m_ds, _ = meta_read(f"/v1/datasets/{ds['id']}", tok)
     reps = (m_ds or {}).get("replicas") or []
     check(st == 200 and len(set(reps)) >= 3 and m_ds.get("blob_key") == f"datasets/{ds['id']}/data",
           "meta guarda blob_key y >=3 réplicas distintas", f"replicas={reps}")
@@ -124,7 +136,7 @@ def main() -> int:
     mine = [m for m in models if m["job_id"] == jid]
     check(len(mine) == 1 and mine[0]["algorithm"] == a.algorithm, "GET /models: un modelo del job, con algorithm")
     mid = mine[0]["id"]
-    _, m_meta, _ = call(meta, "GET", f"/v1/models/{mid}", token=tok)
+    _, m_meta, _ = meta_read(f"/v1/models/{mid}", tok)
     art = (m_meta or {}).get("artifact") or {}
     check(len(set(art.get("replicas") or [])) >= 3 and str(art.get("checksum", "")).startswith("sha256:"),
           "meta: artefacto con >=3 réplicas y checksum", f"{art.get('replicas')}")

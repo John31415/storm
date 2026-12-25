@@ -1,0 +1,130 @@
+# STORM — Experimentos del Bloque 6: predicciones
+
+**Escrito el 25 dic 2026, antes de ejecutar cualquier escenario de la campaña. Las predicciones no se
+modifican después:** las que fallen se declaran fallidas y las no evaluables, «no evaluables».
+Diseño y razones: `docs/PARTICION.md`. Los rangos se codifican en `scripts/experiments/b6_pred.py`
+y un test comprueba que coinciden con estas tablas.
+
+## Qué se sabía al escribirlas (declarado)
+
+- Se había ejecutado `check_instrument_b6.sh`: con `network disconnect` el nodo no se resuelve a sí
+  mismo; con `f6_partition.sh` sí, el puerto publicado sigue respondiendo y la interfaz pasa a `eth1`.
+- **Antes de medir** se corrigieron dos defectos hallados leyendo el código: H6-3 (autoexpiración del
+  worker) y H6-4 (cliente que no conmutaba ante 503). Estas predicciones describen el sistema ya corregido.
+
+## Instrumento
+
+- Las particiones usan `f6_partition.sh`, también para 4 \| 1. Las peticiones van desde el host a los
+  puertos publicados de cada `api`; C6 comprueba que eso es válido.
+- El corte no es instantáneo (10 órdenes de Docker). «Tras el corte» cuenta desde que terminan.
+- Instantes de eventos: campo de tiempo de los logs de cada contenedor (mismo reloj del host).
+- «Job largo»: dura >= 30 s en calma. Si termina antes del corte, las filas del worker son no evaluables.
+- Para colocar el líder se mata y revive su proceso `meta` hasta que cae donde pide el escenario.
+- n = 3 por escenario salvo C6 (1). Una fila se cumple si se cumple en las 3; se publican los 3 valores.
+
+## C6 — Control del instrumento (se ejecuta primero; si falla, no se mide)
+
+Partición 3 \| 2 de 20 s sin carga, sondeada con `docker exec` desde un nodo de cada lado.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| C6.1 | 1 | 1 | la minoría NO alcanza ningún `meta` de la mayoría y SÍ los suyos |
+| C6.2 | 1 | 1 | el puerto publicado de los 5 `api` responde desde el host durante el corte |
+| C6.3 | 1 | 1 | tras el heal, los 5 nodos se alcanzan entre sí |
+
+## N1 — 3 \| 2, líder de `meta` en la mayoría
+
+`n1` en la minoría con un job largo en curso; modelo v1 desplegado y consultado en un `api` de la minoría justo antes; corte de 45 s; a los 5 s se despliega v2 en la mayoría.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| N1.1 | 0 | 0 | operaciones fallidas de un cliente en la mayoría |
+| N1.2 | 1 | 1 | fracción de `GET /jobs` en la minoría con 503 `cluster_unavailable` |
+| N1.3 | 4500 | 6500 | `GET /jobs` en la minoría: p50 ms |
+| N1.4 | 0 | 0 | escrituras de la minoría presentes en el estado tras el heal |
+| N1.5 | 1 | 1 | fracción de inferencias v1 en la minoría con 200 que empiezan <= 20 s tras el corte |
+| N1.6 | 1 | 1 | fracción de inferencias v1 en la minoría con 503 que empiezan >= 31 s tras el corte |
+| N1.7 | 1 | 1 | a los 20 s ningún blob registrado lista un nodo de la minoría |
+| N1.8 | 1.0 | 600 | s entre `self_lease_expired` en la minoría y `job_assigned` del attempt 2 |
+| N1.9 | 1 | 1 | el job termina SUCCEEDED con exactamente un modelo |
+
+## H — Heal (F7), medido al final de N1, N2 y N3
+
+Se dejan de enviar inferencias a la minoría 6 s antes del heal.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| H.1 | 0 | 10 | s hasta que los 5 `meta` tienen el mismo `last_applied` |
+| H.2 | 0 | 30 | s hasta 5 workers ALIVE |
+| H.3 | 0 | 0 | operaciones fallidas de la carga de la mayoría en los 10 s tras el heal |
+| H.4 | 0 | 3000 | latencia máxima de esa carga en esos 10 s, ms |
+| H.5 | 30 | 100 | `term` ganado por un seguidor aislado durante el corte (solo 3 \| 2 y 4 \| 1 con seguidor) |
+| H.6 | 200 | 1200 | hueco medio sin líder al reparar, ms (criterio de Pre-Vote: > 1200 obliga a implementarlo) |
+| H.7 | 1 | 1 | primera inferencia v1 tras el heal en la ex minoría: 503 (H6-7) |
+| H.8 | 0 | 10 | s hasta que la ex minoría responde 409 `model_not_deployed` a v1 |
+| H.9 | 0 | 0 | `orphan_deleted` de una clave registrada |
+| H.10 | 1 | 1 | copias físicas de v1 - réplicas registradas == réplicas originales que estaban en la minoría |
+
+## N2 — 3 \| 2, líder de `meta` en la minoría
+
+Igual que N1, sin job largo ni v2.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| N2.1 | 0 | 0 | operaciones fallidas de un cliente en la mayoría |
+| N2.2 | 0 | 5000 | latencia máxima en la mayoría, ms |
+| N2.3 | 0 | 3 | s desde que termina de aplicarse el corte hasta `became_leader` en la mayoría |
+| N2.4 | 0 | 0 | escrituras de la minoría presentes en el estado tras el heal |
+
+## N3 — 4 \| 1, aislado el líder, que además ejecuta el job
+
+`n1` líder y con el job largo. Cliente fijado a `n1` con y sin `failover_503`.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| N3.1 | 1 | 1 | cliente sin `failover_503`: fracción de `GET /jobs` fallidos |
+| N3.2 | 0 | 0 | cliente con `failover_503`: operaciones fallidas |
+| N3.3 | 4500 | 6500 | cliente con `failover_503`: latencia de su primera operación, ms |
+| N3.4 | 1 | 1 | el job termina SUCCEEDED con exactamente un modelo |
+| N3.5 | 0 | 0 | blobs de dataset nuevos tras un `POST /datasets` contra `n1` |
+
+## BH — Agujero negro: `f4_loss.sh <nodo> 100` sobre el nodo que ejecuta el job
+
+`n1` no líder, un solo job largo. `a` y `b` = instantes del host antes y después de aplicar `tc`.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| BH.0 | 900 | 2500 | control: ms que tarda en fallar una conexión desde otro nodo a `n1:7003` |
+| BH.1 | 3.8 | 60 | s de `a` a `self_lease_expired` |
+| BH.2 | -5 | 5.5 | s de `b` a `self_lease_expired` (H6-3 corregido) |
+| BH.3 | 0.5 | 4 | s entre `self_lease_expired` y `job_assigned` del attempt 2 |
+| BH.4 | 1 | 1 | el job termina SUCCEEDED con exactamente un modelo |
+
+## S1 — F16: inundación de `POST /jobs` con quórum
+
+600 `POST /jobs` con `Idempotency-Key` distinta a 20 por segundo contra los 5 `api`.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| S1.1 | 16 | 100 | jobs aceptados |
+| S1.2 | 0 | 0 | rechazos que no sean 503 `submission_failed` por `queue_full` |
+| S1.3 | 0 | 0 | violaciones de exactamente una vez (incluye rechazados que existan) |
+| S1.4 | 0 | 3000 | latencia p95 de los `POST`, ms |
+| S1.5 | 1 | 1 | todos los aceptados terminan SUCCEEDED |
+
+## S2 — F16/F17: lecturas sin quórum (3 procesos `meta` caídos; fuera del nivel 2)
+
+En un `api`: `GET /jobs` a 20 por segundo y una inferencia cacheada a 2 por segundo durante 25 s. Antes, la misma carga con quórum.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| S2.0 | 0 | 200 | control con quórum: p95 de la inferencia, ms |
+| S2.1 | 1000 | 60000 | sin quórum: p95 de la inferencia, ms (> 1000 obliga al cortacircuitos) |
+| S2.2 | 5000 | 60000 | sin quórum: p95 de `GET /jobs`, ms |
+| S2.3 | 80 | 130 | intentos a `meta` por petición fallida, mediana (amplificación) |
+
+## Fuera de este documento
+
+F3 (nodo lento), F4 con pérdida parcial, F8/F9 a nivel de red, la ventana de arranque en frío y el
+diagnóstico de Pd.5/Pd.6 tendrán una **adenda commiteada antes de medirlos**. No se prueban la
+partición unidireccional ni la partición por proceso.

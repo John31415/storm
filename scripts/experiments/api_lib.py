@@ -167,14 +167,38 @@ class Op:
     resp: Resp | None = None
 
 
+# 503 que dicen «este nodo no puede ahora»: otro `api` puede (p. ej. el de la mayoría).
+RETRYABLE_503 = {"cluster_unavailable", "submission_failed", "dataset_upload_failed",
+                 "model_artifact_unavailable"}
+
+
+def safe_to_repeat(method: str, path: str, headers: dict | None) -> bool:
+    """Repetir en otro nodo no puede duplicar un efecto. `POST /jobs` solo con Idempotency-Key;
+    `POST /datasets` porque el nombre es único en `meta` (el reintento puede dar 409)."""
+    if method == "GET":
+        return True
+    if method != "POST":
+        return False
+    if path == "/jobs":
+        return any(k.lower() == "idempotency-key" and v for k, v in (headers or {}).items())
+    return (path == "/datasets" or re.fullmatch(r"/models/[^/]+/deploy", path) is not None
+            or re.fullmatch(r"/inference/[^/]+", path) is not None)
+
+
 class Failover:
-    """Prueba el siguiente nodo SOLO ante error de conexión (estado 0). Un 5xx declarado por la API
-    no se reintenta: cuenta como fallo visible al cliente (docs/EXPERIMENTOS_BLOQUE_5.md §0)."""
+    """Prueba el siguiente nodo ante error de conexión (estado 0). Por defecto un 5xx declarado no se
+    reintenta (política de B5, docs/EXPERIMENTOS_BLOQUE_5.md §0).
+
+    Con `failover_503=True` (Bloque 6, H6-4) también salta ante un 503 de RETRYABLE_503 si la
+    petición es segura de repetir. Presupuesto: cada nodo responde 503 como mucho UNA vez por
+    llamada; si todos fallan se devuelve el último 503 (no amplifica la sobrecarga, F17)."""
 
     def __init__(self, nodes: list[int] | None = None, start: int | None = None,
                  per_try: float = 10.0, overall: float = 20.0,
                  req: Callable[..., Resp] = request, sleep: Callable[[float], None] = time.sleep,
-                 clock: Callable[[], float] = time.monotonic, pause: float = 0.3) -> None:
+                 clock: Callable[[], float] = time.monotonic, pause: float = 0.3,
+                 failover_503: bool = False) -> None:
+        self._failover_503 = failover_503
         self.nodes = list(nodes or NODES)
         self._cur = self.nodes.index(start) if start in self.nodes else 0
         self._per_try, self._overall, self._pause = per_try, overall, pause
@@ -188,24 +212,35 @@ class Failover:
         attempts: list[tuple[int, int, float]] = []
         resp = Resp(0, err="sin intentos")
         node = self.nodes[self._cur]
+        may_503 = self._failover_503 and safe_to_repeat(method, path, headers)
+        refused: dict[int, Resp] = {}  # nodos que ya respondieron 503 en esta llamada
         while True:
             with self._lock:
                 first = self._cur
             for i in range(len(self.nodes)):
                 idx = (first + i) % len(self.nodes)
                 node = self.nodes[idx]
+                if node in refused:
+                    continue
+                if refused and self._clock() - start >= self._overall:
+                    break
                 resp = self._req(method, api_url(node) + path, body, headers, self._per_try)
                 attempts.append((node, resp.status, resp.ms))
+                if may_503 and resp.status == 503 and resp.error_code() in RETRYABLE_503:
+                    refused[node] = resp
+                    continue
                 if resp.status != 0:
                     with self._lock:
                         self._cur = idx
                     return Op(kind, t0, now_ms(), (self._clock() - start) * 1000, resp.status,
                               node, len(attempts), resp.status in ok_codes, attempts, resp)
-            if self._clock() - start >= self._overall:
-                break
+            if refused or self._clock() - start >= self._overall:
+                break  # tras un 503 no hay segunda ronda
             self._sleep(self._pause)
-        return Op(kind, t0, now_ms(), (self._clock() - start) * 1000, 0, node, len(attempts),
-                  False, attempts, resp)
+        if refused:
+            node, resp = list(refused.items())[-1]
+        return Op(kind, t0, now_ms(), (self._clock() - start) * 1000, resp.status, node,
+                  len(attempts), False, attempts, resp)
 
 
 # --- carga de fondo --------------------------------------------------------------------------------

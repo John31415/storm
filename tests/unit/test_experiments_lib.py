@@ -4,6 +4,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "experiments"))
 
 import api_lib as L  # noqa: E402
@@ -103,6 +105,72 @@ def test_pinned_client_to_dead_node_sees_only_failures_positive_control():
     fo = L.Failover(nodes=[5], req=req, overall=0.0)
     ops = [fo.call("GET", "/jobs") for _ in range(10)]
     assert all(not o.ok for o in ops) and L.load_report(ops)["failed"] == 10
+
+
+# --- failover ante 503 (Bloque 6, H6-4) --------------------------------------------------------
+
+
+def minority(n):
+    """El nodo 1 está en la minoría de una partición; el resto, sano."""
+    return L.Resp(503, {"error": "cluster_unavailable"}) if n == 1 else L.Resp(200, {"ok": 1})
+
+
+def test_503_failover_leaves_the_minority_node_and_stays_away():
+    req, calls = fake_req(minority)
+    fo = L.Failover(start=1, req=req, failover_503=True)
+    op = fo.call("GET", "/jobs")
+    assert op.ok and op.node == 2 and calls == [1, 2]
+    calls.clear()
+    assert fo.call("GET", "/jobs").ok and calls == [2]
+
+
+@pytest.mark.parametrize("method,path,headers,expected", [
+    ("GET", "/models", None, [1, 2]),
+    ("POST", "/jobs", {"Idempotency-Key": "k"}, [1, 2]),
+    ("POST", "/jobs", None, [1]),  # sin clave: un reintento podría duplicar
+    ("POST", "/jobs", {"Idempotency-Key": ""}, [1]),
+    ("POST", "/datasets", None, [1, 2]),
+    ("POST", "/models/abc/deploy", None, [1, 2]),
+    ("POST", "/inference/abc", None, [1, 2]),
+    ("DELETE", "/jobs", None, [1]),
+])
+def test_503_failover_only_repeats_safe_requests(method, path, headers, expected):
+    req, calls = fake_req(minority)
+    L.Failover(start=1, req=req, failover_503=True).call(method, path, {}, headers)
+    assert calls == expected
+
+
+def test_503_failover_is_one_round_when_every_node_refuses():
+    req, calls = fake_req(lambda n: L.Resp(503, {"error": "cluster_unavailable"}))
+    op = L.Failover(start=1, req=req, failover_503=True).call("GET", "/jobs")
+    assert not op.ok and op.status == 503 and calls == [1, 2, 3, 4, 5]
+
+
+def test_503_failover_respects_the_overall_deadline():
+    now = [0.0]
+
+    def slow(n):
+        now[0] += 5.0  # cada minoría tarda el plazo de meta en contestar
+        return L.Resp(503, {"error": "cluster_unavailable"})
+
+    req, calls = fake_req(slow)
+    op = L.Failover(start=1, req=req, failover_503=True, overall=10.0,
+                    clock=lambda: now[0]).call("GET", "/jobs")
+    assert calls == [1, 2] and op.status == 503
+
+
+def test_503_failover_ignores_errors_that_are_not_about_this_node():
+    for status, code in [(503, "other"), (409, "cluster_unavailable"), (500, "inference_failed")]:
+        req, calls = fake_req(lambda n: L.Resp(status, {"error": code}))
+        L.Failover(start=1, req=req, failover_503=True).call("GET", "/jobs")
+        assert calls == [1]
+
+
+def test_503_then_dead_nodes_still_reports_the_503():
+    req, calls = fake_req(lambda n: L.Resp(503, {"error": "cluster_unavailable"}) if n == 1
+                          else L.Resp(0, err="x"))
+    op = L.Failover(start=1, req=req, failover_503=True).call("GET", "/jobs")
+    assert op.status == 503 and op.node == 1 and calls == [1, 2, 3, 4, 5]
 
 
 # --- generador de carga -----------------------------------------------------------------------

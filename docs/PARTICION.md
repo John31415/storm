@@ -89,14 +89,14 @@ P4 **no** vale si el registro ya estaba degradado por un fallo anterior.
 
 | # | Hallazgo | Estado | Consecuencia y propuesta |
 |---|---|---|---|
-| H6-1 | El timeout de `http.client` no cubre la resolución DNS. Si el DNS de Docker tarda con un nombre inalcanzable, `MetaClient` supera su plazo de 5 s | [Suposición] | Medir con `check_instrument_b6.sh`. Si tarda, acotar la resolución |
-| H6-2 | `network disconnect` (F5) deja el nodo sin red: puede dejar de resolver **su propio** alias y no hablar con su `meta`/`store` local. No sería una partición | [Suposición] | Si se confirma, F5 se hace como `f6_partition.sh "n5" "n1,n2,n3,n4"` |
-| H6-3 | `Agent.Tick` comprueba la autoexpiración solo al empezar; después `Heartbeat` y `Claim` son síncronos y prueban hasta 5 endpoints con 1 s cada uno. Con red colgada, la comprobación siguiente puede llegar pasado el lease de 7 s | [Código] | Test determinista que lo exponga; arreglo: vigilante de autoexpiración independiente de `Tick` |
+| H6-1 | El timeout de `http.client` no cubre la resolución DNS; un DNS lento rompería el plazo de 5 s de `MetaClient` | [Medido: refutado aquí] El nombre inalcanzable falla en 1–10 ms (`EAI_AGAIN`) | Sin cambios. Vale para este entorno |
+| H6-2 | `network disconnect` (F5) deja el nodo sin red y sin resolver **su propio** alias: no habla con su `meta` ni su `store` | [Medido: confirmado] | `f5_partition.sh` **no es una partición**. F5 se hace como `f6_partition.sh "n5" "n1,n2,n3,n4"` |
+| H6-3 | `Agent.Tick` comprueba la autoexpiración solo al empezar; después `Heartbeat` y `Claim` son síncronos (5 endpoints, 1 s cada uno). Con red colgada puede llegar pasado el lease de 7 s | [Código]. **No se manifiesta con F6**, donde los fallos son inmediatos | Test determinista que lo exponga; en el clúster, con `f4_loss.sh <nodo> 100` (§8.6) |
 | H6-4 | El cliente de B5 conmuta solo ante error de conexión. Un cliente apuntando a un `api` de la minoría recibe 503 y **no cambia de nodo**, aunque la mayoría está sana | [Código de B5, según `DECISIONES`] | Riesgo para el nivel 2. Propuesta: conmutar también ante 503 `cluster_unavailable` en `GET`, `deploy` y `POST /jobs` **con** `Idempotency-Key`. No cambia el contrato del servidor |
 | H6-5 | `Repairer.Tick` espera a todas sus copias (`wg.Wait`). Una copia colgada (F3 congelado, F4) detiene sondeo y reparación hasta 65 s por origen | [Código] | Medir en F3/F4 antes de tocarlo |
-| H6-6 | Un error de DNS o de ruta marca la escritura como «resultado desconocido» | [Código] | Conservador. Se declara |
+| H6-6 | Un error de DNS o de ruta marca la escritura como «resultado desconocido» | [Código]; [Medido] que el error en partición es de DNS, no `ConnectionRefused` | Conservador. Se declara |
 | H6-7 | En modo degradado la petición decide antes de que acabe el sondeo. Tras un corte > 30 s, la primera inferencia después del heal (por modelo y `api`) da 503 | [Código] | Predicción de F7; se corrige solo si molesta |
-| H6-8 | Tras mover un contenedor entre redes la interfaz puede no llamarse `eth0`; `tc` de F3/F4 fallaría | [Suposición] | El script lo comprueba; la campaña parte de `cluster_fresh` en cada escenario |
+| H6-8 | Dentro de una partición F6 la interfaz es `eth1`; `tc ... dev eth0` falla. Tras el heal vuelve a `eth0` | [Medido: confirmado] | No combinar netem con F6; cada escenario parte de `cluster_fresh` |
 | H6-9 | Hasta que falla la primera lectura, **todas** las peticiones concurrentes esperan 5 s. Las lecturas sin caché esperan 5 s siempre. Si las rutas son síncronas, saturan el pool de hilos y frenan la inferencia cacheada | [Código + Suposición sobre las rutas] | Es el experimento que decide el cortacircuitos (F16 sin quórum) |
 
 ## 7. Decisiones que dependen de la medida (criterios fijados ya)
@@ -110,8 +110,13 @@ P4 **no** vale si el registro ya estaba degradado por un fallo anterior.
 
 ## 8. Instrumento (requisitos)
 
-1. Partición con `f6_partition.sh` (también para 4 | 1 si H6-2 se confirma).
+1. Partición con `f6_partition.sh`, también para 4 | 1 (H6-2). `f5_partition.sh` no se usa.
 2. Peticiones a cada lado desde **dentro** de un nodo del lado, con `docker exec`.
 3. Control positivo antes de medir: un nodo de la minoría **no** alcanza `meta` de la mayoría y **sí** el suyo.
 4. Registro de réplicas leído justo antes de inyectar; cola drenada antes de cada escenario.
 5. Duración de la partición: 45 s (mayor que `stale_max` = 30 s).
+6. Hay dos clases de corte y se miden las dos. **Fallo rápido** (F6): el DNS responde error en ms [Medido].
+   **Agujero negro** (`f4_loss.sh <nodo> 100`): el nodo no puede enviar nada y las conexiones deberían colgarse
+   hasta el timeout [Suposición: comprobar con el control antes de medir].
+7. [Medido] En F6 4 | 1 el puerto publicado del nodo aislado **sigue respondiendo desde el host**: un cliente puede
+   quedar apuntando a la minoría (H6-4).

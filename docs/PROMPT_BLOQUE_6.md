@@ -8,7 +8,7 @@ Prohibido docker compose: `scripts/cluster_up.sh` (docker run). **El código Pyt
 
 ADJUNTOS
 Ya están en el proyecto (no los adjunto): CONTEXTO_FASE2.md, DECISIONES.md, PROTOCOLO.md (§11, §12 y §13 = enmiendas de B3, B4 y B5), Orientacion.md, Metodologia.md. CONTEXTO_FASE2.md manda sobre este prompt; avísame de contradicciones.
-En este chat: docs/API_REMOTA.md, docs/STORE.md, docs/WORKERS.md, docs/RESUMEN_BLOQUE_5.md, docs/FICHA_BLOQUE_5.md, docs/EXPERIMENTOS_BLOQUE_4.md, docs/EXPERIMENTOS_BLOQUE_5.md, bloque6_codigo.tar.gz (lo genera `bash scripts/bundle_bloque_6.sh`),
+En este chat: docs/API_REMOTA.md, docs/STORE.md, docs/WORKERS.md, docs/RESUMEN_BLOQUE_5.md, docs/FICHA_BLOQUE_5.md, docs/EXPERIMENTOS_BLOQUE_4.md, docs/EXPERIMENTOS_BLOQUE_5.md, REPO_MAP.md y bloque6_codigo.tar.gz (selección mínima de ~30 ficheros; los genera `bash scripts/bundle_bloque_6.sh`; el resto del código lo pido con `cat`/`git grep`),
 las conferencias m07 y m12 **y el capítulo 9 (Replicación y consistencia)**, que sigue sin estar subido y es necesario para razonar la partición. No les atribuyas decisiones que no estén en ellas.
 Si necesitas FASE1.md, RAFT.md o el código de un fichero concreto, pídemelo con el comando exacto.
 

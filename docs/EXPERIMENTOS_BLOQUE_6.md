@@ -147,3 +147,22 @@ un cortacircuitos porque este no actúa hasta que vence el primer plazo de 5 s. 
 | P2.3 | 0 | 1000 | sin quórum: p50 de `GET /jobs`, ms |
 | P2.4 | 4500 | 6500 | sin quórum: p95 de `GET /jobs`, ms (los 16 que esperan agotan el plazo) |
 | P2.5 | 5 | 10 | intentos a `meta` por petición fallida, mediana |
+
+## Adenda (26 dic 2026): el instrumento de partición afectaba a la mayoría
+
+**Escrita ANTES de cambiar el script y de repetir `N1`, `N2` y `N3`.** `f6_partition.sh` movía los cinco
+nodos a redes nuevas uno a uno: durante esos segundos la mayoría quedaba incomunicada entre sí y cambiaba
+de IP (lo mismo al reparar). En las series medidas, workers sanos de la mayoría se autoexpiraron al cortar
+y al reparar. **Esas series se conservan y se declaran como «corte con perturbación de la mayoría»**; no
+describen una partición limpia. `C6` solo comprobaba el estado estable y no podía verlo.
+
+**Cambio del instrumento:** solo se mueve el primer grupo (la minoría); el resto no se toca. Se repiten
+`N1`, `N2` y `N3` (n = 3) con **las mismas predicciones**, más estos controles:
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| C7.1 | 0 | 0 | `N1`, `N3`: `self_lease_expired` en nodos de la mayoría, del corte al final del heal |
+| C7.2 | 0 | 0 | `N1`: `became_leader` mientras dura el corte |
+
+**Criterio de Pre-Vote, fijado antes de repetir:** se implementa si la media de `H.6` sobre **las 9
+corridas nuevas** de `N1`, `N2` y `N3` supera 1200 ms.

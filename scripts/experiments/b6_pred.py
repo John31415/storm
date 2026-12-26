@@ -115,4 +115,9 @@ PRED: dict[str, tuple[float, float, str]] = {
         'sin quórum: p95 de `GET /jobs`, ms (los 16 que esperan agotan el plazo)'),
     'P2.5': (5, 10,
         'intentos a `meta` por petición fallida, mediana'),
+    # Controles de la adenda del instrumento (26 dic)
+    'C7.1': (0, 0,
+        '`N1`, `N3`: `self_lease_expired` en nodos de la mayoría, del corte al final del heal'),
+    'C7.2': (0, 0,
+        '`N1`: `became_leader` mientras dura el corte'),
 }

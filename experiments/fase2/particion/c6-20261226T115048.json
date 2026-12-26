@@ -1,0 +1,158 @@
+{
+ "verdicts": [
+  {
+   "id": "C6.1",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "C6.2",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": "{1: 200, 2: 200, 3: 200, 4: 200, 5: 200}"
+  },
+  {
+   "id": "C6.3",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": ""
+  }
+ ],
+ "data": {
+  "before": {
+   "1": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "2": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "3": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "4": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "5": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   }
+  },
+  "cut_ms": [
+   1798300218539,
+   1798300220447
+  ],
+  "during": {
+   "1": {
+    "1": true,
+    "2": true,
+    "3": false,
+    "4": false,
+    "5": false
+   },
+   "2": {
+    "1": true,
+    "2": true,
+    "3": false,
+    "4": false,
+    "5": false
+   },
+   "3": {
+    "1": false,
+    "2": false,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "4": {
+    "1": false,
+    "2": false,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "5": {
+    "1": false,
+    "2": false,
+    "3": true,
+    "4": true,
+    "5": true
+   }
+  },
+  "ports": {
+   "1": 200,
+   "2": 200,
+   "3": 200,
+   "4": 200,
+   "5": 200
+  },
+  "after": {
+   "1": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "2": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "3": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "4": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   },
+   "5": {
+    "1": true,
+    "2": true,
+    "3": true,
+    "4": true,
+    "5": true
+   }
+  }
+ }
+}

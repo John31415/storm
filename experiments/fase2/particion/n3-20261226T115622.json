@@ -1,0 +1,829 @@
+{
+ "verdicts": [
+  {
+   "id": "H.1",
+   "pred": [
+    0,
+    10
+   ],
+   "obs": 0.569,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.2",
+   "pred": [
+    0,
+    30
+   ],
+   "obs": 0.056,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.3",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": "de 27 ops"
+  },
+  {
+   "id": "H.4",
+   "pred": [
+    0,
+    3000
+   ],
+   "obs": 653,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.6",
+   "pred": [
+    200,
+    1200
+   ],
+   "obs": 737,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "N3.1",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1.0,
+   "verdict": "OK",
+   "note": "de 8"
+  },
+  {
+   "id": "N3.2",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": "de 69"
+  },
+  {
+   "id": "N3.3",
+   "pred": [
+    4500,
+    6500
+   ],
+   "obs": 5028,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "C7.1",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "N3.4",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": "status=SUCCEEDED attempt=2 modelos=1"
+  },
+  {
+   "id": "N3.5",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": ""
+  }
+ ],
+ "data": {
+  "job": {
+   "id": "3e9315ff-3795-5cef-95a5-bfaadd858fbf",
+   "dataset_id": "1fee2226-8c6e-4044-9bb1-1e7b056378fd",
+   "algorithm": "mlp",
+   "params": {
+    "hidden_layer_size": 256,
+    "max_iter": 30,
+    "target": "label"
+   },
+   "status": "SUCCEEDED",
+   "created_at": "2026-12-26T15:55:13.822254Z",
+   "started_at": "2026-12-26T15:55:14.221435Z",
+   "finished_at": "2026-12-26T15:56:21.365191Z",
+   "error": null,
+   "metrics": {
+    "accuracy": 0.9303571428571429,
+    "f1_macro": 0.9294683128320342,
+    "n_classes": 10,
+    "n_features": 784,
+    "n_iter": 30,
+    "n_test": 8400,
+    "n_train": 30240,
+    "rows_dropped": 0
+   },
+   "model_id": "b8a3e66b-0589-54ed-943d-9ea153c5b1d3",
+   "attempt": 2,
+   "worker": "n3",
+   "error_code": null
+  },
+  "job_events": [
+   {
+    "ts": "2026-12-26T15:55:20.125523668Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n1",
+    "component": "worker",
+    "job_id": "3e9315ff-3795-5cef-95a5-bfaadd858fbf",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798300520125,
+    "name": "runner_killed",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:55:24.071601707Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "3e9315ff-3795-5cef-95a5-bfaadd858fbf",
+    "attempt": 2,
+    "incarnation": 1,
+    "ms": 1798300524071,
+    "name": "job_assigned",
+    "ctr": 3
+   }
+  ],
+  "cut": [
+   1798300515126,
+   1798300516374
+  ],
+  "heal": [
+   1798300561374,
+   1798300565840
+  ],
+  "plain": [
+   [
+    503,
+    1,
+    5015
+   ],
+   [
+    503,
+    1,
+    5007
+   ],
+   [
+    503,
+    1,
+    5006
+   ],
+   [
+    503,
+    1,
+    5009
+   ],
+   [
+    503,
+    1,
+    5006
+   ],
+   [
+    503,
+    1,
+    5006
+   ],
+   [
+    503,
+    1,
+    5007
+   ],
+   [
+    503,
+    1,
+    5007
+   ]
+  ],
+  "smart": [
+   [
+    200,
+    2,
+    5028
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    9
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    23
+   ],
+   [
+    200,
+    2,
+    16
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    17
+   ],
+   [
+    200,
+    2,
+    17
+   ],
+   [
+    200,
+    2,
+    16
+   ],
+   [
+    200,
+    2,
+    20
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    16
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    19
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    13
+   ]
+  ],
+  "events": [
+   {
+    "ts": "2026-12-26T15:55:15.21414011Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "912339dd-2e36-5b8b-99f8-e1223388929f",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300515214,
+    "name": "job_assigned",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:55:16.777082351Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 6,
+    "noop_index": 17,
+    "ms": 1798300516777,
+    "name": "became_leader",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:20.125523668Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n1",
+    "component": "worker",
+    "job_id": "3e9315ff-3795-5cef-95a5-bfaadd858fbf",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798300520125,
+    "name": "runner_killed",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:55:20.125652029Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n1",
+    "component": "worker",
+    "ms": 1798300520125,
+    "name": "self_lease_expired",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:55:20.394993003Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "557d7753-6cf2-5e78-862c-4ce77eaaa3df",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300520394,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:24.071601707Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "3e9315ff-3795-5cef-95a5-bfaadd858fbf",
+    "attempt": 2,
+    "incarnation": 1,
+    "ms": 1798300524071,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:24.488320747Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "4fd3f4e6-2bd7-5b47-8842-eb20e2b65a57",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300524488,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:28.542861767Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "0f96ab23-01b1-576c-8913-d9fc302acc41",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300528542,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:32.811125432Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "b4c2d1ed-c3ad-5e64-abdc-172e1ca8cf9a",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300532811,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:36.873126334Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "18979cde-7cee-5ce4-a146-eb7a3f29e8bd",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300536873,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:40.950619493Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "44b395ed-ca4e-55e8-bd22-d24b67748bb4",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300540950,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:45.22077814Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "329099b9-468a-5f57-b15f-45fdb10d65ac",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300545220,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:49.277228468Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "044dd248-5606-52c1-9f85-b66aaed66ae2",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300549277,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:53.342000073Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "e99a3ca9-e386-5eca-8115-ecaf27487e09",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300553342,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:55:57.617400503Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "147f65e6-d357-55c2-81fa-62630bafe0d1",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300557617,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:56:01.68669873Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "8e3303b7-bcb9-5e54-b651-7c8b67ddcb59",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300561686,
+    "name": "job_assigned",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:56:02.623653679Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n5",
+    "component": "meta",
+    "module": "raft",
+    "term": 67,
+    "noop_index": 65,
+    "ms": 1798300562623,
+    "name": "became_leader",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:56:06.394611911Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n1",
+    "component": "meta",
+    "job_id": "2649d6c0-f1bb-54a6-96de-93165d9903b4",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798300566394,
+    "name": "job_assigned",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:56:10.65196423Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "de5791ee-1e0b-540d-b4fc-8c48450abbf0",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798300570651,
+    "name": "job_assigned",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:56:14.706547659Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n1",
+    "component": "meta",
+    "job_id": "f03d1303-321a-590c-96b7-d537b052fd96",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798300574706,
+    "name": "job_assigned",
+    "ctr": 5
+   }
+  ]
+ }
+}

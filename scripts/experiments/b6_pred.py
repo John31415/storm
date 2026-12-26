@@ -102,4 +102,17 @@ PRED: dict[str, tuple[float, float, str]] = {
         'sin quórum: p95 de `GET /jobs`, ms'),
     'S2.3': (80, 130,
         'intentos a `meta` por petición fallida, mediana (amplificación)'),
+    # S2 tras el cambio (adenda del 26 dic)
+    'P2.0': (0, 200,
+        'control con quórum: p95 de la inferencia, ms'),
+    'P2.1': (0, 1000,
+        'sin quórum: p95 de la inferencia, ms'),
+    'P2.2': (1, 1,
+        'sin quórum: fracción de inferencias con 200 (vista de menos de 30 s)'),
+    'P2.3': (0, 1000,
+        'sin quórum: p50 de `GET /jobs`, ms'),
+    'P2.4': (4500, 6500,
+        'sin quórum: p95 de `GET /jobs`, ms (los 16 que esperan agotan el plazo)'),
+    'P2.5': (5, 10,
+        'intentos a `meta` por petición fallida, mediana'),
 }

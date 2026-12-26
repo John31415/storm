@@ -128,3 +128,22 @@ En un `api`: `GET /jobs` a 20 por segundo y una inferencia cacheada a 2 por segu
 F3 (nodo lento), F4 con pérdida parcial, F8/F9 a nivel de red, la ventana de arranque en frío y el
 diagnóstico de Pd.5/Pd.6 tendrán una **adenda commiteada antes de medirlos**. No se prueban la
 partición unidireccional ni la partición por proceso.
+
+## Adenda (26 dic 2026): `S2` tras limitar las peticiones en espera
+
+**Escrita después de medir `S2` y ANTES de cambiar el código.** Observado (n=1): `S2.1` = 36 339 ms,
+`S2.2` = 38 408 ms, 26 de 50 inferencias con 503. Se cumple el criterio de `PARTICION.md` §7.
+
+**Cambio previsto:** en `MetaClient`, como mucho 16 peticiones pueden seguir reintentando tras una
+ronda fallida (o tras 1 s); las demás reciben 503 `cluster_unavailable` sin esperar. Se elige esto y no
+un cortacircuitos porque este no actúa hasta que vence el primer plazo de 5 s. Mismo escenario, con
+`b6_experiments.py s2 --post`.
+
+| ID | mín | máx | Qué se mide |
+|---|---|---|---|
+| P2.0 | 0 | 200 | control con quórum: p95 de la inferencia, ms |
+| P2.1 | 0 | 1000 | sin quórum: p95 de la inferencia, ms |
+| P2.2 | 1 | 1 | sin quórum: fracción de inferencias con 200 (vista de menos de 30 s) |
+| P2.3 | 0 | 1000 | sin quórum: p50 de `GET /jobs`, ms |
+| P2.4 | 4500 | 6500 | sin quórum: p95 de `GET /jobs`, ms (los 16 que esperan agotan el plazo) |
+| P2.5 | 5 | 10 | intentos a `meta` por petición fallida, mediana |

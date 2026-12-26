@@ -97,7 +97,7 @@ P4 **no** vale si el registro ya estaba degradado por un fallo anterior.
 | H6-6 | Un error de DNS o de ruta marca la escritura como «resultado desconocido» | [Código]; [Medido] que el error en partición es de DNS, no `ConnectionRefused` | Conservador. Se declara |
 | H6-7 | En modo degradado la petición decide antes de que acabe el sondeo. Tras un corte > 30 s, la primera inferencia después del heal (por modelo y `api`) da 503 | [Código] | Predicción de F7; se corrige solo si molesta |
 | H6-8 | Dentro de una partición F6 la interfaz es `eth1`; `tc ... dev eth0` falla. Tras el heal vuelve a `eth0` | [Medido: confirmado] | No combinar netem con F6; cada escenario parte de `cluster_fresh` |
-| H6-9 | Hasta que falla la primera lectura, **todas** las peticiones concurrentes esperan 5 s. Las lecturas sin caché esperan 5 s siempre. Las rutas son síncronas (`def`), así que pueden saturar el pool de hilos y frenar la inferencia cacheada | [Código]; saturación sin medir | Es el experimento que decide el cortacircuitos (F16 sin quórum) |
+| H6-9 | Sin quórum, cada petición retiene un hilo hasta 5 s; las rutas son síncronas y la inferencia cacheada hace cola | [Medido] `S2.1`: p95 36 339 ms, 26/50 con 503. **Corregido**, pendiente de re-medir | Como mucho 16 peticiones esperan (`STORM_API_META_MAX_WAITERS`); el resto, 503 inmediato. Se prefiere a un cortacircuitos, que no actúa hasta que vence el primer plazo. Coste: bajo mucha carga, una elección larga rechaza algunas lecturas |
 
 ## 7. Decisiones que dependen de la medida (criterios fijados ya)
 

@@ -50,6 +50,7 @@ def build_cluster(settings: Settings) -> ClusterPorts:
         settings.token_client,
         attempt_timeout_s=settings.meta_timeout_ms / 1000,
         deadline_s=settings.meta_deadline_ms / 1000,
+        max_waiters=settings.meta_max_waiters,
     )
     cache = Path(settings.artifact_cache or settings.artifacts_root) / "api-cache"
     return ClusterPorts(

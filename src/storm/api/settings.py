@@ -33,6 +33,7 @@ class Settings:
     artifact_cache: str = ""  # caché local de artefactos descargados; "" => artifacts_root
     meta_timeout_ms: int = 1000
     meta_deadline_ms: int = 5000
+    meta_max_waiters: int = 16  # peticiones que pueden esperar a `meta` sin quórum a la vez
     store_rf: int = 3
     store_transfer_ms: int = 60000
     store_deadline_ms: int = 30000
@@ -63,6 +64,7 @@ class Settings:
             artifact_cache=env("STORM_API_ARTIFACT_CACHE", ""),
             meta_timeout_ms=_int_env("STORM_API_META_TIMEOUT_MS", 1000),
             meta_deadline_ms=_int_env("STORM_API_META_DEADLINE_MS", 5000),
+            meta_max_waiters=_int_env("STORM_API_META_MAX_WAITERS", 16),
             store_rf=_int_env("STORM_STORE_RF", 3),
             store_transfer_ms=_int_env("STORM_STORE_TRANSFER_TIMEOUT_MS", 60000),
             store_deadline_ms=_int_env("STORM_STORE_UPLOAD_DEADLINE_MS", 30000),

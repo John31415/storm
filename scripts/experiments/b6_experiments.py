@@ -529,12 +529,20 @@ def s_s2(args: argparse.Namespace) -> None:
             out[f"{r.status} {r.error_code()}"] = out.get(f"{r.status} {r.error_code()}", 0) + 1
         return out
 
-    judge("S2.0", p95(i0) if i0 and all(r.status == 200 for r in i0) else None,
-          f"inf={codes(i0)} get={codes(g0)}")
-    judge("S2.1", p95(i1), f"{len(i1)} inferencias {codes(i1)}")
-    judge("S2.2", p95(g1), f"{len(g1)} GET {codes(g1)}")
-    judge("S2.3", L.pct(attempts, 0.5), f"{len(attempts)} avisos")
-    save("s2", {name: {"latency": L.summarize([r.ms for r in rs]), "codes": codes(rs),
+    control = p95(i0) if i0 and all(r.status == 200 for r in i0) else None
+    if args.post:  # adenda: tras limitar las peticiones en espera
+        judge("P2.0", control, f"inf={codes(i0)} get={codes(g0)}")
+        judge("P2.1", p95(i1), f"{len(i1)} inferencias {codes(i1)}")
+        judge("P2.2", sum(r.status == 200 for r in i1) / len(i1) if i1 else None)
+        judge("P2.3", round(L.pct([r.ms for r in g1], 0.5)) if g1 else None)
+        judge("P2.4", p95(g1), f"{len(g1)} GET {codes(g1)}")
+        judge("P2.5", L.pct(attempts, 0.5), f"{len(attempts)} avisos")
+    else:
+        judge("S2.0", control, f"inf={codes(i0)} get={codes(g0)}")
+        judge("S2.1", p95(i1), f"{len(i1)} inferencias {codes(i1)}")
+        judge("S2.2", p95(g1), f"{len(g1)} GET {codes(g1)}")
+        judge("S2.3", L.pct(attempts, 0.5), f"{len(attempts)} avisos")
+    save("s2-post" if args.post else "s2", {name: {"latency": L.summarize([r.ms for r in rs]), "codes": codes(rs),
                        "ms": [round(r.ms) for r in rs]}
                 for name, rs in (("get_quorum", g0), ("inf_quorum", i0),
                                  ("get_noquorum", g1), ("inf_noquorum", i1))})
@@ -548,6 +556,7 @@ def main() -> None:
     p.add_argument("scenario", choices=sorted(SCENARIOS))
     p.add_argument("--hidden", type=int, default=256)
     p.add_argument("--iter", type=int, default=30)
+    p.add_argument("--post", action="store_true", help="s2: juzga las filas P2.* de la adenda")
     args = p.parse_args()
     SCENARIOS[args.scenario](args)
 

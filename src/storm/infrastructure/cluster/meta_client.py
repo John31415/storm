@@ -89,6 +89,7 @@ class MetaClient:
         attempt_timeout_s: float = 1.0,
         deadline_s: float = 5.0,
         pause_s: float = 0.2,
+        max_waiters: int = 16,
         monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
@@ -102,6 +103,10 @@ class MetaClient:
         self._now = monotonic
         self._sleep = sleep
         self._lock = threading.Lock()
+        # Límite de peticiones que siguen reintentando sin autoridad (H6-9). Las rutas de la
+        # API son síncronas: sin tope, `meta` sin quórum agota el pool de hilos y frena
+        # también la inferencia cacheada.
+        self._waiters = threading.BoundedSemaphore(max_waiters)
         self._last = 0  # índice del último endpoint que respondió con autoridad
 
     # --- API pública del cliente ------------------------------------------
@@ -143,53 +148,71 @@ class MetaClient:
         ambiguous = False  # alguna escritura pudo aplicarse sin que lo supiéramos
         last_detail = "sin respuesta"
         attempts = 0
-        while True:
-            with self._lock:
-                first = self._last
-            for i in range(n):
+        waiting = False  # esta petición ocupa uno de los huecos de espera
+        try:
+            while True:
+                with self._lock:
+                    first = self._last
+                for i in range(n):
+                    remaining = deadline - self._now()
+                    if remaining <= 0:
+                        return self._give_up(path, rid, attempts, write, ambiguous, last_detail)
+                    idx = (first + i) % n
+                    ep = self._endpoints[idx]
+                    # Un intento colgado también retiene el hilo: para seguir hace falta hueco.
+                    if not waiting and attempts and (
+                        self._now() - start_at >= self._attempt_timeout
+                    ):
+                        waiting = self._waiters.acquire(blocking=False)
+                        if not waiting:
+                            return self._give_up(path, rid, attempts, write, ambiguous,
+                                                 f"{last_detail} (sin hueco de espera)")
+                    attempts += 1
+                    try:
+                        status, data = self._send(
+                            ep, method, path, payload, rid, min(self._attempt_timeout, remaining)
+                        )
+                    except ConnectionRefusedError as error:
+                        last_detail = f"{ep.node_id}: {error}"  # no llegó a enviarse
+                        continue
+                    except (OSError, http.client.HTTPException) as error:
+                        ambiguous = ambiguous or write  # timeout o corte: pudo aplicarse
+                        last_detail = f"{ep.node_id}: {type(error).__name__}: {error}"
+                        continue
+                    code = data.get("error", "") if isinstance(data, dict) else ""
+                    text = str(data.get("detail", "")) if isinstance(data, dict) else ""
+                    if 200 <= status < 300:
+                        self._remember(idx)
+                        self._trace("ok", method, path, rid, ep, attempts, status)
+                        return status, data
+                    if status == 503 and code in _NOT_AUTHORITATIVE:
+                        last_detail = f"{ep.node_id}: {code}"
+                        continue
+                    if status == 503 and code == "queue_full":
+                        self._remember(idx)
+                        raise MetaError(status, code, text)
+                    if status == 503 and code == "no_quorum":
+                        self._remember(idx)  # hay líder: empezar la ronda siguiente por él
+                        ambiguous = ambiguous or write
+                        last_detail = f"{ep.node_id}: no_quorum"
+                        continue
+                    if 400 <= status < 500:
+                        self._remember(idx)
+                        raise MetaError(status, code, text)
+                    ambiguous = ambiguous or write  # otros 5xx
+                    last_detail = f"{ep.node_id}: http {status} {code}"
                 remaining = deadline - self._now()
                 if remaining <= 0:
                     return self._give_up(path, rid, attempts, write, ambiguous, last_detail)
-                idx = (first + i) % n
-                ep = self._endpoints[idx]
-                attempts += 1
-                try:
-                    status, data = self._send(
-                        ep, method, path, payload, rid, min(self._attempt_timeout, remaining)
-                    )
-                except ConnectionRefusedError as error:
-                    last_detail = f"{ep.node_id}: {error}"  # no llegó a enviarse
-                    continue
-                except (OSError, http.client.HTTPException) as error:
-                    ambiguous = ambiguous or write  # timeout o corte: pudo aplicarse
-                    last_detail = f"{ep.node_id}: {type(error).__name__}: {error}"
-                    continue
-                code = data.get("error", "") if isinstance(data, dict) else ""
-                text = str(data.get("detail", "")) if isinstance(data, dict) else ""
-                if 200 <= status < 300:
-                    self._remember(idx)
-                    self._trace("ok", method, path, rid, ep, attempts, status)
-                    return status, data
-                if status == 503 and code in _NOT_AUTHORITATIVE:
-                    last_detail = f"{ep.node_id}: {code}"
-                    continue
-                if status == 503 and code == "queue_full":
-                    self._remember(idx)
-                    raise MetaError(status, code, text)
-                if status == 503 and code == "no_quorum":
-                    self._remember(idx)  # hay líder: empezar la ronda siguiente por él
-                    ambiguous = ambiguous or write
-                    last_detail = f"{ep.node_id}: no_quorum"
-                    continue
-                if 400 <= status < 500:
-                    self._remember(idx)
-                    raise MetaError(status, code, text)
-                ambiguous = ambiguous or write  # otros 5xx
-                last_detail = f"{ep.node_id}: http {status} {code}"
-            remaining = deadline - self._now()
-            if remaining <= 0:
-                return self._give_up(path, rid, attempts, write, ambiguous, last_detail)
-            self._sleep(min(self._pause, remaining))
+                if not waiting:  # ronda entera fallida: dormir y reintentar exige un hueco
+                    waiting = self._waiters.acquire(blocking=False)
+                    if not waiting:
+                        return self._give_up(path, rid, attempts, write, ambiguous,
+                                             f"{last_detail} (sin hueco de espera)")
+                self._sleep(min(self._pause, remaining))
+        finally:
+            if waiting:
+                self._waiters.release()
 
     def _give_up(
         self, path: str, rid: str, attempts: int, write: bool, ambiguous: bool, detail: str

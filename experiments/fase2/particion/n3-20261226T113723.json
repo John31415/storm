@@ -1,0 +1,978 @@
+{
+ "verdicts": [
+  {
+   "id": "H.1",
+   "pred": [
+    0,
+    10
+   ],
+   "obs": 0.554,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.2",
+   "pred": [
+    0,
+    30
+   ],
+   "obs": 0.04,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.3",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": "de 29 ops"
+  },
+  {
+   "id": "H.4",
+   "pred": [
+    0,
+    3000
+   ],
+   "obs": 1615,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.6",
+   "pred": [
+    200,
+    1200
+   ],
+   "obs": 698,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "N3.1",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1.0,
+   "verdict": "OK",
+   "note": "de 8"
+  },
+  {
+   "id": "N3.2",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": "de 69"
+  },
+  {
+   "id": "N3.3",
+   "pred": [
+    4500,
+    6500
+   ],
+   "obs": 5025,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "N3.4",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": "status=SUCCEEDED attempt=3 modelos=1"
+  },
+  {
+   "id": "N3.5",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": ""
+  }
+ ],
+ "data": {
+  "cut": [
+   1798299336061,
+   1798299339679
+  ],
+  "heal": [
+   1798299384679,
+   1798299392432
+  ],
+  "plain": [
+   [
+    503,
+    1,
+    5013
+   ],
+   [
+    503,
+    1,
+    5007
+   ],
+   [
+    503,
+    1,
+    5008
+   ],
+   [
+    503,
+    1,
+    5009
+   ],
+   [
+    503,
+    1,
+    5007
+   ],
+   [
+    503,
+    1,
+    5007
+   ],
+   [
+    503,
+    1,
+    5007
+   ],
+   [
+    503,
+    1,
+    5006
+   ]
+  ],
+  "smart": [
+   [
+    200,
+    2,
+    5025
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    9
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    16
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    9
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    15
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    10
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    13
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    14
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    12
+   ],
+   [
+    200,
+    2,
+    11
+   ],
+   [
+    200,
+    2,
+    17
+   ],
+   [
+    200,
+    2,
+    16
+   ]
+  ],
+  "events": [
+   {
+    "ts": "2026-12-26T15:35:36.116526756Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "e7d90d2f-e8e7-555c-a3d6-a7cd87f1c20c",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299336116,
+    "name": "job_assigned",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:35:37.47782032Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n4",
+    "component": "meta",
+    "module": "raft",
+    "term": 13,
+    "noop_index": 24,
+    "ms": 1798299337477,
+    "name": "became_leader",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:35:39.644394157Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n2",
+    "component": "meta",
+    "module": "raft",
+    "term": 16,
+    "noop_index": 25,
+    "ms": 1798299339644,
+    "name": "became_leader",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:41.038479383Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n1",
+    "component": "worker",
+    "job_id": "106fad08-5c6c-561a-9f9e-51cac9114399",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798299341038,
+    "name": "runner_killed",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:35:41.038580412Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n1",
+    "component": "worker",
+    "ms": 1798299341038,
+    "name": "self_lease_expired",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:35:41.039254878Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n2",
+    "component": "worker",
+    "job_id": "e7d90d2f-e8e7-555c-a3d6-a7cd87f1c20c",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798299341039,
+    "name": "runner_killed",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:41.039368761Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n2",
+    "component": "worker",
+    "ms": 1798299341039,
+    "name": "self_lease_expired",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:41.063834179Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n3",
+    "component": "worker",
+    "ms": 1798299341063,
+    "name": "self_lease_expired",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:35:41.354003961Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "e7d90d2f-e8e7-555c-a3d6-a7cd87f1c20c",
+    "attempt": 2,
+    "incarnation": 2,
+    "ms": 1798299341354,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:41.77158013Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "3c36eaae-ce2a-52cc-8c66-6e937f1f3072",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299341771,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:46.046868207Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "8a2091bb-edd9-5d00-97f3-079427e20173",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299346046,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:46.893120672Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "106fad08-5c6c-561a-9f9e-51cac9114399",
+    "attempt": 2,
+    "incarnation": 2,
+    "ms": 1798299346893,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:50.153876093Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "1bf08c1e-b41a-518a-9b7e-08feded98b7e",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299350153,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:54.21631527Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "1805d082-aaf8-5d55-a559-d21d1972b2d2",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299354216,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:35:58.289238112Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "702f99b0-41e7-59db-9215-e7e7dfef0969",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299358289,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:02.557542504Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "5bf97424-e67a-5763-a3c5-f9b7bf60b799",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299362557,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:06.626215658Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "d89440c9-9fa2-5fab-b7a3-4ac3238842e5",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299366626,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:10.681811631Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "a2143698-2cfa-5eb5-a04a-ef4f8b107000",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299370681,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:14.951493636Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "95a5dd28-18bd-593d-b582-66c2300f9491",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299374951,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:19.012294684Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "571bff1f-cbe7-5df0-9b38-f26eb1cb7599",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299379012,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:23.09425581Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "3f4c3d0d-2106-5a06-8f79-ab41a1e80676",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299383094,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:27.210922994Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n4",
+    "component": "meta",
+    "module": "raft",
+    "term": 17,
+    "noop_index": 78,
+    "ms": 1798299387210,
+    "name": "became_leader",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:27.973940556Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "67033807-d1b9-5cf5-9a48-60bb592097a5",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299387973,
+    "name": "job_assigned",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:28.977161719Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 80,
+    "noop_index": 81,
+    "ms": 1798299388977,
+    "name": "became_leader",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:36:30.627464518Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n3",
+    "component": "worker",
+    "job_id": "3f4c3d0d-2106-5a06-8f79-ab41a1e80676",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798299390627,
+    "name": "runner_killed",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:36:30.627671269Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n3",
+    "component": "worker",
+    "ms": 1798299390627,
+    "name": "self_lease_expired",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:36:30.855916895Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n4",
+    "component": "meta",
+    "module": "raft",
+    "term": 83,
+    "noop_index": 84,
+    "ms": 1798299390855,
+    "name": "became_leader",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:30.859419933Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n5",
+    "component": "worker",
+    "ms": 1798299390859,
+    "name": "self_lease_expired",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:36:31.495203816Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n2",
+    "component": "worker",
+    "job_id": "106fad08-5c6c-561a-9f9e-51cac9114399",
+    "attempt": 2,
+    "reason": "self_lease_expired",
+    "ms": 1798299391495,
+    "name": "runner_killed",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:31.495368358Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n2",
+    "component": "worker",
+    "ms": 1798299391495,
+    "name": "self_lease_expired",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:36:31.819969922Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n1",
+    "component": "meta",
+    "job_id": "106fad08-5c6c-561a-9f9e-51cac9114399",
+    "attempt": 3,
+    "incarnation": 2,
+    "ms": 1798299391819,
+    "name": "job_assigned",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:31.845865738Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "3f4c3d0d-2106-5a06-8f79-ab41a1e80676",
+    "attempt": 2,
+    "incarnation": 3,
+    "ms": 1798299391845,
+    "name": "job_assigned",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:34.083217972Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "1fd8134a-1698-5860-9751-1a7f4dbf99b7",
+    "attempt": 1,
+    "incarnation": 3,
+    "ms": 1798299394083,
+    "name": "job_assigned",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:34.516656354Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n4",
+    "component": "worker",
+    "job_id": "67033807-d1b9-5cf5-9a48-60bb592097a5",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798299394516,
+    "name": "runner_killed",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:34.516819924Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n4",
+    "component": "worker",
+    "ms": 1798299394516,
+    "name": "self_lease_expired",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:34.904752396Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "67033807-d1b9-5cf5-9a48-60bb592097a5",
+    "attempt": 2,
+    "incarnation": 2,
+    "ms": 1798299394904,
+    "name": "job_assigned",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:38.369573333Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n5",
+    "component": "meta",
+    "job_id": "409ebbb8-1db9-514c-b2fd-744a595890f0",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299398369,
+    "name": "job_assigned",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:36:42.466809134Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "bf8b6346-bd42-5b09-8dfb-d20b7020cccb",
+    "attempt": 1,
+    "incarnation": 3,
+    "ms": 1798299402466,
+    "name": "job_assigned",
+    "ctr": 4
+   }
+  ]
+ }
+}

@@ -3,7 +3,7 @@
 
 Uso:  python3 scripts/experiments/b6_experiments.py c6
       python3 scripts/experiments/b6_experiments.py calib [--hidden 256] [--iter 30]
-      python3 scripts/experiments/b6_experiments.py bh | n2     (clúster limpio; 3 veces cada uno)
+      python3 scripts/experiments/b6_experiments.py bh | n2 | s1 | s2  (clúster limpio; 3 veces cada uno)
 `c6` se ejecuta primero: si falla, no se mide nada más. `calib` no juzga predicciones: busca
 los parámetros de un «job largo» (>= 30 s).
 """
@@ -150,6 +150,44 @@ def check_log_instrument() -> None:
     if first(events(1000), "became_leader") is None:
         sample = L.sh("docker", "logs", "--tail", "3", L.CONT(1))
         raise SystemExit(f"el parser no ve `became_leader`; muestra: {sample.stdout}{sample.stderr}")
+
+
+# --- carga -----------------------------------------------------------------------------------
+
+
+def open_loop(fn, rate: float, seconds: float) -> tuple[list, list[threading.Thread]]:
+    """Lanza `fn(i)` a ritmo fijo SIN esperar a la anterior (si no, un servidor lento frenaría
+    la carga y ocultaría la cola). Devuelve (resultados, hilos): hay que hacer join."""
+    results: list = []
+    threads: list[threading.Thread] = []
+    start = time.monotonic()
+    for i in range(int(rate * seconds)):
+        time.sleep(max(0.0, start + i / rate - time.monotonic()))
+        t = threading.Thread(target=lambda i=i: results.append(fn(i)), daemon=True)
+        t.start()
+        threads.append(t)
+    return results, threads
+
+
+def join_all(threads: list[threading.Thread], timeout: float = 120) -> None:
+    end = time.monotonic() + timeout
+    for t in threads:
+        t.join(max(0.0, end - time.monotonic()))
+
+
+def meta_attempts(text: str, path_prefix: str) -> list[int]:
+    """`attempts` de los avisos `meta_unavailable` del api (no llevan `ts`: los escribe Python)."""
+    out = []
+    for line in text.splitlines():
+        start = line.find("{")
+        try:
+            d = json.loads(line[start:]) if start >= 0 else None
+        except ValueError:
+            continue
+        if (isinstance(d, dict) and d.get("event") == "meta_unavailable"
+                and str(d.get("path", "")).startswith(path_prefix)):
+            out.append(d["attempts"])
+    return out
 
 
 # --- preparación -----------------------------------------------------------------------------
@@ -392,7 +430,117 @@ def s_calib(args: argparse.Namespace) -> None:
           f"duración={secs} s params={params} error={job.get('error')}")
 
 
-SCENARIOS = {"c6": s_c6, "calib": s_calib, "bh": s_bh, "n2": s_n2}
+def s_s1(args: argparse.Namespace) -> None:
+    ready()
+    fo = L.Failover(start=1, per_try=60, overall=60)
+    ds = register(fo, "auto-mpg/auto-mpg.csv")
+    body = {"dataset_id": ds, "algorithm": "linear_regression", "target": "mpg"}
+
+    def post(i: int) -> tuple[str, L.Resp]:
+        key = uuid.uuid4().hex
+        r = L.request("POST", L.api_url(1 + i % 5) + "/jobs", body, {"Idempotency-Key": key},
+                      timeout=60)
+        return L.expected_job_id(key), r
+
+    results, threads = open_loop(post, 20, 30)
+    join_all(threads)
+    attempted = {jid for jid, _ in results}
+    accepted = {jid for jid, r in results if r.status == 201}
+    rejected = [r for _, r in results if r.status != 201]
+    other = [r for r in rejected if not (r.status == 503 and r.error_code() == "submission_failed"
+                                         and ("cola" in r.detail() or "queue_full" in r.detail()))]
+    jobs, t0 = [], time.monotonic()
+    while time.monotonic() - t0 < 900:
+        got = fo.call("GET", "/jobs")
+        if got.ok:
+            jobs = got.resp.body
+            if not [j for j in jobs if j["status"] in ("PENDING", "RUNNING")]:
+                break
+        time.sleep(3)
+    report = L.exactly_once(attempted, accepted, [j["id"] for j in jobs])
+    status = {j["id"]: j["status"] for j in jobs}
+    complete = len(results) == 600 and bool(jobs)
+    judge("S1.1", len(accepted) if complete else None, f"de {len(results)} respuestas")
+    judge("S1.2", len(other) if complete else None,
+          f"{[(r.status, r.error_code(), r.detail()[:60]) for r in other[:3]]}")
+    judge("S1.3", L.violations(report) + len(report["unknown_resolved_present"]) if complete else None)
+    judge("S1.4", round(L.pct([r.ms for _, r in results], 0.95)) if results else None)
+    judge("S1.5", int(all(status.get(j) == "SUCCEEDED" for j in accepted)) if accepted else None)
+    save("s1", {"report": report, "latency": L.summarize([r.ms for _, r in results]),
+                "rejections": [(r.status, r.error_code(), r.detail()) for r in rejected[:5]]})
+
+
+def s_s2(args: argparse.Namespace) -> None:
+    ready()
+    fo = L.Failover(start=1, per_try=60, overall=60)
+    ds = register(fo, "auto-mpg/auto-mpg.csv")
+    jid = submit(fo, {"dataset_id": ds, "algorithm": "linear_regression", "target": "mpg"})
+    job = wait_status(fo, jid, ("SUCCEEDED", "FAILED"), 180)
+    if not job or job["status"] != "SUCCEEDED":
+        raise SystemExit(f"no hay modelo: {job}")
+    url = L.api_url(1) + f"/inference/{job['model_id']}"
+    dep = L.request("POST", L.api_url(1) + f"/models/{job['model_id']}/deploy", timeout=30)
+    probe = L.request("POST", url, {"features": {}}, timeout=30)
+    names = L.parse_missing_features(probe.detail())
+    feats = {"features": {k: 1.0 for k in names}}
+    if dep.status != 200 or not names or L.request("POST", url, feats, timeout=30).status != 200:
+        raise SystemExit(f"no pude preparar la inferencia: {dep.status} {probe.status} {probe.body}")
+
+    def measure() -> tuple[list, list]:
+        box: dict[str, tuple] = {}
+
+        def run(name: str, rate: float, fn) -> None:
+            box[name] = open_loop(fn, rate, 25)
+
+        drivers = [
+            threading.Thread(target=run, args=("get", 20, lambda i: L.request(
+                "GET", L.api_url(1) + "/jobs", timeout=90))),
+            threading.Thread(target=run, args=("inf", 2, lambda i: L.request(
+                "POST", url, feats, timeout=90))),
+        ]
+        for d in drivers:
+            d.start()
+        for d in drivers:
+            d.join()
+        for _, threads in box.values():
+            join_all(threads)
+        return box["get"][0], box["inf"][0]
+
+    g0, i0 = measure()
+    time.sleep(5)
+    L.request("POST", url, feats, timeout=30)  # vista del puntero recién leída
+    since = L.now_ms()
+    try:
+        for n in (2, 3, 4):
+            L.kill_proc(n, "meta")
+        g1, i1 = measure()
+    finally:
+        for n in (2, 3, 4):
+            L.start_proc(n, "meta")
+    logs = L.sh("docker", "logs", "--since", str(since // 1000), L.CONT(1), timeout=60)
+    attempts = meta_attempts(logs.stdout + "\n" + logs.stderr, "/v1/jobs")
+
+    def p95(rs: list) -> int | None:
+        return round(L.pct([r.ms for r in rs], 0.95)) if rs else None
+
+    def codes(rs: list) -> dict:
+        out: dict[str, int] = {}
+        for r in rs:
+            out[f"{r.status} {r.error_code()}"] = out.get(f"{r.status} {r.error_code()}", 0) + 1
+        return out
+
+    judge("S2.0", p95(i0) if i0 and all(r.status == 200 for r in i0) else None,
+          f"inf={codes(i0)} get={codes(g0)}")
+    judge("S2.1", p95(i1), f"{len(i1)} inferencias {codes(i1)}")
+    judge("S2.2", p95(g1), f"{len(g1)} GET {codes(g1)}")
+    judge("S2.3", L.pct(attempts, 0.5), f"{len(attempts)} avisos")
+    save("s2", {name: {"latency": L.summarize([r.ms for r in rs]), "codes": codes(rs),
+                       "ms": [round(r.ms) for r in rs]}
+                for name, rs in (("get_quorum", g0), ("inf_quorum", i0),
+                                 ("get_noquorum", g1), ("inf_noquorum", i1))})
+
+
+SCENARIOS = {"c6": s_c6, "calib": s_calib, "bh": s_bh, "n2": s_n2, "s1": s_s1, "s2": s_s2}
 
 
 def main() -> None:

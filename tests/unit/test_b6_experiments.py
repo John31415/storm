@@ -68,3 +68,23 @@ def test_caught_up_needs_all_five_at_the_target():
     assert not E.caught_up(8, ok)
     assert not E.caught_up(7, ok[:4])
     assert not E.caught_up(7, ok[:4] + [None])
+
+
+def test_open_loop_does_not_wait_for_slow_requests():
+    gate = E.threading.Event()
+    results, threads = E.open_loop(lambda i: (gate.wait(5), i)[1], 100, 0.2)
+    assert len(threads) == 20 and results == []  # las 20 salieron sin que terminara ninguna
+    gate.set()
+    E.join_all(threads)
+    assert sorted(results) == list(range(20))
+
+
+def test_meta_attempts_reads_only_the_requested_warnings():
+    text = "\n".join([
+        '{"event": "meta_unavailable", "path": "/v1/jobs", "attempts": 110}',
+        'WARNING: {"event": "meta_unavailable", "path": "/v1/models/x", "attempts": 7}',
+        '{"event": "meta_ok", "path": "/v1/jobs", "attempts": 1}',
+        "ruido {no es json",
+    ])
+    assert E.meta_attempts(text, "/v1/jobs") == [110]
+    assert E.meta_attempts(text, "/v1/models") == [7]

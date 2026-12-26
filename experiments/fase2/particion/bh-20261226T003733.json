@@ -1,0 +1,140 @@
+{
+ "verdicts": [
+  {
+   "id": "BH.0",
+   "pred": [
+    900,
+    2500
+   ],
+   "obs": 2012,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "BH.1",
+   "pred": [
+    3.8,
+    60
+   ],
+   "obs": 4.915,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "BH.2",
+   "pred": [
+    -5,
+    5.5
+   ],
+   "obs": 4.076,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "BH.3",
+   "pred": [
+    0.5,
+    4
+   ],
+   "obs": 2.181,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "BH.4",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": "status=SUCCEEDED attempt=2 modelos=1"
+  }
+ ],
+ "data": {
+  "job": "a7aaa69f-4d80-5591-b2de-5264ef88c417",
+  "leader": 5,
+  "a": 1798259801714,
+  "b": 1798259802553,
+  "events": [
+   {
+    "ts": "2026-12-26T04:36:46.62980216Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n1",
+    "component": "worker",
+    "job_id": "a7aaa69f-4d80-5591-b2de-5264ef88c417",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798259806629,
+    "name": "runner_killed",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T04:36:46.629909097Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n1",
+    "component": "worker",
+    "ms": 1798259806629,
+    "name": "self_lease_expired",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T04:36:48.810375527Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "a7aaa69f-4d80-5591-b2de-5264ef88c417",
+    "attempt": 2,
+    "incarnation": 1,
+    "ms": 1798259808810,
+    "name": "job_assigned",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T04:37:11.41745038Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 42,
+    "noop_index": 16,
+    "ms": 1798259831417,
+    "name": "became_leader",
+    "ctr": 3
+   }
+  ],
+  "final": {
+   "id": "a7aaa69f-4d80-5591-b2de-5264ef88c417",
+   "dataset_id": "a6761b0a-6a51-481d-aa12-985e4c2f072e",
+   "algorithm": "mlp",
+   "params": {
+    "hidden_layer_size": 256,
+    "max_iter": 30,
+    "target": "label"
+   },
+   "status": "SUCCEEDED",
+   "created_at": "2026-12-26T04:36:35.664125Z",
+   "started_at": "2026-12-26T04:36:36.199845Z",
+   "finished_at": "2026-12-26T04:37:32.398456Z",
+   "error": null,
+   "metrics": {
+    "accuracy": 0.9303571428571429,
+    "f1_macro": 0.9294683128320342,
+    "n_classes": 10,
+    "n_features": 784,
+    "n_iter": 30,
+    "n_test": 8400,
+    "n_train": 30240,
+    "rows_dropped": 0
+   },
+   "model_id": "39449101-9912-5418-ad39-cbdd6252b906",
+   "attempt": 2,
+   "worker": "n2",
+   "error_code": null
+  }
+ }
+}

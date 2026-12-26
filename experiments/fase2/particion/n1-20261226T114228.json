@@ -1,0 +1,2101 @@
+{
+ "verdicts": [
+  {
+   "id": "H.1",
+   "pred": [
+    0,
+    10
+   ],
+   "obs": 1.055,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.2",
+   "pred": [
+    0,
+    30
+   ],
+   "obs": 0.544,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.3",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": "de 28 ops"
+  },
+  {
+   "id": "H.4",
+   "pred": [
+    0,
+    3000
+   ],
+   "obs": 3937,
+   "verdict": "FUERA",
+   "note": ""
+  },
+  {
+   "id": "H.6",
+   "pred": [
+    200,
+    1200
+   ],
+   "obs": 2549,
+   "verdict": "FUERA",
+   "note": ""
+  },
+  {
+   "id": "N1.1",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": "de 91 ops"
+  },
+  {
+   "id": "N1.2",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1.0,
+   "verdict": "OK",
+   "note": "de 4 lecturas"
+  },
+  {
+   "id": "N1.3",
+   "pred": [
+    4500,
+    6500
+   ],
+   "obs": 5007,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "N1.4",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": "intentadas 4"
+  },
+  {
+   "id": "N1.5",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1.0,
+   "verdict": "OK",
+   "note": "de 15"
+  },
+  {
+   "id": "N1.6",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1.0,
+   "verdict": "OK",
+   "note": "de 8"
+  },
+  {
+   "id": "N1.7",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": "con minor\u00eda: 0"
+  },
+  {
+   "id": "N1.8",
+   "pred": [
+    1.0,
+    600
+   ],
+   "obs": 5.83,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "N1.9",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": "status=SUCCEEDED attempt=3 modelos=1"
+  },
+  {
+   "id": "H.5",
+   "pred": [
+    30,
+    100
+   ],
+   "obs": 69,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.7",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": "503 cluster_unavailable"
+  },
+  {
+   "id": "H.8",
+   "pred": [
+    0,
+    10
+   ],
+   "obs": 0.515,
+   "verdict": "OK",
+   "note": "\u00faltimo 409 model_not_deployed"
+  },
+  {
+   "id": "H.9",
+   "pred": [
+    0,
+    0
+   ],
+   "obs": 0,
+   "verdict": "OK",
+   "note": ""
+  },
+  {
+   "id": "H.10",
+   "pred": [
+    1,
+    1
+   ],
+   "obs": 1,
+   "verdict": "OK",
+   "note": "f\u00edsicas=5 registradas=3 originales en minor\u00eda=2"
+  }
+ ],
+ "data": {
+  "job": {
+   "id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+   "dataset_id": "321f82f7-1580-46bd-8fa9-7440d1e113da",
+   "algorithm": "mlp",
+   "params": {
+    "hidden_layer_size": 256,
+    "max_iter": 30,
+    "target": "label"
+   },
+   "status": "SUCCEEDED",
+   "created_at": "2026-12-26T15:40:36.498378Z",
+   "started_at": "2026-12-26T15:40:36.855116Z",
+   "finished_at": "2026-12-26T15:42:25.315486Z",
+   "error": null,
+   "metrics": {
+    "accuracy": 0.9303571428571429,
+    "f1_macro": 0.9294683128320342,
+    "n_classes": 10,
+    "n_features": 784,
+    "n_iter": 30,
+    "n_test": 8400,
+    "n_train": 30240,
+    "rows_dropped": 0
+   },
+   "model_id": "3e8661d0-9b4a-503d-9263-d63eb90e4bb3",
+   "attempt": 3,
+   "worker": "n3",
+   "error_code": null
+  },
+  "job_events": [
+   {
+    "ts": "2026-12-26T15:40:42.962423872Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n1",
+    "component": "worker",
+    "job_id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798299642962,
+    "name": "runner_killed",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:48.792332532Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n5",
+    "component": "meta",
+    "job_id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+    "attempt": 2,
+    "incarnation": 1,
+    "ms": 1798299648792,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:32.913499953Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n5",
+    "component": "worker",
+    "job_id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+    "attempt": 2,
+    "reason": "self_lease_expired",
+    "ms": 1798299692913,
+    "name": "runner_killed",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:41:34.391823489Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+    "attempt": 3,
+    "incarnation": 2,
+    "ms": 1798299694391,
+    "name": "job_assigned",
+    "ctr": 2
+   }
+  ],
+  "leader": 2,
+  "minority": [
+   1,
+   3
+  ],
+  "cut": [
+   1798299637923,
+   1798299641577
+  ],
+  "heal": [
+   1798299686581,
+   1798299694736
+  ],
+  "v1_replicas": [
+   "n1",
+   "n3",
+   "n4"
+  ],
+  "inference": [
+   [
+    0,
+    200
+   ],
+   [
+    6043,
+    200
+   ],
+   [
+    7068,
+    200
+   ],
+   [
+    8099,
+    200
+   ],
+   [
+    9130,
+    200
+   ],
+   [
+    10168,
+    200
+   ],
+   [
+    11207,
+    200
+   ],
+   [
+    12242,
+    200
+   ],
+   [
+    13273,
+    200
+   ],
+   [
+    14300,
+    200
+   ],
+   [
+    15330,
+    200
+   ],
+   [
+    16363,
+    200
+   ],
+   [
+    17400,
+    200
+   ],
+   [
+    18446,
+    200
+   ],
+   [
+    19484,
+    200
+   ],
+   [
+    20515,
+    200
+   ],
+   [
+    21554,
+    200
+   ],
+   [
+    22586,
+    200
+   ],
+   [
+    23622,
+    200
+   ],
+   [
+    24652,
+    200
+   ],
+   [
+    25682,
+    200
+   ],
+   [
+    26707,
+    503
+   ],
+   [
+    27714,
+    503
+   ],
+   [
+    28720,
+    503
+   ],
+   [
+    29727,
+    503
+   ],
+   [
+    30734,
+    503
+   ],
+   [
+    31742,
+    503
+   ],
+   [
+    32751,
+    503
+   ],
+   [
+    33759,
+    503
+   ],
+   [
+    34765,
+    503
+   ],
+   [
+    35771,
+    503
+   ],
+   [
+    36777,
+    503
+   ],
+   [
+    37785,
+    503
+   ],
+   [
+    38792,
+    503
+   ]
+  ],
+  "reads": [
+   [
+    503,
+    "cluster_unavailable",
+    5019
+   ],
+   [
+    503,
+    "cluster_unavailable",
+    5007
+   ],
+   [
+    503,
+    "cluster_unavailable",
+    5008
+   ],
+   [
+    503,
+    "cluster_unavailable",
+    5006
+   ]
+  ],
+  "events": [
+   {
+    "ts": "2026-12-26T15:40:38.05747093Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "7253449c-00e6-5fea-b3a7-12715e952172",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299638057,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:39.807748464Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 3,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299639807,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:40.427926037Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 4,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299640427,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:40.698188663Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n4",
+    "component": "meta",
+    "module": "raft",
+    "term": 3,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299640698,
+    "name": "became_follower",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:40:40.808730717Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n2",
+    "component": "meta",
+    "module": "raft",
+    "term": 3,
+    "leader": "",
+    "from": "leader",
+    "ms": 1798299640808,
+    "name": "became_follower",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:40.964137538Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 5,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299640964,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:41.507507887Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 6,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299641507,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:41.507234591Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n4",
+    "component": "meta",
+    "module": "raft",
+    "term": 4,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299641507,
+    "name": "became_follower",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:40:41.509036475Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n5",
+    "component": "meta",
+    "module": "raft",
+    "term": 4,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299641509,
+    "name": "became_follower",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:40:41.524972042Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n2",
+    "component": "meta",
+    "module": "raft",
+    "term": 4,
+    "noop_index": 24,
+    "ms": 1798299641524,
+    "name": "became_leader",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:42.188852317Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 7,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299642188,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:42.805411519Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 8,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299642805,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:42.962423872Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n1",
+    "component": "worker",
+    "job_id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+    "attempt": 1,
+    "reason": "self_lease_expired",
+    "ms": 1798299642962,
+    "name": "runner_killed",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:42.962550066Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n1",
+    "component": "worker",
+    "ms": 1798299642962,
+    "name": "self_lease_expired",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:43.253407136Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "04aab2ad-2655-5ff4-9728-5901b7ee111f",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299643253,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:43.364079529Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 9,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299643364,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:43.918478804Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n3",
+    "component": "worker",
+    "ms": 1798299643918,
+    "name": "self_lease_expired",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:43.938613511Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 10,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299643938,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:44.479072812Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 11,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299644479,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:45.051438822Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 12,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299645051,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:45.729642405Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 13,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299645729,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:46.290625665Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 14,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299646290,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:47.525998143Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "1f54421d-8f82-5bfe-b6af-0e399de2e765",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299647525,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:47.887814648Z",
+    "level": "INFO",
+    "event": "blob_repaired",
+    "node_id": "n2",
+    "component": "meta",
+    "key": "models/27148805-0eb7-53b8-8074-fad22a43a29f/1/model.joblib",
+    "from": "n5",
+    "copied": [
+     "n2",
+     "n4"
+    ],
+    "replicas": [
+     "n5",
+     "n2",
+     "n4"
+    ],
+    "ms": 1798299647887,
+    "name": "blob_repaired",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:47.894200012Z",
+    "level": "INFO",
+    "event": "blob_repaired",
+    "node_id": "n2",
+    "component": "meta",
+    "key": "models/4fa175a0-2747-5a69-b8a1-95c9ba0df21b/1/model.joblib",
+    "from": "n4",
+    "copied": [
+     "n2",
+     "n5"
+    ],
+    "replicas": [
+     "n4",
+     "n2",
+     "n5"
+    ],
+    "ms": 1798299647894,
+    "name": "blob_repaired",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:48.136527424Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 16,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299648136,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:48.142180813Z",
+    "level": "INFO",
+    "event": "blob_repaired",
+    "node_id": "n2",
+    "component": "meta",
+    "key": "datasets/f8a13dbc-c6aa-4333-9eb5-2f4c1d2aa690/data",
+    "from": "n2",
+    "copied": [
+     "n4"
+    ],
+    "replicas": [
+     "n2",
+     "n5",
+     "n4"
+    ],
+    "ms": 1798299648142,
+    "name": "blob_repaired",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:48.658792772Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 17,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299648658,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:48.792332532Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n5",
+    "component": "meta",
+    "job_id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+    "attempt": 2,
+    "incarnation": 1,
+    "ms": 1798299648792,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:49.988066293Z",
+    "level": "INFO",
+    "event": "blob_repaired",
+    "node_id": "n2",
+    "component": "meta",
+    "key": "datasets/321f82f7-1580-46bd-8fa9-7440d1e113da/data",
+    "from": "n2",
+    "copied": [
+     "n5"
+    ],
+    "replicas": [
+     "n2",
+     "n4",
+     "n5"
+    ],
+    "ms": 1798299649988,
+    "name": "blob_repaired",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:50.315800553Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 19,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299650315,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:50.855782621Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 20,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299650855,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:51.44118889Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 21,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299651441,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:52.105582385Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 22,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299652105,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:52.65354611Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "04aab2ad-2655-5ff4-9728-5901b7ee111f",
+    "attempt": 2,
+    "incarnation": 1,
+    "ms": 1798299652653,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:52.833388997Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 23,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299652833,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:53.647066025Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 24,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299653647,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:54.216391794Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 25,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299654216,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:54.758476478Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 26,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299654758,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:55.396865791Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 27,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299655396,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:56.173915719Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 28,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299656173,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:56.953499526Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 29,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299656953,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:57.537839018Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "1a40be17-1fdc-5f79-bac0-c4814bff7346",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299657537,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:40:57.591074021Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 30,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299657591,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:58.2688611Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 31,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299658268,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:40:59.019160433Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 32,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299659019,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:40:59.541031894Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 33,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299659541,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:00.13989993Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 34,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299660139,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:00.752175927Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 35,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299660752,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:01.602986109Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 36,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299661602,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:02.33248333Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 37,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299662332,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:02.409162331Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "f347f53d-f108-5458-ade3-2545b8f22447",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299662409,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:03.058749352Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 38,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299663058,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:03.820850951Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 39,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299663820,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:04.684815281Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 40,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299664684,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:05.232498073Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 41,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299665232,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:05.844241851Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 42,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299665844,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:06.435769057Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 43,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299666435,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:07.077808723Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "dde86a6c-85ab-5743-a087-df620955fd8c",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299667077,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:07.18967143Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 44,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299667189,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:07.903753516Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 45,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299667903,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:08.498983886Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 46,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299668498,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:09.380686446Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 47,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299669380,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:09.980021061Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 48,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299669980,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:10.804764738Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 49,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299670804,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:11.656564478Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 50,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299671656,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:12.155719445Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "93af2154-1e46-5900-833f-3c3589b9ed1a",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299672155,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:12.301416247Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 51,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299672301,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:12.934658218Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 52,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299672934,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:13.395942313Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "e9cd92bf-1501-5826-89b0-fc8fa4d1fa3e",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299673395,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:13.566187141Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 53,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299673566,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:14.090574817Z",
+    "level": "INFO",
+    "event": "orphan_deleted",
+    "node_id": "n2",
+    "component": "meta",
+    "peer": "n5",
+    "key": "models/7253449c-00e6-5fea-b3a7-12715e952172/1/model.joblib",
+    "reason": "job_terminal",
+    "ms": 1798299674090,
+    "name": "orphan_deleted",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:14.097984503Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 54,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299674097,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:14.790567125Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 55,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299674790,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:15.64785647Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 56,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299675647,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:16.229520799Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 57,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299676229,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:16.892325511Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 58,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299676892,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:17.47270866Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 59,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299677472,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:17.478089346Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "f3a2d557-bad9-5876-8f61-a1fcb124a887",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299677478,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:18.054598912Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 60,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299678054,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:18.772571279Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 61,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299678772,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:18.914280083Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "d18e603a-69d6-5448-a327-12af58ff44af",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299678914,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:19.691647938Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 62,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299679691,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:20.311017856Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 63,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299680311,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:21.05316989Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 64,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299681053,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:21.679560325Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 65,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299681679,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:22.374955842Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 66,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299682374,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:23.006749755Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "24e58971-1c8b-5119-a4aa-a503dd647aa8",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299683006,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:23.116565715Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 67,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299683116,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:24.642511765Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n2",
+    "component": "meta",
+    "job_id": "6b1a533e-7d3f-5a75-984a-d934da614c78",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299684642,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:24.720243343Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 69,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299684720,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:25.447249691Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 70,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299685447,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:26.252658224Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 71,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299686252,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:26.936866381Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 72,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299686936,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:27.600334568Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 73,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299687600,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:28.548875623Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n2",
+    "component": "meta",
+    "module": "raft",
+    "term": 74,
+    "leader": "",
+    "from": "leader",
+    "ms": 1798299688548,
+    "name": "became_follower",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:29.152921588Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n2",
+    "component": "meta",
+    "module": "raft",
+    "term": 75,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299689152,
+    "name": "became_follower",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:29.318525036Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n5",
+    "component": "meta",
+    "module": "raft",
+    "term": 5,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299689318,
+    "name": "became_follower",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:41:29.516251537Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 76,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299689516,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:30.152046677Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n2",
+    "component": "meta",
+    "module": "raft",
+    "term": 77,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299690152,
+    "name": "became_follower",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:30.152046104Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 77,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299690152,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:30.199222711Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n4",
+    "component": "meta",
+    "module": "raft",
+    "term": 6,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299690199,
+    "name": "became_follower",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:41:30.875724591Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 78,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299690875,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:30.875600979Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n2",
+    "component": "meta",
+    "module": "raft",
+    "term": 78,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299690875,
+    "name": "became_follower",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:31.059403452Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n5",
+    "component": "meta",
+    "module": "raft",
+    "term": 7,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299691059,
+    "name": "became_follower",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:41:31.064291991Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n4",
+    "component": "meta",
+    "module": "raft",
+    "term": 78,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299691064,
+    "name": "became_follower",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:41:31.084734956Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n1",
+    "component": "meta",
+    "module": "raft",
+    "term": 79,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299691084,
+    "name": "became_follower",
+    "ctr": 1
+   },
+   {
+    "ts": "2026-12-26T15:41:31.084759862Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n3",
+    "component": "meta",
+    "module": "raft",
+    "term": 79,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299691084,
+    "name": "became_follower",
+    "ctr": 3
+   },
+   {
+    "ts": "2026-12-26T15:41:31.084793357Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n4",
+    "component": "meta",
+    "module": "raft",
+    "term": 79,
+    "leader": "",
+    "from": "follower",
+    "ms": 1798299691084,
+    "name": "became_follower",
+    "ctr": 4
+   },
+   {
+    "ts": "2026-12-26T15:41:31.097046033Z",
+    "level": "INFO",
+    "event": "became_leader",
+    "node_id": "n2",
+    "component": "meta",
+    "module": "raft",
+    "term": 79,
+    "noop_index": 79,
+    "ms": 1798299691097,
+    "name": "became_leader",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:31.338739668Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n1",
+    "component": "meta",
+    "job_id": "06b8cf00-a3fb-58a4-a37a-32c19682ba78",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299691338,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:32.304895259Z",
+    "level": "INFO",
+    "event": "became_follower",
+    "node_id": "n5",
+    "component": "meta",
+    "module": "raft",
+    "term": 79,
+    "leader": "",
+    "from": "candidate",
+    "ms": 1798299692304,
+    "name": "became_follower",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:41:32.913499953Z",
+    "level": "WARN",
+    "event": "runner_killed",
+    "node_id": "n5",
+    "component": "worker",
+    "job_id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+    "attempt": 2,
+    "reason": "self_lease_expired",
+    "ms": 1798299692913,
+    "name": "runner_killed",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:41:32.91363357Z",
+    "level": "WARN",
+    "event": "self_lease_expired",
+    "node_id": "n5",
+    "component": "worker",
+    "ms": 1798299692913,
+    "name": "self_lease_expired",
+    "ctr": 5
+   },
+   {
+    "ts": "2026-12-26T15:41:34.391823489Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n3",
+    "component": "meta",
+    "job_id": "8df2ef8f-8fe2-54d3-a393-308f57634b78",
+    "attempt": 3,
+    "incarnation": 2,
+    "ms": 1798299694391,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:36.827485618Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n1",
+    "component": "meta",
+    "job_id": "5aa877ed-a81a-538a-b90a-44870db736e8",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299696827,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:40.882055324Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n4",
+    "component": "meta",
+    "job_id": "196752ea-1450-54bb-a1e4-f21c3a612cd2",
+    "attempt": 1,
+    "incarnation": 1,
+    "ms": 1798299700882,
+    "name": "job_assigned",
+    "ctr": 2
+   },
+   {
+    "ts": "2026-12-26T15:41:45.146566391Z",
+    "level": "INFO",
+    "event": "job_assigned",
+    "node_id": "n1",
+    "component": "meta",
+    "job_id": "96dfe231-d134-593a-be3e-1566bb42d154",
+    "attempt": 1,
+    "incarnation": 2,
+    "ms": 1798299705146,
+    "name": "job_assigned",
+    "ctr": 2
+   }
+  ]
+ }
+}

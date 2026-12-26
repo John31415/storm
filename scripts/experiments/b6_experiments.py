@@ -3,7 +3,7 @@
 
 Uso:  python3 scripts/experiments/b6_experiments.py c6
       python3 scripts/experiments/b6_experiments.py calib [--hidden 256] [--iter 30]
-      python3 scripts/experiments/b6_experiments.py bh | n2 | s1 | s2  (clúster limpio; 3 veces cada uno)
+      python3 scripts/experiments/b6_experiments.py bh | n1 | n2 | n3 | s1 | s2  (clúster limpio; 3 veces cada uno)
 `c6` se ejecuta primero: si falla, no se mide nada más. `calib` no juzga predicciones: busca
 los parámetros de un «job largo» (>= 30 s).
 """
@@ -188,6 +188,18 @@ def meta_attempts(text: str, path_prefix: str) -> list[int]:
                 and str(d.get("path", "")).startswith(path_prefix)):
             out.append(d["attempts"])
     return out
+
+
+def minority_orphans(evs: list[dict], registered: set[str]) -> list[dict]:
+    """`orphan_deleted` de claves que están registradas: borraría datos vivos (P5)."""
+    return [e for e in evs if e["name"] == "orphan_deleted" and e.get("key") in registered]
+
+
+def replicas_in(records: list[dict], nodes: set[int]) -> int:
+    """Cuántos registros (modelos o datasets) listan algún nodo de `nodes`."""
+    names = {f"n{n}" for n in nodes}
+    return sum(1 for r in records
+               if names & set((r.get("artifact") or r).get("replicas") or []))
 
 
 # --- preparación -----------------------------------------------------------------------------
@@ -430,6 +442,288 @@ def s_calib(args: argparse.Namespace) -> None:
           f"duración={secs} s params={params} error={job.get('error')}")
 
 
+# --- piezas comunes de N1 y N3 ---------------------------------------------------------------
+
+
+class Load:
+    """Cliente de la mayoría: `GET /jobs` cada 0,5 s y un `POST /jobs` cada `post_every` ops."""
+
+    def __init__(self, nodes: set[int], body: dict, post_every: int = 8) -> None:
+        self.fo = L.Failover(nodes=sorted(nodes), start=min(nodes))
+        self.ops: list = []
+        self._body, self._every = body, post_every
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self) -> None:
+        i = 0
+        while not self._stop.is_set():
+            if i % self._every == 0:
+                key = {"Idempotency-Key": uuid.uuid4().hex}
+                self.ops.append(self.fo.call("POST", "/jobs", self._body, key))
+            else:
+                self.ops.append(self.fo.call("GET", "/jobs"))
+            i += 1
+            self._stop.wait(0.5)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=30)
+
+
+def heal_rows(token: str, via: int, a: int, th: int, healed: int, load: Load) -> list[dict]:
+    """Filas H.1-H.4 y H.6 (las mismas definiciones que en N2). Para la carga al terminar."""
+    target, t_conv, t_alive = None, None, None
+    while L.now_ms() - healed < 40_000 and (t_conv is None or t_alive is None
+                                            or L.now_ms() - healed < 11_000):
+        statuses = [L.meta_status(n, token) for n in L.NODES]
+        if t_conv is None and target is not None and caught_up(target, statuses):
+            t_conv = (L.now_ms() - healed) / 1000
+        target = max((st["commit_index"] for st in statuses if st), default=None)
+        if t_alive is None:
+            w = L.request("GET", L.api_url(via) + "/workers", timeout=8)
+            if w.status == 200 and sum(x["status"] == "ALIVE" for x in w.body) == 5:
+                t_alive = (L.now_ms() - healed) / 1000
+        time.sleep(0.5)
+    load.stop()
+    after = [o for o in load.ops if o.t1 >= th and o.t0 <= healed + 10_000]
+    evs = events(a)
+    judge("H.1", t_conv)
+    judge("H.2", t_alive)
+    judge("H.3", sum(not o.ok for o in after) if after else None, f"de {len(after)} ops")
+    judge("H.4", round(max(o.ms for o in after)) if after else None)
+    judge("H.6", leaderless_gap_ms([e for e in evs if e["ms"] >= th]))
+    return evs
+
+
+def long_job(fo: L.Failover, args: argparse.Namespace) -> str:
+    """Job largo que debe quedar RUNNING en n1 (con el clúster ocioso gana el desempate)."""
+    ds = register(fo, LONG_DATASET)
+    jid = submit(fo, {"dataset_id": ds, "algorithm": "mlp", "target": "label",
+                      "params": {"hidden_layer_size": args.hidden, "max_iter": args.iter}})
+    job = wait_status(fo, jid, ("RUNNING", "SUCCEEDED", "FAILED"), 90)
+    if not job or job["status"] != "RUNNING" or job.get("worker") != "n1":
+        raise SystemExit(f"precondición: el job debe estar RUNNING en n1: {job}")
+    return jid
+
+
+def one_model(fo: L.Failover, pid: str, jid: str) -> None:
+    job = wait_status(fo, jid, ("SUCCEEDED", "FAILED"), 300)
+    models = fo.call("GET", "/models")
+    mine = [m for m in models.resp.body if m["job_id"] == jid] if models.ok else []
+    judge(pid, int(bool(job) and job["status"] == "SUCCEEDED" and len(mine) == 1),
+          f"status={job and job['status']} attempt={job and job.get('attempt')} modelos={len(mine)}")
+
+
+def holders(via: int, key: str) -> int | None:
+    """Copias físicas de `key` en los 5 `store`; None si alguno no responde."""
+    total = 0
+    for n in L.NODES:
+        inv = L.inventory(via, n, key)
+        if inv is None:
+            return None
+        total += any(blob["key"] == key for blob in inv)
+    return total
+
+
+def s_n1(args: argparse.Namespace) -> None:
+    token = ready()
+    lead = place_leader(token, avoid=1)
+    x = 2 if lead != 2 else 3
+    minority = {1, x}
+    majority = set(L.NODES) - minority
+    maj = L.Failover(nodes=sorted(majority), start=min(majority), per_try=180, overall=200)
+    mpg = register(maj, "auto-mpg/auto-mpg.csv")
+    body = {"dataset_id": mpg, "algorithm": "linear_regression", "target": "mpg"}
+    models = []
+    for _ in range(2):
+        job = wait_status(maj, submit(maj, body), ("SUCCEEDED", "FAILED"), 180)
+        if not job or job["status"] != "SUCCEEDED":
+            raise SystemExit(f"no hay modelo: {job}")
+        models.append(job["model_id"])
+    v1, v2 = models
+    jid = long_job(maj, args)
+
+    def deploy(model: str) -> None:
+        r = maj.call("POST", f"/models/{model}/deploy")
+        if not r.ok:
+            raise RuntimeError(f"deploy falló: {r.status} {r.resp.body if r.resp else ''}")
+
+    deploy(v1)
+    url = L.api_url(x) + f"/inference/{v1}"
+    probe = L.request("POST", url, {"features": {}}, timeout=30)
+    names = L.parse_missing_features(probe.detail())
+    feats = {"features": {k: 1.0 for k in names}}
+    if not names or L.request("POST", url, feats, timeout=30).status != 200:
+        raise SystemExit(f"no pude calentar v1 en n{x}: {probe.status} {probe.body}")
+    record = L.meta_get(f"/v1/models/{v1}", token)
+    key, original = record["artifact"]["key"], record["artifact"]["replicas"]
+    was_minority = len({f"n{n}" for n in minority} & set(original))
+
+    load = Load(majority, body)
+    load.start()
+    infer: list[tuple[int, L.Resp]] = []
+    reads: list[L.Resp] = []
+    min_jobs: list[str] = []
+    stop_infer, stop_min = threading.Event(), threading.Event()
+
+    def inference() -> None:
+        while not stop_infer.is_set():
+            t = L.now_ms()
+            infer.append((t, L.request("POST", url, feats, timeout=30)))
+            stop_infer.wait(1.0)
+
+    def minority_client() -> None:
+        while not stop_min.is_set():
+            reads.append(L.request("GET", L.api_url(x) + "/jobs", timeout=15))
+            key_ = uuid.uuid4().hex
+            min_jobs.append(L.expected_job_id(key_))
+            L.request("POST", L.api_url(x) + "/jobs", body, {"Idempotency-Key": key_}, timeout=15)
+
+    threads = [threading.Thread(target=f, daemon=True) for f in (inference, minority_client)]
+    stale_blobs, term0, term1 = None, None, None
+
+    def until(seconds: float, since: int) -> None:
+        time.sleep(max(0.0, seconds - (L.now_ms() - since) / 1000))
+
+    try:
+        term0 = (L.meta_status(x, token) or {}).get("term")
+        a, b = partition(minority, majority)
+        for t in threads:
+            t.start()
+        until(5, b)
+        deploy(v2)
+        until(20, b)
+        ms, ds = L.meta_get("/v1/models", token), L.meta_get("/v1/datasets", token)
+        stale_blobs = None if ms is None or ds is None else replicas_in(ms + ds, minority)
+        until(36, b)
+        stop_min.set()
+        until(39, b)
+        stop_infer.set()  # 6 s sin inferencias antes del heal
+        until(45, b)
+        term1 = (L.meta_status(x, token) or {}).get("term")
+        th = L.now_ms()
+    finally:
+        stop_infer.set()
+        stop_min.set()
+        heal()
+    healed = L.now_ms()
+    for t in threads:
+        t.join(timeout=30)
+
+    first_after = L.request("POST", url, feats, timeout=30)
+    last, t409 = first_after, None
+    while L.now_ms() - healed < 20_000:
+        if last.status == 409 and last.error_code() == "model_not_deployed":
+            t409 = (L.now_ms() - healed) / 1000
+            break
+        time.sleep(0.5)
+        last = L.request("POST", url, feats, timeout=30)
+    evs = heal_rows(token, min(majority), a, th, healed, load)
+
+    during = [o for o in load.ops if o.t0 >= a and o.t1 <= th]
+    judge("N1.1", sum(not o.ok for o in during) if during else None, f"de {len(during)} ops")
+    refused = [r for r in reads if r.status == 503 and r.error_code() == "cluster_unavailable"]
+    judge("N1.2", len(refused) / len(reads) if reads else None, f"de {len(reads)} lecturas")
+    judge("N1.3", round(L.pct([r.ms for r in reads], 0.5)) if reads else None)
+    jobs = maj.call("GET", "/jobs")
+    present = len({j["id"] for j in jobs.resp.body} & set(min_jobs)) if jobs.ok else None
+    judge("N1.4", present, f"intentadas {len(min_jobs)}")
+    early = [r for t, r in infer if b <= t <= b + 20_000]
+    late = [r for t, r in infer if t >= b + 31_000]
+    judge("N1.5", sum(r.status == 200 for r in early) / len(early) if early else None,
+          f"de {len(early)}")
+    judge("N1.6", sum(r.status == 503 for r in late) / len(late) if late else None, f"de {len(late)}")
+    judge("N1.7", None if stale_blobs is None else int(stale_blobs == 0), f"con minoría: {stale_blobs}")
+    expired = first(evs, "self_lease_expired", ctr=1)
+    assigned = first(evs, "job_assigned", job_id=jid, attempt=2)
+    judge("N1.8", (assigned["ms"] - expired["ms"]) / 1000 if expired and assigned else None,
+          "" if expired and assigned else f"expired={bool(expired)} assigned={bool(assigned)}")
+    one_model(maj, "N1.9", jid)
+    judge("H.5", term1 - term0 if term0 is not None and term1 is not None else None)
+    judge("H.7", int(first_after.status == 503), f"{first_after.status} {first_after.error_code()}")
+    judge("H.8", t409, f"último {last.status} {last.error_code()}")
+    ms, ds = L.meta_get("/v1/models", token) or [], L.meta_get("/v1/datasets", token) or []
+    registered = {m["artifact"]["key"] for m in ms} | {d["blob_key"] for d in ds if d.get("blob_key")}
+    judge("H.9", len(minority_orphans(evs, registered)) if registered else None)
+    record = L.meta_get(f"/v1/models/{v1}", token)
+    copies = holders(min(majority), key)
+    now = len(record["artifact"]["replicas"]) if record else None
+    judge("H.10", None if copies is None or now is None else int(copies - now == was_minority),
+          f"físicas={copies} registradas={now} originales en minoría={was_minority}")
+    save("n1", {"leader": lead, "minority": sorted(minority), "cut": [a, b], "heal": [th, healed],
+                "v1_replicas": original, "inference": [(t - b, r.status) for t, r in infer],
+                "reads": [(r.status, r.error_code(), round(r.ms)) for r in reads],
+                "events": [e for e in evs if e["name"] in
+                           ("self_lease_expired", "runner_killed", "job_assigned", "became_leader",
+                            "became_follower", "orphan_deleted", "blob_repaired")]})
+
+
+def s_n3(args: argparse.Namespace) -> None:
+    token = ready()
+    place_leader(token, node=1)
+    minority, majority = {1}, {2, 3, 4, 5}
+    maj = L.Failover(nodes=sorted(majority), start=2, per_try=180, overall=200)
+    mpg = register(maj, "auto-mpg/auto-mpg.csv")
+    body = {"dataset_id": mpg, "algorithm": "linear_regression", "target": "mpg"}
+    jid = long_job(maj, args)
+
+    def datasets_on_n1() -> set | None:
+        inv = L.inventory(1, 1, "datasets/")
+        return None if inv is None else {blob["key"] for blob in inv}
+
+    before = datasets_on_n1()
+    load = Load(majority, body)
+    load.start()
+    plain: list = []
+    smart: list = []
+    stop = threading.Event()
+
+    def client(fo: L.Failover, out: list) -> None:
+        while not stop.is_set():
+            out.append(fo.call("GET", "/jobs"))
+            stop.wait(0.5)
+
+    threads = [threading.Thread(target=client, args=(L.Failover(start=1, **kw), out), daemon=True)
+               for kw, out in (({}, plain), ({"failover_503": True}, smart))]
+    try:
+        a, b = partition(minority, majority)
+        for t in threads:
+            t.start()
+        L.request("POST", L.api_url(1) + "/datasets",
+                  {"name": f"exp6-min-{uuid.uuid4().hex[:8]}", "path": "auto-mpg/auto-mpg.csv"},
+                  timeout=45)
+        after_upload = datasets_on_n1()
+        time.sleep(max(0.0, 40 - (L.now_ms() - b) / 1000))
+        stop.set()
+        time.sleep(max(0.0, 45 - (L.now_ms() - b) / 1000))
+        th = L.now_ms()
+    finally:
+        stop.set()
+        heal()
+    healed = L.now_ms()
+    for t in threads:
+        t.join(timeout=30)
+    evs = heal_rows(token, 2, a, th, healed, load)
+
+    plain = [o for o in plain if o.t1 <= th]
+    smart = [o for o in smart if o.t1 <= th]
+    judge("N3.1", sum(not o.ok for o in plain) / len(plain) if plain else None, f"de {len(plain)}")
+    judge("N3.2", sum(not o.ok for o in smart) if smart else None, f"de {len(smart)}")
+    judge("N3.3", round(smart[0].ms) if smart else None)
+    one_model(maj, "N3.4", jid)
+    new = None if before is None or after_upload is None else len(after_upload - before)
+    judge("N3.5", new)
+    save("n3", {"cut": [a, b], "heal": [th, healed],
+                "plain": [(o.status, o.node, round(o.ms)) for o in plain],
+                "smart": [(o.status, o.node, round(o.ms)) for o in smart],
+                "events": [e for e in evs if e["name"] in
+                           ("self_lease_expired", "runner_killed", "job_assigned", "became_leader")]})
+
+
 def s_s1(args: argparse.Namespace) -> None:
     ready()
     fo = L.Failover(start=1, per_try=60, overall=60)
@@ -548,7 +842,7 @@ def s_s2(args: argparse.Namespace) -> None:
                                  ("get_noquorum", g1), ("inf_noquorum", i1))})
 
 
-SCENARIOS = {"c6": s_c6, "calib": s_calib, "bh": s_bh, "n2": s_n2, "s1": s_s1, "s2": s_s2}
+SCENARIOS = {"c6": s_c6, "calib": s_calib, "bh": s_bh, "n1": s_n1, "n2": s_n2, "n3": s_n3, "s1": s_s1, "s2": s_s2}
 
 
 def main() -> None:

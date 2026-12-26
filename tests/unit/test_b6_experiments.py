@@ -88,3 +88,17 @@ def test_meta_attempts_reads_only_the_requested_warnings():
     ])
     assert E.meta_attempts(text, "/v1/jobs") == [110]
     assert E.meta_attempts(text, "/v1/models") == [7]
+
+
+def test_registry_replicas_in_the_minority_are_counted():
+    models = [{"artifact": {"replicas": ["n1", "n3", "n4"]}}, {"artifact": {"replicas": ["n3", "n4", "n5"]}}]
+    datasets = [{"replicas": ["n2", "n4", "n5"]}]
+    assert E.replicas_in(models + datasets, {1, 2}) == 2
+    assert E.replicas_in(models + datasets, set()) == 0
+
+
+def test_orphan_check_positive_control():
+    evs = [ev(1, "orphan_deleted", key="models/a"), ev(2, "orphan_deleted", key="models/old"),
+           ev(3, "blob_repaired", key="models/a")]
+    assert [e["ms"] for e in E.minority_orphans(evs, {"models/a"})] == [1]
+    assert E.minority_orphans(evs, set()) == []

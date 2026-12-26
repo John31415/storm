@@ -510,12 +510,21 @@ def long_job(fo: L.Failover, args: argparse.Namespace) -> str:
     return jid
 
 
-def one_model(fo: L.Failover, pid: str, jid: str) -> None:
+def job_story(evs: list[dict], jid: str) -> list[dict]:
+    """Todo lo que los logs dicen de un job, con todos sus campos (para saber POR QUÉ falló)."""
+    return [e for e in evs if e.get("job_id") == jid]
+
+
+def one_model(fo: L.Failover, pid: str, jid: str) -> dict | None:
     job = wait_status(fo, jid, ("SUCCEEDED", "FAILED"), 300)
     models = fo.call("GET", "/models")
     mine = [m for m in models.resp.body if m["job_id"] == jid] if models.ok else []
     judge(pid, int(bool(job) and job["status"] == "SUCCEEDED" and len(mine) == 1),
           f"status={job and job['status']} attempt={job and job.get('attempt')} modelos={len(mine)}")
+    if job and job["status"] != "SUCCEEDED":
+        print(f"  job {jid}: worker={job.get('worker')} error_code={job.get('error_code')} "
+              f"error={str(job.get('error'))[:400]}")
+    return job
 
 
 def holders(via: int, key: str) -> int | None:
@@ -642,7 +651,8 @@ def s_n1(args: argparse.Namespace) -> None:
     assigned = first(evs, "job_assigned", job_id=jid, attempt=2)
     judge("N1.8", (assigned["ms"] - expired["ms"]) / 1000 if expired and assigned else None,
           "" if expired and assigned else f"expired={bool(expired)} assigned={bool(assigned)}")
-    one_model(maj, "N1.9", jid)
+    final = one_model(maj, "N1.9", jid)
+    since_cut = events(a)  # incluye lo ocurrido después de las filas del heal
     judge("H.5", term1 - term0 if term0 is not None and term1 is not None else None)
     judge("H.7", int(first_after.status == 503), f"{first_after.status} {first_after.error_code()}")
     judge("H.8", t409, f"último {last.status} {last.error_code()}")
@@ -654,7 +664,7 @@ def s_n1(args: argparse.Namespace) -> None:
     now = len(record["artifact"]["replicas"]) if record else None
     judge("H.10", None if copies is None or now is None else int(copies - now == was_minority),
           f"físicas={copies} registradas={now} originales en minoría={was_minority}")
-    save("n1", {"leader": lead, "minority": sorted(minority), "cut": [a, b], "heal": [th, healed],
+    save("n1", {"job": final, "job_events": job_story(since_cut, jid), "leader": lead, "minority": sorted(minority), "cut": [a, b], "heal": [th, healed],
                 "v1_replicas": original, "inference": [(t - b, r.status) for t, r in infer],
                 "reads": [(r.status, r.error_code(), round(r.ms)) for r in reads],
                 "events": [e for e in evs if e["name"] in
@@ -714,10 +724,11 @@ def s_n3(args: argparse.Namespace) -> None:
     judge("N3.1", sum(not o.ok for o in plain) / len(plain) if plain else None, f"de {len(plain)}")
     judge("N3.2", sum(not o.ok for o in smart) if smart else None, f"de {len(smart)}")
     judge("N3.3", round(smart[0].ms) if smart else None)
-    one_model(maj, "N3.4", jid)
+    final = one_model(maj, "N3.4", jid)
+    since_cut = events(a)
     new = None if before is None or after_upload is None else len(after_upload - before)
     judge("N3.5", new)
-    save("n3", {"cut": [a, b], "heal": [th, healed],
+    save("n3", {"job": final, "job_events": job_story(since_cut, jid), "cut": [a, b], "heal": [th, healed],
                 "plain": [(o.status, o.node, round(o.ms)) for o in plain],
                 "smart": [(o.status, o.node, round(o.ms)) for o in smart],
                 "events": [e for e in evs if e["name"] in

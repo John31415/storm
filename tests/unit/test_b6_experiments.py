@@ -102,3 +102,10 @@ def test_orphan_check_positive_control():
            ev(3, "blob_repaired", key="models/a")]
     assert [e["ms"] for e in E.minority_orphans(evs, {"models/a"})] == [1]
     assert E.minority_orphans(evs, set()) == []
+
+
+def test_job_story_keeps_every_event_of_that_job_with_its_fields():
+    evs = [ev(1, "job_assigned", job_id="a", worker="n3"), ev(2, "runner_killed", job_id="b"),
+           ev(3, "report_dropped", job_id="a", error="x")]
+    assert [e["name"] for e in E.job_story(evs, "a")] == ["job_assigned", "report_dropped"]
+    assert E.job_story(evs, "a")[1]["error"] == "x"

@@ -3,6 +3,7 @@
 
 Uso:  python3 scripts/experiments/b6_experiments.py c6
       python3 scripts/experiments/b6_experiments.py calib [--hidden 256] [--iter 30]
+      python3 scripts/experiments/b6_experiments.py bh | n2     (clúster limpio; 3 veces cada uno)
 `c6` se ejecuta primero: si falla, no se mide nada más. `calib` no juzga predicciones: busca
 los parámetros de un «job largo» (>= 30 s).
 """
@@ -10,7 +11,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -93,7 +96,251 @@ def heal() -> None:
         raise RuntimeError(f"f7 falló: {r.stderr.strip() or r.stdout.strip()}")
 
 
+# --- logs ------------------------------------------------------------------------------------
+
+
+def parse_log_lines(text: str) -> list[dict]:
+    """Líneas JSON de `docker logs` -> eventos {ms, name, ...}. Ignora lo que no sea un evento."""
+    out = []
+    for line in text.splitlines():
+        try:
+            d = json.loads(line)
+            ms = L.parse_iso_ms(d.get("ts") or d.get("time"))
+        except (ValueError, TypeError, AttributeError):
+            continue
+        name = d.get("event") or d.get("msg")
+        if ms is not None and name:
+            out.append({**d, "ms": ms, "name": name})
+    return out
+
+
+def events(since_ms: int) -> list[dict]:
+    """Eventos de los 5 nodos desde `since_ms`, ordenados; `ctr` = nodo que los escribió."""
+    out = []
+    for n in L.NODES:
+        r = L.sh("docker", "logs", "--since", str(since_ms // 1000 - 1), L.CONT(n), timeout=60)
+        out += [{**e, "ctr": n} for e in parse_log_lines(r.stdout + "\n" + r.stderr)
+                if e["ms"] >= since_ms]
+    return sorted(out, key=lambda e: e["ms"])
+
+
+def first(evs: list[dict], name: str, **match: Any) -> dict | None:
+    return next((e for e in evs
+                 if e["name"] == name and all(e.get(k) == v for k, v in match.items())), None)
+
+
+def leaderless_gap_ms(evs: list[dict]) -> int | None:
+    """Desde que un líder pasa a seguidor hasta el siguiente `became_leader`. 0 si nadie fue
+    depuesto; None si fue depuesto y no apareció sucesor."""
+    down = next((e for e in evs if e["name"] == "became_follower"
+                 and str(e.get("from", "")).lower() == "leader"), None)
+    if down is None:
+        return 0
+    up = next((e for e in evs if e["name"] == "became_leader" and e["ms"] >= down["ms"]), None)
+    return None if up is None else up["ms"] - down["ms"]
+
+
+def caught_up(target: int, statuses: list[dict | None]) -> bool:
+    """Las 5 réplicas responden y han aplicado al menos `target`."""
+    return len(statuses) == 5 and all(st and st.get("last_applied", -1) >= target for st in statuses)
+
+
+def check_log_instrument() -> None:
+    """Control positivo: si el parser no ve ni una elección desde el arranque, no sirve."""
+    if first(events(1000), "became_leader") is None:
+        sample = L.sh("docker", "logs", "--tail", "3", L.CONT(1))
+        raise SystemExit(f"el parser no ve `became_leader`; muestra: {sample.stdout}{sample.stderr}")
+
+
+# --- preparación -----------------------------------------------------------------------------
+
+
+def ready() -> str:
+    token = L.env_token()
+    if L.wait_ready(token) is None:
+        raise SystemExit("el clúster no está listo")
+    check_log_instrument()
+    return token
+
+
+def place_leader(token: str, node: int | None = None, avoid: int | None = None) -> int:
+    """Mata y revive el `meta` líder hasta que el líder cumple lo pedido."""
+    for _ in range(40):
+        lead = L.leader(token)
+        if lead is not None and (node is None or lead == node) and lead != avoid:
+            return lead
+        if lead is not None:
+            L.kill_proc(lead, "meta")
+            time.sleep(2)
+            L.start_proc(lead, "meta")
+        if L.wait_ready(token) is None:
+            raise SystemExit("el clúster no se recuperó al mover el líder")
+    raise SystemExit("no conseguí colocar el líder en 40 intentos")
+
+
+def submit(fo: L.Failover, body: dict) -> str:
+    op = fo.call("POST", "/jobs", body, {"Idempotency-Key": uuid.uuid4().hex})
+    if not op.ok:
+        raise SystemExit(f"POST /jobs falló: {op.status} {op.resp.body if op.resp else ''}")
+    return op.resp.body["id"]
+
+
+def register(fo: L.Failover, path: str) -> str:
+    op = fo.call("POST", "/datasets", {"name": f"exp6-{uuid.uuid4().hex[:8]}", "path": path})
+    if not op.ok:
+        raise SystemExit(f"registro falló: {op.status} {op.resp.body if op.resp else ''}")
+    return op.resp.body["id"]
+
+
+def get_job(fo: L.Failover, jid: str) -> dict | None:
+    op = fo.call("GET", f"/jobs/{jid}")
+    return op.resp.body if op.ok else None
+
+
+def wait_status(fo: L.Failover, jid: str, states: tuple, timeout: float) -> dict | None:
+    t0, job = time.monotonic(), None
+    while time.monotonic() - t0 < timeout:
+        job = get_job(fo, jid) or job
+        if job and job["status"] in states:
+            break
+        time.sleep(1)
+    return job
+
+
 # --- escenarios -----------------------------------------------------------------------------
+
+
+def s_bh(args: argparse.Namespace) -> None:
+    os.environ["STORM_NETEM_MODE"] = "image"  # `host` pediría sudo dentro de un subproceso
+    if L.sh("docker", "image", "inspect", "storm-netem").returncode:
+        r = L.sh("docker", "build", "-q", "-t", "storm-netem", "-f", "scripts/faults/Dockerfile.netem",
+                 "scripts/faults", timeout=280)  # antes del fallo: no debe contar entre a y b
+        if r.returncode:
+            raise SystemExit(f"no se pudo construir storm-netem: {r.stderr}")
+    token = ready()
+    place_leader(token, avoid=1)
+    fo = L.Failover(start=2, per_try=180, overall=200, failover_503=True)
+    ds = register(fo, LONG_DATASET)
+    jid = submit(fo, {"dataset_id": ds, "algorithm": "mlp", "target": "label",
+                      "params": {"hidden_layer_size": args.hidden, "max_iter": args.iter}})
+    job = wait_status(fo, jid, ("RUNNING", "SUCCEEDED", "FAILED"), 90)
+    if not job or job["status"] != "RUNNING" or job.get("worker") != "n1":
+        raise SystemExit(f"precondición: el job debe estar RUNNING en n1: {job}")
+    time.sleep(5)
+    data: dict[str, Any] = {"job": jid, "leader": L.leader(token)}
+    try:
+        a = L.now_ms()
+        r = L.sh("bash", "scripts/faults/f4_loss.sh", "n1", "100", timeout=120)
+        b = L.now_ms()
+        if r.returncode:
+            raise RuntimeError(f"f4 falló: {r.stderr.strip() or r.stdout.strip()}")
+        probe = ("import socket,time\nt=time.monotonic()\n"
+                 "try:\n socket.create_connection(('n1',7003),timeout=2)\n"
+                 "except OSError:\n pass\nprint((time.monotonic()-t)*1000)")
+        hang = L.sh("docker", "exec", L.CONT(2), "python", "-c", probe, timeout=30)
+        judge("BH.0", round(float(hang.stdout)) if not hang.returncode else None)
+        time.sleep(25)
+        data.update(a=a, b=b)
+    finally:
+        heal()
+    evs = events(a)
+    expired = first(evs, "self_lease_expired", ctr=1)
+    assigned = first(evs, "job_assigned", job_id=jid, attempt=2)
+    judge("BH.1", (expired["ms"] - a) / 1000 if expired else None)
+    judge("BH.2", (expired["ms"] - b) / 1000 if expired else None)
+    judge("BH.3", (assigned["ms"] - expired["ms"]) / 1000 if expired and assigned else None,
+          "" if expired and assigned else f"expired={bool(expired)} assigned={bool(assigned)}")
+    job = wait_status(fo, jid, ("SUCCEEDED", "FAILED"), 300)
+    models = fo.call("GET", "/models")
+    mine = [m for m in models.resp.body if m["job_id"] == jid] if models.ok else []
+    judge("BH.4", int(bool(job) and job["status"] == "SUCCEEDED" and len(mine) == 1),
+          f"status={job and job['status']} attempt={job and job.get('attempt')} modelos={len(mine)}")
+    data.update(events=[e for e in evs if e["name"] in
+                        ("self_lease_expired", "runner_killed", "job_assigned", "became_leader")],
+                final=job)
+    save("bh", data)
+
+
+def s_n2(args: argparse.Namespace) -> None:
+    token = ready()
+    place_leader(token, node=1)
+    minority, majority = {1, 2}, {3, 4, 5}
+    maj = L.Failover(nodes=[3, 4, 5], start=3)
+    ds = register(maj, "auto-mpg/auto-mpg.csv")
+    job_body = {"dataset_id": ds, "algorithm": "linear_regression", "target": "mpg"}
+    ops: list[L.Op] = []
+    stop = threading.Event()
+
+    def load() -> None:
+        i = 0
+        while not stop.is_set():
+            if i % 4 == 0:
+                ops.append(maj.call("POST", "/jobs", job_body, {"Idempotency-Key": uuid.uuid4().hex}))
+            else:
+                ops.append(maj.call("GET", "/jobs"))
+            i += 1
+            stop.wait(0.5)
+
+    term0 = (L.meta_status(2, token) or {}).get("term")
+    thread = threading.Thread(target=load, daemon=True)
+    thread.start()
+    min_jobs: list[str] = []
+    min_names: list[str] = []
+    try:
+        time.sleep(3)
+        a, b = partition(minority, majority)
+        while L.now_ms() - b < 45_000:
+            key, name = uuid.uuid4().hex, f"exp6-min-{uuid.uuid4().hex[:8]}"
+            min_jobs.append(L.expected_job_id(key))
+            min_names.append(name)
+            L.request("POST", L.api_url(1) + "/jobs", job_body, {"Idempotency-Key": key}, timeout=15)
+            L.request("POST", L.api_url(2) + "/datasets",
+                      {"name": name, "path": "auto-mpg/auto-mpg.csv"}, timeout=45)
+        term1 = (L.meta_status(2, token) or {}).get("term")
+        th = L.now_ms()
+    finally:
+        heal()
+    healed = L.now_ms()
+
+    target, t_conv, t_alive = None, None, None
+    while L.now_ms() - healed < 40_000 and (t_conv is None or t_alive is None
+                                           or L.now_ms() - healed < 11_000):
+        statuses = [L.meta_status(n, token) for n in L.NODES]
+        if t_conv is None and target is not None and caught_up(target, statuses):
+            t_conv = (L.now_ms() - healed) / 1000
+        target = max((st["commit_index"] for st in statuses if st), default=None)
+        if t_alive is None:
+            w = L.request("GET", L.api_url(3) + "/workers", timeout=8)
+            if w.status == 200 and sum(x["status"] == "ALIVE" for x in w.body) == 5:
+                t_alive = (L.now_ms() - healed) / 1000
+        time.sleep(0.5)
+    stop.set()
+    thread.join(timeout=30)
+
+    during = [o for o in ops if o.t0 >= a and o.t1 <= th]
+    after = [o for o in ops if o.t1 >= th and o.t0 <= healed + 10_000]
+    evs = events(a)
+    new = next((e for e in evs if e["name"] == "became_leader" and e["ctr"] in majority), None)
+    judge("N2.1", sum(not o.ok for o in during) if during else None, f"de {len(during)} ops")
+    judge("N2.2", round(max(o.ms for o in during)) if during else None)
+    judge("N2.3", (new["ms"] - b) / 1000 if new else None,
+          f"desde el INICIO del corte: {(new['ms'] - a) / 1000 if new else None} s")
+    jobs = maj.call("GET", "/jobs")
+    sets = maj.call("GET", "/datasets")
+    present = None
+    if jobs.ok and sets.ok:
+        present = (len({j["id"] for j in jobs.resp.body} & set(min_jobs))
+                   + len({d["name"] for d in sets.resp.body} & set(min_names)))
+    judge("N2.4", present, f"intentadas: {len(min_jobs)} jobs, {len(min_names)} datasets")
+    judge("H.1", t_conv)
+    judge("H.2", t_alive)
+    judge("H.3", sum(not o.ok for o in after) if after else None, f"de {len(after)} ops")
+    judge("H.4", round(max(o.ms for o in after)) if after else None)
+    judge("H.5", term1 - term0 if term0 is not None and term1 is not None else None)
+    judge("H.6", leaderless_gap_ms([e for e in evs if e["ms"] >= th]))
+    save("n2", {"cut": [a, b], "heal": [th, healed], "latency_during": L.summarize([o.ms for o in during]),
+                "events": [e for e in evs if e["name"] in
+                           ("became_leader", "became_follower", "check_quorum_stepdown")]})
 
 
 def s_c6(args: argparse.Namespace) -> None:
@@ -145,7 +392,7 @@ def s_calib(args: argparse.Namespace) -> None:
           f"duración={secs} s params={params} error={job.get('error')}")
 
 
-SCENARIOS = {"c6": s_c6, "calib": s_calib}
+SCENARIOS = {"c6": s_c6, "calib": s_calib, "bh": s_bh, "n2": s_n2}
 
 
 def main() -> None:

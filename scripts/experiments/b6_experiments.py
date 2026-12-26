@@ -195,6 +195,11 @@ def minority_orphans(evs: list[dict], registered: set[str]) -> list[dict]:
     return [e for e in evs if e["name"] == "orphan_deleted" and e.get("key") in registered]
 
 
+def majority_disruptions(evs: list[dict], majority: set[int]) -> int:
+    """Workers de la mayoría que se autoexpiraron: una partición limpia no debe tocarlos."""
+    return sum(e["name"] == "self_lease_expired" and e.get("ctr") in majority for e in evs)
+
+
 def replicas_in(records: list[dict], nodes: set[int]) -> int:
     """Cuántos registros (modelos o datasets) listan algún nodo de `nodes`."""
     names = {f"n{n}" for n in nodes}
@@ -651,6 +656,8 @@ def s_n1(args: argparse.Namespace) -> None:
     assigned = first(evs, "job_assigned", job_id=jid, attempt=2)
     judge("N1.8", (assigned["ms"] - expired["ms"]) / 1000 if expired and assigned else None,
           "" if expired and assigned else f"expired={bool(expired)} assigned={bool(assigned)}")
+    judge("C7.1", majority_disruptions(evs, majority))
+    judge("C7.2", sum(e["name"] == "became_leader" and b <= e["ms"] <= th for e in evs))
     final = one_model(maj, "N1.9", jid)
     since_cut = events(a)  # incluye lo ocurrido después de las filas del heal
     judge("H.5", term1 - term0 if term0 is not None and term1 is not None else None)
@@ -724,6 +731,7 @@ def s_n3(args: argparse.Namespace) -> None:
     judge("N3.1", sum(not o.ok for o in plain) / len(plain) if plain else None, f"de {len(plain)}")
     judge("N3.2", sum(not o.ok for o in smart) if smart else None, f"de {len(smart)}")
     judge("N3.3", round(smart[0].ms) if smart else None)
+    judge("C7.1", majority_disruptions(evs, majority))
     final = one_model(maj, "N3.4", jid)
     since_cut = events(a)
     new = None if before is None or after_upload is None else len(after_upload - before)

@@ -110,7 +110,7 @@ P4 **no** vale si el registro ya estaba degradado por un fallo anterior.
 
 ## 8. Instrumento (requisitos)
 
-1. Partición con `f6_partition.sh`, también para 4 | 1 (H6-2). `f5_partition.sh` no se usa.
+1. Partición con `f6_partition.sh`, también para 4 | 1 (H6-2). `f5_partition.sh` no se usa. El script mueve **solo la minoría**: la primera versión movía los cinco nodos uno a uno y perturbaba a la mayoría (control `C7`).
 2. Peticiones a cada lado desde **dentro** de un nodo del lado, con `docker exec`.
 3. Control positivo antes de medir: un nodo de la minoría **no** alcanza `meta` de la mayoría y **sí** el suyo.
 4. Registro de réplicas leído justo antes de inyectar; cola drenada antes de cada escenario.

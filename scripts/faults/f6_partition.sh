@@ -16,16 +16,14 @@ for n in "${A[@]}" "${B[@]}"; do
 done
 [ $(( ${#A[@]} + ${#B[@]} )) -eq ${#NODES[@]} ] || die "los grupos deben cubrir los 5 nodos"
 
+# Solo se mueve el PRIMER grupo (pon ahí la minoría). El segundo se queda en la red del clúster sin
+# tocarse: mover los dos, nodo a nodo, incomunicaba a la mayoría durante el corte y le cambiaba la IP.
 docker network inspect storm-partA >/dev/null 2>&1 || docker network create storm-partA >/dev/null
-docker network inspect storm-partB >/dev/null 2>&1 || docker network create storm-partB >/dev/null
-for pair in "storm-partA:${A[*]}" "storm-partB:${B[*]}"; do
-  net="${pair%%:*}"
-  for n in ${pair#*:}; do
-    id=$(ctr "$n")
-    docker network connect --alias "$n" "$net" "$id"
-    docker network disconnect "$NET" "$id"
-  done
+for n in "${A[@]}"; do
+  id=$(ctr "$n")
+  docker network connect --alias "$n" storm-partA "$id"
+  docker network disconnect "$NET" "$id"
 done
-# Instante tomado al completar los 10 connect/disconnect (cota superior del corte real).
+# Instante tomado al completar los connect/disconnect (cota superior del corte real).
 trigger "partition [${A[*]}] | [${B[*]}] (instante tomado al completarla)"
 log "Partición activa: [${A[*]}] | [${B[*]}]. Repara con: bash scripts/faults/f7_heal.sh"

@@ -126,3 +126,24 @@ Datasets) y añaden las nuevas. Diseño: `docs/API_REMOTA.md`; protocolo: `docs/
 | Backend `fake` | `RayExecutor` | Conservarlo sin más | `STORM_API_BACKEND` es `cluster` por defecto y falla al arrancar si falta configuración; `fake` exige `STORM_ALLOW_FAKE_BACKEND=1` | Que un nodo simule en producción sería un sistema no distribuido sin avisar | hecho (B5) |
 | Código muerto de Python | `training_tasks`, `task_registry` | Conservarlos | **Retirados** junto al paquete `infrastructure/execution`. Antes se **portaron al runner real** los tests de `tfidf_logreg`, `kmeans` y `mlp` (solo se probaban por ahí) | Evita la pregunta «¿Ray vuelve por la puerta de atrás?» sin perder cobertura de 3 de los 4 algoritmos | hecho (B5) |
 | Instrumento de la campaña | — | Sin control | Predicciones codificadas en el arnés (`PRED`) y contrastadas con el documento por un test; controles positivos antes de medir; el instante de un kill de proceso se toma dentro del contenedor; aviso si la imagen está desactualizada | Lecciones de B2–B4. En B5 el control destapó mi olvido de reconstruir la imagen y un registro de réplicas desfasado | hecho (B5) |
+
+## Actualización del Bloque 6 (26 dic 2026)
+
+Evidencia: `docs/EXPERIMENTOS_BLOQUE_6.md`; diseño: `docs/PARTICION.md`.
+
+| Requisito | Fase 1 (Ray) | Alternativas | Diseño elegido | Razón y compromiso | Estado |
+|---|---|---|---|---|---|
+| Partición y heal | Ray no lo declara | AP con reconciliación, CP | **CP por operación**: la mayoría opera; la minoría da 503 y sirve inferencia con vista ≤ 30 s | Medido (N1–N3): 0 escrituras de la minoría en el estado, 0 fallos en la mayoría, convergencia ≈ 1 s | hecho (B6) |
+| Autoexpiración del worker (corrige W10) | Heartbeats internos | Comprobar en `Tick`, temporizador aparte | **Vigilante `AfterFunc`** rearmado en cada ack | `Tick` bloqueado en un RPC dejaba vivo el runner pasado el lease. Test rojo antes del arreglo; BH 3/3 | hecho (B6) |
+| Failover del cliente ante 503 | Ray Client | Solo error de conexión, balanceador | Saltar ante 503 **solo si repetir es seguro**, una ronda como máximo | Un cliente en la minoría perdía el servicio (N3.1: 100 % fallos; con conmutación 0). `POST /jobs` exige `Idempotency-Key`. Un `deploy` repetido puede pisar otro posterior | hecho (B6), en el cliente |
+| `api` sin quórum | — | Aceptar la espera, cortacircuitos, límite de espera | **Como mucho 16 peticiones esperan** (`STORM_API_META_MAX_WAITERS`) | Inferencia p95 36 s → 61 ms como máximo. Un cortacircuitos no actúa hasta el primer plazo. Coste: con mucha carga, una elección larga rechaza lecturas | hecho (B6) |
+| Pre-Vote (reabre la fila de B2) | — | Implementar, diferir | **No se implementa** | Media del hueco al reparar 694 ms < 1200. Límite: un nodo con conectividad parcial puede deponer a un líder sano (C7.2) | decidido |
+| Snapshots | — | Implementar, diferir | **No se implementa** | Convergencia ≈ 1 s. El log crece sin compactar | decidido |
+| Backpressure bajo F16 | Cola sin tope | — | Sin cambios (`max_queue` 16) | S1: 600 `POST`, 35–36 aceptados, rechazos todos `queue_full`, 0 violaciones | verificado |
+| Instrumento de partición | — | `disconnect`, dos redes, mover solo la minoría | **`f6_partition.sh` mueve solo el primer grupo** | `disconnect` impide al nodo resolver su propio alias; mover los dos grupos perturbaba a la mayoría | hecho (B6) |
+
+### Límites abiertos
+
+- Si la mayoría pasa más de unos 5 s sin líder, cada worker mata su job y gasta uno de sus `max_attempts` = 3.
+- El worker prueba cada réplica del dataset una sola vez; si todas fallan, el job queda `FAILED` (leído en el código).
+- El reparador espera a todas sus copias: un `pull` colgado puede frenarlo hasta 65 s por origen (sin medir).

@@ -166,3 +166,50 @@ describen una partición limpia. `C6` solo comprobaba el estado estable y no pod
 
 **Criterio de Pre-Vote, fijado antes de repetir:** se implementa si la media de `H.6` sobre **las 9
 corridas nuevas** de `N1`, `N2` y `N3` supera 1200 ms.
+
+---
+
+# Resultados (26 dic 2026)
+
+Datos crudos en `experiments/fase2/particion/`. Las predicciones de arriba no se han modificado. Una fila se
+cumple solo si se cumple en todas sus corridas. Cinco nodos en un solo host.
+
+## Series válidas
+
+| Escenario | n | Resultado | Valores observados |
+|---|---|---|---|
+| C6 control | 2 | cumple | 3/3 filas (antes y después de cambiar el script) |
+| BH agujero negro | 3 | cumple todo | autoexpiración 4,08–4,41 s desde `b`; reasignación 2,06–2,21 s después; 1 modelo |
+| N1 (3\|2, líder en mayoría) | 3 | cumple `N1.1`–`N1.9`, `C7.1`; **falla `C7.2`** | mayoría 0 fallos de 88–90; minoría 503 a los 5,0 s; v1 vieja servida 15/15 y 503 8/8; reasignado 4,0–4,5 s después de la autoexpiración; `attempt=2` |
+| N2 (3\|2, líder en minoría) | 3 | cumple salvo **`N2.3`** | 0 fallos de 100; máx. 246–472 ms; `N2.3` = −0,65 / −0,73 / 0,18 s |
+| N3 (4\|1, líder aislado) | 3 | cumple todo | cliente sin conmutación: 100 % fallos; con ella: 0 de 69, primera 5,03 s |
+| H heal (N1, N2, N3) | 9 | cumple todo | convergencia 0,55–1,07 s; workers 0,04–0,57 s; máx. 233–879 ms, 0 fallos; hueco sin líder 523–820 ms, **media 694 ms** |
+| S1 `POST` a 20/s | 3 | cumple todo | 35–36 aceptados de 600; p95 1,09–1,63 s; 0 violaciones |
+| S2 sin quórum, antes | 3 | cumple (predecía un defecto) | inferencia p95 36,1–36,4 s; 26/50 con 503; 120 intentos por petición |
+| S2 sin quórum, después (`P2.*`) | 3 | cumple todo | inferencia p95 45–61 ms; 50/50 con 200; `GET` p50 14 ms, p95 5,0 s; 5 intentos |
+
+## Filas falladas
+
+- **`N2.3`** (mal formulada): contaba desde el final del corte, y la elección empieza mientras el corte se aplica.
+- **`C7.2`** (instrumento): el segundo nodo de la minoría queda un instante en las dos redes. En las 3 corridas
+  adopta el mandato nuevo y 7–30 ms después el líder de la mayoría se retira. Es una inferencia por orden de
+  eventos (no se guardaron los votos). Sin operaciones fallidas. Muestra que sin Pre-Vote un nodo con
+  conectividad parcial puede deponer a un líder sano.
+
+## Series con el instrumento defectuoso (se conservan, no son evidencia de partición limpia)
+
+`N1` (3), `N2` (3) y `N3` (1) anteriores a `n1-20261226T115240`: el script movía los cinco nodos y la mayoría
+quedaba incomunicada unos segundos. Workers sanos se autoexpiraron, los jobs llegaron a `attempt=3`, `H.4`
+llegó a 3,9 s, `H.6` a 2,5 s y **un job terminó `FAILED` en `attempt=2` (`n1-20261226T113428`), causa no
+identificada**.
+
+## Decisiones tomadas con los datos
+
+- **Pre-Vote:** no se implementa (media de `H.6` = 694 ms < 1200, criterio fijado antes de repetir).
+- **Snapshots:** no se implementan (convergencia ≈ 1 s < 5 s).
+- **Cortacircuitos:** se sustituye por un límite de 16 peticiones en espera.
+
+## No medido
+
+F3 (nodo lento), F4 con pérdida parcial, F8/F9 a nivel de red, ventana de arranque en frío de un `api`,
+Pd.5 y Pd.6, el reparador bajo F16 y con un `pull` colgado (H6-5), partición unidireccional y por proceso.

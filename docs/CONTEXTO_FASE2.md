@@ -2,7 +2,7 @@
 
 > Documento vivo. Se pega (o adjunta) en cada chat de bloque. Al cerrar un bloque se actualizan las secciones 2, 3, 8, 9 y 12.
 > Creado en el Bloque 0 (10 dic 2026). Base: repo en commit `ad0935a`, Fase 1 congelada (rama `ray-prototype`).
-> **Actualizado en el cierre del Bloque 5 (23 dic 2026).** Trabajo en la rama `native-go-runtime`.
+> **Actualizado en el cierre del Bloque 6 (26 dic 2026).** Trabajo en la rama `native-go-runtime`.
 
 ## 1. Reglas del juego (no negociables)
 
@@ -20,9 +20,9 @@
 
 Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 
-## 2. Estado real del repo (al cierre del Bloque 5)
+## 2. Estado real del repo (al cierre del Bloque 6)
 
-- **Python 3.11** (FastAPI, SQLAlchemy/SQLite solo para tests y logs de inferencia, scikit-learn, pandas). **Ray ya no es dependencia.** **462 tests.** `src/storm/infrastructure/execution` (`training_tasks`, `task_registry`) **retirado**.
+- **Python 3.11** (FastAPI, SQLAlchemy/SQLite solo para tests y logs de inferencia, scikit-learn, pandas). **Ray ya no es dependencia.** **497 tests.** Pruebas públicas: `bash scripts/test_public.sh`. `src/storm/infrastructure/execution` (`training_tasks`, `task_registry`) **retirado**.
 - Arquitectura por capas: `domain/` → `application/{interfaces,services}` → `infrastructure/` + `serving/` + `ml/` + `worker/` → `api/`. Raíz de composición: `create_app(settings, cluster)`; `api/main.py` expone `create_node_app`, que usa
   **`build_cluster(settings)`** (`infrastructure/cluster/remote_cluster.py`). `FakeCluster` solo para tests (`STORM_ALLOW_FAKE_BACKEND=1`).
 - **Clientes Python (stdlib) en `infrastructure/cluster/`:** `meta_client.py` (lista de endpoints, líder, `no_quorum` ⇒ reintento con el mismo id hasta 5 s, `outcome_unknown`), `replica_client.py` (mismo algoritmo que `internal/blobclient`; contraste con
@@ -94,6 +94,7 @@ Dudas sobre una dependencia: se consulta al profesor; sin respuesta, es no.
 | 2 `store` | Queda ≥1 copia; reparación; un job nuevo termina en los 3 `store` vivos | B4 R2: 6,5–8,1 s; **B5 D2:** 0 fallos, dataset en los 3 vivos |
 | 2 nodos / nodo + `store` | Quórum 3/5; el nuevo líder reinicia la gracia; reparación | B4 R3/R4; **B5 D3:** `docker kill` n4+n5, 0 fallos, cabecera `n4,n5` |
 | 2 `api` / `api` + líder de `meta` | El cliente prueba el siguiente endpoint | **B5 A1, D4:** 0 fallos; el `api` revive en 4,5 s |
+| Partición 3\|2 o 4\|1 y heal | La mayoría opera; la minoría 503 y vista vieja ≤ 30 s; converge sola | B6 N1–N3 (n=3): 0 fallos en la mayoría, convergencia ≈ 1 s |
 | `deploy` con 2 de 3 réplicas caídas | Se descarga de la superviviente, verificada | **B5 A3:** 200, predicción idéntica, SHA correcto |
 
 Límite honesto: un tercer fallo posterior no está cubierto; con ≥3 `store` caídos no se crean artefactos nuevos (`artifact_upload_failed`, `dataset_upload_failed`); con 3 `meta` caídos solo hay inferencia con vista vieja ≤ 30 s (A7′).
@@ -124,7 +125,9 @@ limpiar, nunca promover; gracia 5 s; `Parallel`=2 + `Busy` 200 ms; huérfanos a 
 cliente de réplicas idéntico al de Go (contraste con vectores); descarga verificada contra el checksum de `meta`; `Idempotency-Key` ⇒ `job_id` determinista; lectura del puntero activo: **ReadIndex + TTL 1000 ms + stale-if-error 30 s + modo degradado**; precarga de ML;
 estadísticas por filas crudas entre nodos con token `node`; puertos no adelgazados; `fake` solo con `STORM_ALLOW_FAKE_BACKEND=1`.
 
-**Pendientes de decisión:** alineación de `internal/proto` (propuesta: **eliminar**, sin importadores); recolección de excedentes y de las cachés (datasets del worker, artefactos del `api`); cortacircuitos global en `MetaClient` (hoy solo el puntero activo tiene modo degradado).
+**Fijados en el Bloque 6** (ver `docs/PARTICION.md`, `docs/DECISIONES.md`): CP por operación; vigilante de autoexpiración en el agente; el cliente conmuta ante 503 solo si repetir es seguro; como mucho 16 peticiones esperan a `meta` (`STORM_API_META_MAX_WAITERS`); sin Pre-Vote ni snapshots; F6 mueve solo la minoría.
+
+**Pendientes de decisión:** alineación de `internal/proto` (propuesta: **eliminar**, sin importadores); recolección de excedentes y de las cachés (datasets del worker, artefactos del `api`); (el cortacircuitos se sustituyó en B6 por el límite de espera).
 
 **A consultar al profesor** (no bloquea, sin respuesta): (1) ¿se acepta `api` en Python y entrenamiento en subproceso Python, siendo toda la coordinación distribuida código propio en Go? (2) ¿se acepta la subida del dataset a `store` en el registro?
 
@@ -138,8 +141,8 @@ estadísticas por filas crudas entre nodos con token `node`; puertos no adelgaza
 | 3 | Workers y scheduling — **cerrado 19 dic** | 19 dic | m07, m03, m04 |
 | 4 | `store`: RF=3, checksums, reparación, huérfanos, datasets replicados — **cerrado 20 dic** | 22 dic | m08, m11, m07 |
 | 5 | Integración Python real — **cerrado 23 dic** | 25 dic | (se recibieron cap. 8 y 12) |
-| 6 | **partición y heal (F5/F6/F7)**, F3/F4, duplicados y respuesta perdida a nivel de red, **sobrecarga (F16/F17) incluida la API y el reparador**, ventana de arranque en frío, diagnóstico de Pd.5/Pd.6; tests públicos | 28 dic | m07, m12 (+ cap. 9) |
-| 7 | Harness de campaña común (F0–F18 aplicables), registro experimental, instrumentación Ray/nativo, informe, declaración de IA, ficha de defensa | 31 dic | — |
+| 6 | Partición y heal, agujero negro, sobrecarga, tests públicos — **cerrado 26 dic**. Sin medir: F3, F4 parcial, F8/F9 de red, arranque en frío, Pd.5/Pd.6 | 28 dic | m07, m12, cap. 9 y 10 |
+| 7 | **Informe de arquitectura** (primero), declaración de IA, comparación Ray/nativo, ficha de defensa | 31 dic | — |
 
 ## 10. Qué subir a cada chat nuevo
 
@@ -150,7 +153,7 @@ estadísticas por filas crudas entre nodos con token `node`; puertos no adelgaza
 5. El paquete de código que genera `bash scripts/bundle_bloque_N.sh`.
 6. `FASE1.md` solo si el bloque lo pide. `EXPERIMENTOS_FASE_1.md` en 3 y 7; `EXPERIMENTOS_BLOQUE_4.md` y `EXPERIMENTOS_BLOQUE_5.md` en 6 y 7.
 
-**Nota práctica:** el capítulo 9 (Replicación y consistencia) **sigue sin estar** subido; conviene hacerlo antes del Bloque 6 para fundamentar la consistencia en partición. Las conferencias «m15» y «m04» del plan del Bloque 5 no llegaron.
+**Nota práctica:** el capítulo 9 (Replicación y consistencia) llegó en el Bloque 6.
 
 ## 11. Hallazgos que son requisitos de diseño
 
@@ -166,4 +169,5 @@ B5-6 la API v1 tiene una URL: el failover y la idempotencia de reintento son res
 
 - Bloques 0, 1, 2, 3 y 4: cerrados.
 - **Bloque 5: cerrado (23 dic).** Ver `docs/RESUMEN_BLOQUE_5.md`, `docs/FICHA_BLOQUE_5.md`, `docs/API_REMOTA.md`, `docs/EXPERIMENTOS_BLOQUE_5.md` y `docs/DECISIONES.md`.
-- Bloque 6: pendiente de abrir (límite 28 dic). Prompt en `docs/PROMPT_BLOQUE_6.md`.
+- **Bloque 6: cerrado (26 dic).** Ver `docs/RESUMEN_BLOQUE_6.md`, `docs/FICHA_BLOQUE_6.md`, `docs/EXPERIMENTOS_BLOQUE_6.md`.
+- Bloque 7: pendiente. Prompt en `docs/PROMPT_BLOQUE_7.md`.

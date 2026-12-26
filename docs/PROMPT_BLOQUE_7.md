@@ -1,24 +1,31 @@
-BLOQUE 7 — Informe de arquitectura y cierre (Fase 2 de STORM)
+BLOQUE 7 — Informe de arquitectura (Fase 2 de STORM)
 
-CONTEXTO
-Bloques 1 a 6 cerrados en `native-go-runtime`. CONTEXTO_FASE2.md manda sobre este prompt. Informe de arquitectura:
-**1 de enero de 2027, 23:59 UTC−04:00**. Límite interno del bloque: 31 de diciembre. El sandbox puede no tener Docker.
+Bloques 1 a 6 cerrados y subidos en la rama native-go-runtime. Hoy es el último bloque.
+Entrega del informe: 1 de enero de 2027, 23:59 UTC−04:00. Límite interno: 31 de diciembre.
+CONTEXTO_FASE2.md manda sobre este mensaje; avísame de contradicciones.
 
-OBJETIVO, en este orden (el informe es lo primero; no se mide nada nuevo hasta tener un borrador completo)
-1. Informe de arquitectura según el modelo de Metodologia.md: servicio y garantías; arquitectura sin Ray (nodos,
-   procesos, canales, quién asume cada responsabilidad de Ray); ficha por componente; una petición de extremo a
-   extremo; dos fallos y recuperación, con un par representativo seguido paso a paso. Diagramas Mermaid.
-2. Declaración de uso de IA del repo y README de reproducción.
-3. Comparación Ray / nativo solo con lo ya medido; lo demás, declarado.
-4. Ficha de defensa global (invariantes, dónde vive cada garantía, predicciones).
-5. Si sobra tiempo: ventana de arranque en frío, con predicción escrita antes.
+OBJETIVO, en este orden
+1. Informe de arquitectura con las cinco secciones del modelo de Metodologia.md:
+   a) servicio y garantías;
+   b) arquitectura sin Ray: nodos, procesos, canales y quién asume cada responsabilidad de Ray;
+   c) una ficha por componente;
+   d) una petición de extremo a extremo, con mensajes, decisiones y cambios de estado;
+   e) dos fallos y recuperación: por qué se cubre cualquier par, y un par representativo
+      seguido paso a paso.
+2. Declaración de uso de IA y README de reproducción.
+3. Comparación Ray / nativo, solo con lo ya medido.
+4. Ficha de defensa global.
 
-REGLAS
-Ninguna afirmación sin dónde se implementa, qué invariante la sostiene y qué evidencia la respalda o falsaría.
-Distinguir hecho, decisión y suposición. Declarar lo no probado. No inventar contenido del repo: pedirlo.
-
-ADJUNTAR
-Del proyecto: CONTEXTO_FASE2, DECISIONES (actualizado), PROTOCOLO, Orientacion, Metodologia.
-En el chat: FASE1.md, EXPERIMENTOS_FASE_1.md, RAFT.md, WORKERS.md, STORE.md, API_REMOTA.md, PARTICION.md,
-PRUEBAS.md, FICHA_BLOQUE_5.md, FICHA_BLOQUE_6.md, RESUMEN_BLOQUE_6.md, EXPERIMENTOS_BLOQUE_6.md y
-REPO_MAP (regenerado).
+CÓMO TRABAJAR
+- Primero un esquema corto del informe, y luego el borrador completo de las cinco
+  secciones antes de pulir ninguna.
+- Markdown en docs/INFORME.md, diagramas en Mermaid. Debe entenderse sin leer los demás
+  documentos.
+- Cada garantía indica dónde se implementa, qué invariante la sostiene, qué evidencia la
+  respalda y cómo se falsaría.
+- Distingue hecho medido, decisión y suposición. Declara lo no probado y las predicciones
+  que fallaron.
+- No inventes contenido del repo: si necesitas código, pídelo con el comando exacto.
+- No se mide nada nuevo hasta tener el informe completo.
+- Cuando haya que hacer commit, dame los comandos completos de git add y git commit, e
+  indica la ruta exacta de cada archivo.

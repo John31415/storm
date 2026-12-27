@@ -455,6 +455,7 @@ La partición no es parte del requisito de dos fallos, pero se diseñó y midió
 5. **Disco:** un `meta` con el WAL dañado queda fuera (consume un fallo de forma permanente). Reincorporar un nodo con el volumen vacío no está soportado: perdería su voto persistido [Diseño].
 6. **Datos de origen:** registrar un dataset **nuevo** necesita el fichero en el `/seed/datasets` del nodo que atiende. En el despliegue es el mismo directorio del host montado en los 5. Una vez registrado, está replicado.
 7. **Un solo host:** la independencia de fallos es la de los contenedores.
+8. **Descarga del dataset con una sola réplica viva.** El worker prueba cada réplica una vez. Si dos de las tres cayeron, un error transitorio al leer la tercera deja el job `FAILED` (`dataset_unavailable`) sin reintento [Diseño, sin medir].
 
 ---
 
@@ -472,7 +473,12 @@ La partición no es parte del requisito de dos fallos, pero se diseñó y midió
 | B6 S2 | (predecía el defecto) | p95 36 s sin quórum | Límite de 16 peticiones en espera |
 | B6 C7.2 | La mayoría no cambia de líder | Un nodo con conectividad parcial lo depuso | Coste aceptado de no tener Pre-Vote |
 
-**Sin explicar:** en una serie de partición con el instrumento defectuoso (movía los cinco nodos) un job terminó `FAILED` en `attempt = 2` y no se identificó la causa. Esa serie no es evidencia de partición limpia, pero el caso queda abierto.
+**Sin explicar:** en una serie de partición con el instrumento defectuoso (`n1-20261226T113428`, el script movía los cinco nodos) un job terminó `FAILED` en `attempt = 2`, sin modelo. Se descarta:
+
+- que agotara los intentos (van 2 de 3);
+- que el agente informara como fallo una muerte que él provocó: `execute` y `report` (`internal/worker/agent.go`) no envían nada si el contexto está cancelado, que es lo que ocurre al autoexpirarse o ante un `revoke` [Diseño, leído en el código].
+
+La explicación candidata es `dataset_unavailable` con los nodos incomunicados (§5.5) [Suposición]. Los registros guardados no contienen el `error_code`, y el agente no registra en su log el código con el que da un job por fallido. Esa serie no es evidencia de partición limpia, pero el caso queda abierto.
 
 ## 7. Seguridad
 

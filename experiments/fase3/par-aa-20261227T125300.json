@@ -1,0 +1,150 @@
+{
+ "scenario": "par-aa",
+ "what": "mueren dos procesos api",
+ "started": "2026-12-27T12:51:31.503133",
+ "checks": [
+  {
+   "prediction": "todos los jobs acaban SUCCEEDED",
+   "ok": true,
+   "observed": [
+    "SUCCEEDED/None",
+    "SUCCEEDED/None"
+   ]
+  },
+  {
+   "prediction": "ninguna lectura del cliente falla (conmutando entre api)",
+   "ok": true,
+   "observed": 0
+  },
+  {
+   "prediction": "attempt 2 solo en los jobs cuyo intento se perdió",
+   "ok": true,
+   "observed": [
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  {
+   "prediction": "exactamente un modelo por job",
+   "ok": true,
+   "observed": [
+    1,
+    1
+   ]
+  },
+  {
+   "prediction": "dataset y modelos con 3 réplicas en store vivos (≤ 60 s)",
+   "ok": true,
+   "observed": {
+    "vivos": [
+     "n1",
+     "n2",
+     "n3",
+     "n4",
+     "n5"
+    ],
+    "registro": {
+     "/v1/datasets/3a99f701-a203-46c5-995e-9af992c5f8dd": [
+      "n1",
+      "n3",
+      "n2"
+     ],
+     "/v1/models/3a912e5a-ba67-583b-8d0c-90efa3d50208": [
+      "n1",
+      "n2",
+      "n5"
+     ],
+     "/v1/models/ac4a3df0-deb0-56ed-80d8-a707701ce910": [
+      "n2",
+      "n4",
+      "n1"
+     ]
+    }
+   }
+  },
+  {
+   "prediction": "inferencia 200 sobre el modelo activo",
+   "ok": true,
+   "observed": 200
+  },
+  {
+   "prediction": "se puede registrar un dataset nuevo tras el fallo",
+   "ok": true,
+   "observed": 201
+  }
+ ],
+ "injected": [
+  "líder=n1",
+  "workers=n1,n2",
+  "kill n1:api",
+  "kill n2:api"
+ ],
+ "jobs": {
+  "d7df8526-7ae7-57e6-ac31-cff16408c99b": {
+   "id": "d7df8526-7ae7-57e6-ac31-cff16408c99b",
+   "dataset_id": "3a99f701-a203-46c5-995e-9af992c5f8dd",
+   "algorithm": "mlp",
+   "params": {
+    "target": "label"
+   },
+   "status": "SUCCEEDED",
+   "created_at": "2026-12-27T16:51:59.076524Z",
+   "started_at": "2026-12-27T16:51:59.479021Z",
+   "finished_at": "2026-12-27T16:52:56.685254Z",
+   "error": null,
+   "metrics": {
+    "accuracy": 0.95,
+    "f1_macro": 0.9494754403619154,
+    "n_classes": 10,
+    "n_features": 784,
+    "n_iter": 100,
+    "n_test": 8400,
+    "n_train": 30240,
+    "rows_dropped": 0
+   },
+   "model_id": "3a912e5a-ba67-583b-8d0c-90efa3d50208",
+   "attempt": 1,
+   "worker": "n1",
+   "error_code": null
+  },
+  "bfc711cc-5242-5fa3-9e04-5f9a78561acc": {
+   "id": "bfc711cc-5242-5fa3-9e04-5f9a78561acc",
+   "dataset_id": "3a99f701-a203-46c5-995e-9af992c5f8dd",
+   "algorithm": "mlp",
+   "params": {
+    "target": "label"
+   },
+   "status": "SUCCEEDED",
+   "created_at": "2026-12-27T16:51:59.152708Z",
+   "started_at": "2026-12-27T16:51:59.510062Z",
+   "finished_at": "2026-12-27T16:52:57.711305Z",
+   "error": null,
+   "metrics": {
+    "accuracy": 0.95,
+    "f1_macro": 0.9494754403619154,
+    "n_classes": 10,
+    "n_features": 784,
+    "n_iter": 100,
+    "n_test": 8400,
+    "n_train": 30240,
+    "rows_dropped": 0
+   },
+   "model_id": "ac4a3df0-deb0-56ed-80d8-a707701ce910",
+   "attempt": 1,
+   "worker": "n2",
+   "error_code": null
+  }
+ },
+ "attempt2_ms": {},
+ "events": [
+  "n1 {\"ts\":\"2026-12-27T16:51:37.907158473Z\",\"level\":\"INFO\",\"event\":\"became_leader\",\"node_id\":\"n1\",\"component\":\"meta\",\"module\":\"raft\",\"term\":2,\"noop_index\":1}",
+  "n1 {\"ts\":\"2026-12-27T16:51:59.28321261Z\",\"level\":\"INFO\",\"event\":\"job_assigned\",\"node_id\":\"n1\",\"component\":\"meta\",\"event\":\"job_assigned\",\"job_id\":\"d7df8526-7ae7-57e6-ac31-cff16408c99b\",\"attempt\":1,\"node_id\":\"n1\",\"incarnation\":1}",
+  "n1 {\"ts\":\"2026-12-27T16:51:59.301250323Z\",\"level\":\"INFO\",\"event\":\"job_assigned\",\"node_id\":\"n1\",\"component\":\"meta\",\"event\":\"job_assigned\",\"job_id\":\"bfc711cc-5242-5fa3-9e04-5f9a78561acc\",\"attempt\":1,\"node_id\":\"n2\",\"incarnation\":1}"
+ ]
+}

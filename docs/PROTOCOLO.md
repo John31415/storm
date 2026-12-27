@@ -373,3 +373,11 @@ Garantía: nunca se sirve un modelo que no haya sido activo; la obsolescencia es
 ### 13.7 Qué cierra esta enmienda de §9
 
 El punto 2 de §9 (lectura de `meta` para inferencia) queda resuelto: §13.5. Sigue abierto el 5 (consulta al profesor).
+
+---
+
+## 14. Enmiendas del Bloque 7 (27 dic 2026): **mandan sobre §7 y §11**
+
+- Si el runner muere por una señal que no envió el agente, este **no** envía `fail`: deja de listar el intento en `running`, su lease vence y `meta` asigna `attempt+1`. Si `claim` reentrega el intento abandonado, el agente lo ignora. No cambian rutas ni mensajes.
+- Un runner que sale con código de error o con salida inválida sigue siendo `runner_crashed`, terminal.
+- El scheduler libera el hueco del intento perdido antes de reasignarlo.

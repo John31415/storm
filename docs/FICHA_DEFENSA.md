@@ -28,7 +28,8 @@ Cinco nodos con `meta` (Raft, 5 réplicas), `store` (RF = 3), `worker` y `api`. 
 | 2 `meta` | 3 de 5, se sigue |
 | 3 `meta` (fuera de garantía) | `503`; inferencia con vista ≤ 30 s |
 | Worker | Lease de 7 s, `attempt+1`, un modelo |
-| Solo el runner | `FAILED runner_crashed`, sin reintento |
+| Solo el runner, por una señal | Sin `fail`; vence el lease y `attempt 2` en ≈ 6–7 s |
+| Runner que sale con error | `FAILED runner_crashed`, sin reintento |
 | 2 `store` | Se lee de la tercera copia; reparación en 6,5–8,5 s |
 | `api` | El cliente conmuta; faltan sus estadísticas |
 | Nodo congelado | El agente se autoexpira y se re-registra |
@@ -50,7 +51,7 @@ Cinco nodos con `meta` (Raft, 5 réplicas), `store` (RF = 3), `worker` y `api`. 
 
 ## 5. Puntos débiles (decirlos antes de que los encuentren)
 
-Runner sin reintento; `dataset_unavailable` terminal con una sola réplica viva; redundancia de `meta` que no vuelve sola; sin verificación periódica de blobs; estadísticas no replicadas; un job `FAILED` sin explicar en una serie defectuosa; el agente no registra el código de fallo.
+Un runner que sale con error no se reintenta; la liberación del hueco en el scheduler solo tiene test unitario; `dataset_unavailable` terminal con una sola réplica viva; redundancia de `meta` que no vuelve sola; sin verificación periódica de blobs; estadísticas no replicadas; un job `FAILED` sin explicar en una serie defectuosa; el agente no registra el código de fallo.
 
 ## 6. Operar en vivo
 

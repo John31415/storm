@@ -64,7 +64,7 @@ ai_use:
         - campaña de partición, agujero negro y sobrecarga; series defectuosas conservadas
     - block: 7
       date: 2026-12-26
-      activities: [informe de arquitectura, comparación Ray/nativo, README]
+      activities: [informe de arquitectura, comparación Ray/nativo, README, reintento ante muerte del runner y hueco del intento perdido, con tests]
       verification:
         - nombres de los tests citados comprobados contra el repositorio
         - afirmaciones sobre el runner y los esquemas de la API contrastadas con el código

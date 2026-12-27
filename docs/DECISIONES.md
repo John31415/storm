@@ -147,3 +147,10 @@ Evidencia: `docs/EXPERIMENTOS_BLOQUE_6.md`; diseño: `docs/PARTICION.md`.
 - Si la mayoría pasa más de unos 5 s sin líder, cada worker mata su job y gasta uno de sus `max_attempts` = 3.
 - El worker prueba cada réplica del dataset una sola vez; si todas fallan, el job queda `FAILED` (leído en el código).
 - El reparador espera a todas sus copias: un `pull` colgado puede frenarlo hasta 65 s por origen (sin medir).
+
+## Actualización del Bloque 7 (27 dic 2026)
+
+| Requisito | Alternativas | Diseño elegido | Razón y compromiso | Estado |
+|---|---|---|---|---|
+| Muerte externa del runner | `FAILED` sin reintento, `fail` reintentable, abandonar el intento | El agente abandona el intento y vence su lease | No cambia el protocolo. Coste: unos 7 s hasta reasignar; una causa repetida agota los 3 intentos | hecho; medido con un runner |
+| Hueco de un intento perdido | Retenerlo hasta `revoke`, liberarlo | Liberarlo al reasignar | Retenerlo bloqueaba los jobs si todos los workers perdían su intento | hecho; solo test unitario |

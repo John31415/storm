@@ -2,7 +2,7 @@
 
 **Proyecto P01.** Plataforma distribuida de entrenamiento y serving de ML.
 STORM: *Scalable Training, Orchestration, Replication and Machine Learning Model Deployment*.
-**Estado:** borrador (26 dic 2026). Rama `native-go-runtime`.
+**Estado:** borrador (27 dic 2026). Rama `native-go-runtime`.
 
 ## 0. Cómo leer este informe
 
@@ -82,7 +82,7 @@ Algoritmos (lista cerrada): `linear_regression`, `tfidf_logreg`, `kmeans`, `mlp`
 4. `meta` registra las réplicas que el worker **dice** haber confirmado. Una puede caer entre la confirmación y el `commit`; el reparador lo detecta después.
 5. No hay verificación periódica de blobs: la corrupción de un blob que nadie lee no se detecta.
 6. **Las estadísticas de inferencia no se replican.** Con un `api` caído faltan sus filas (se declara en `X-Storm-Stats-Missing`) y reaparecen cuando vuelve.
-7. **Si muere el subproceso de entrenamiento y el agente sigue vivo, el job queda `FAILED` (`runner_crashed`) sin reintento** (§5.5).
+7. **Un fallo propio del entrenamiento no se reintenta** (`training_error`, o `runner_crashed` si el runner sale con error). Solo se reintenta cuando el runner muere por una señal (§3.8).
 8. No hay reinicio automático de procesos: la redundancia perdida de `meta` no vuelve hasta que un operador revive el proceso.
 9. El cliente debe conocer varios nodos y conmutar entre ellos.
 
@@ -219,7 +219,7 @@ No se reconstruyen scheduling general, gestión de objetos, autoscaling ni ejecu
 | **Entradas** | `register`, `heartbeat`, `claim`, `started`, `commit`, `fail` |
 | **Estado** | Replicado: workers, contador de `incarnation`, asignaciones. En memoria del líder: últimos latidos |
 | **Protocolo** | Comandos `assign`, `expire_worker`, `retire_worker`, `abandon`, todos compare-and-set |
-| **Cómo decide** | Cada 200 ms: tras un cambio de mandato concede una gracia completa; expira workers sin latido en 7 s y jobs que su worker no lista; asigna al worker vivo con menos carga, excluyendo el anterior si hay otro; al agotar 3 intentos, `FAILED` |
+| **Cómo decide** | Cada 200 ms: tras un cambio de mandato concede una gracia completa; expira workers sin latido en 7 s y jobs que su worker no lista; asigna al worker vivo con menos carga, excluyendo el anterior si hay otro libre; el intento perdido libera su hueco, así que si no hay otro vuelve al mismo worker; al agotar 3 intentos, `FAILED` |
 | **Por qué los latidos no van al log** | 5 latidos por segundo, cada uno con `fsync`, en un log sin compactar. Un líder nuevo lo compensa con la gracia |
 | **Backpressure** | Con 16 jobs esperando, `503 queue_full` sin crear el job [Medido: 30 en ráfaga, 16 aceptados, los 16 terminan] |
 | **Fallo propio** | El nuevo líder reconstruye la cola desde el estado replicado [Medido: 0 expiraciones falsas tras matar al líder con jobs en curso] |
@@ -264,6 +264,7 @@ No se reconstruyen scheduling general, gestión de objetos, autoscaling ni ejecu
 | **Por qué 5 s y 7 s** | El agente cuenta desde que envía y el líder desde que recibe: con 5 s < 7 s el runner aislado muere antes de que se pueda reasignar. 5 s cubre una elección (peor caso estimado 4,2 s) |
 | **Vigilante** | Un temporizador aparte rearmado en cada ack: un latido colgado no retrasa la autoexpiración (defecto hallado y corregido en el Bloque 6, `TestSelfLeaseExpiresWhileHeartbeatHangs`) |
 | **Resultados** | `commit` con resultado desconocido: repite **el mismo** (idempotente). `409`: descarta |
+| **Runner muerto por una señal ajena** | No envía `fail`: deja de anunciar el intento, así que vence su lease y `meta` reasigna con `attempt+1`. Ignora ese intento si `claim` se lo reentrega (`dropAttempt`) |
 | **Fallo propio** | El líder expira el worker y reasigna. El runner muere con el agente (`Pdeathsig`). Al volver se registra con `incarnation+1` |
 | **Fallo de dependencia** | Sin 3 confirmaciones en 30 s: `fail artifact_upload_failed`. Dataset ilegible en todas las réplicas: `dataset_unavailable`. Ambos terminales |
 
@@ -274,7 +275,7 @@ No se reconstruyen scheduling general, gestión de objetos, autoscaling ni ejecu
 | **Responsabilidad** | Entrenar. No conoce `meta` ni `store` |
 | **Protocolo** | Un JSON por stdin, **una línea** JSON por stdout, logs por stderr |
 | **Por qué un proceso aparte** | El ML se conserva en Python, y el agente puede matarlo cuando pierde el lease |
-| **Fallo** | Excepción: `training_error`. Salida inválida o muerte: el agente envía `fail runner_crashed` (`internal/worker/agent.go`). Ambos terminales (§5.5) |
+| **Fallo** | Excepción: `training_error`. Salida con error o inválida: `runner_crashed`. Ambos terminales. Muerte por una señal (kill externo, falta de memoria): se reintenta, con los mismos 3 intentos |
 | **Límite** | `Pdeathsig` solo alcanza al hijo directo. Solo Linux |
 
 ### 3.9 `nodeinit`
@@ -366,7 +367,7 @@ Por tipo de operación en vuelo:
 |---|---|
 | Escritura en `meta` | Idempotente por clave natural: se reintenta con el mismo id contra el líder nuevo |
 | Lectura | Se repite sin efectos |
-| Job `PENDING` o `RUNNING` | Está en `meta`. Si su worker muere, `attempt+1`. Con 3 intentos, dos workers muertos dejan un tercero |
+| Job `PENDING` o `RUNNING` | Está en `meta`. Si muere su worker o matan su runner, `attempt+1`. Con 3 intentos, dos fallos dejan un tercero |
 | Subida de blob | Hasta 5 candidatos y 30 s de plazo |
 | Inferencia | Cualquier `api` descarga de cualquier réplica; durante la elección usa la vista cacheada |
 
@@ -388,6 +389,7 @@ M = `meta`, S = `store`, W = `worker`, A = `api`. Las campañas se identifican p
 | S + W, S + A, W + A | Recursos independientes: cada uno sigue su fila | [Diseño]. **Sin medida del par aislado** |
 | Nodo + nodo | Unión de todo lo anterior | [Medido] B2 (nodos), B4, B5 D3 (`docker kill` n4 y n5): 0 fallos, ciclo completo |
 | Nodo + proceso | Ídem | [Medido] B2 (mixto), B4 R4 |
+| Runner muerto (solo) | Vence el lease del intento y va a otro worker | [Medido] 27 dic: `attempt 2` a los 6,3 s, `SUCCEEDED`, 1 modelo (n = 1; registro en `experiments/fase2/workers/`). Una ejecución anterior reasignó a los 6,7 s y acabó en `training_error` por usar un fichero sin la columna objetivo. **Dos runners a la vez: sin medir** |
 
 "0 fallos" se refiere a operaciones del cliente del arnés, que conmuta entre `api`.
 
@@ -448,7 +450,7 @@ La partición no es parte del requisito de dos fallos, pero se diseñó y midió
 
 ### 5.5 Límites del requisito de dos fallos
 
-1. **El subproceso de entrenamiento.** El argumento de §5.1 cubre los cuatro procesos del nodo. Si se mata **solo** el runner, el agente informa `runner_crashed` y el job queda `FAILED` sin reintento. El estado queda consistente y el servicio sigue, pero ese job no termina: el cliente debe reenviarlo. Es una decisión (no reintentar errores deterministas) que no distingue una muerte externa de un fallo propio del código.
+1. **El subproceso de entrenamiento.** Si lo mata una señal, el job se reintenta (unos 7 s hasta la reasignación). Si la causa se repite, por ejemplo falta de memoria, agota los 3 intentos y queda `FAILED` (`max_attempts_exceeded`). Un runner que sale con un código de error sigue siendo terminal.
 2. **La redundancia no se restaura sola.** Tras dos caídas, `meta` queda en 3/5 hasta que un operador reviva los procesos. Un tercer fallo antes de eso detiene las escrituras. `store` sí recupera RF = 3 solo.
 3. **Ventana de reparación:** hasta ≈ 8,5 s con menos de 3 copias. Un tercer fallo ahí puede perder un blob.
 4. **Elecciones largas:** si la mayoría pasa más de 5 s sin líder, cada worker mata su job y gasta uno de sus 3 intentos.
@@ -471,6 +473,7 @@ La partición no es parte del requisito de dos fallos, pero se diseñó y midió
 | B5 P3.2 | `deploy` rápido | 6,4–7,7 s en frío | Precarga: 78,5 ms |
 | B5 P7.2 | Inferencia sin esperar a `meta` | Cada petición esperaba 5 s | Modo degradado |
 | B6 S2 | (predecía el defecto) | p95 36 s sin quórum | Límite de 16 peticiones en espera |
+| 27 dic, revisión | El intento perdido podía reasignarse siempre | Con todos los workers afectados no quedaba hueco y los jobs no avanzaban | El intento perdido libera su hueco. **Solo test unitario** (`TestPlanTickReassignsWhenEveryWorkerLostItsAttempt`) |
 | B6 C7.2 | La mayoría no cambia de líder | Un nodo con conectividad parcial lo depuso | Coste aceptado de no tener Pre-Vote |
 
 **Sin explicar:** en una serie de partición con el instrumento defectuoso (`n1-20261226T113428`, el script movía los cinco nodos) un job terminó `FAILED` en `attempt = 2`, sin modelo. Se descarta:

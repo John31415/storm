@@ -7,7 +7,7 @@ ai_use:
   used: true
   tools:
     - "Claude Sonnet 5.5 (asistente conversacional, sin modo agente): Fase 1 y Bloque 1"
-    - "PENDIENTE de confirmar: modelo y modalidad de los Bloques 0 y 2 a 6"
+    - "Claude Sonnet 5.5 (asistente conversacional, sin modo agente): Bloques 0 y 2 a 6"
     - "Claude Sonnet 5.6 (chat que genera archivos y comandos; el autor los ejecuta): Bloque 7"
   blocks:
     - block: 1

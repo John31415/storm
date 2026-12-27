@@ -2,7 +2,7 @@
 
 > Documento vivo. Se pega (o adjunta) en cada chat de bloque. Al cerrar un bloque se actualizan las secciones 2, 3, 8, 9 y 12.
 > Creado en el Bloque 0 (10 dic 2026). Base: repo en commit `ad0935a`, Fase 1 congelada (rama `ray-prototype`).
-> **Actualizado en el cierre del Bloque 6 (26 dic 2026).** Trabajo en la rama `native-go-runtime`.
+> **Actualizado en el cierre del Bloque 7 (27 dic 2026).** Trabajo en la rama `native-go-runtime`; `main` avanza con ella (`--ff-only`). La Fase 1 está en `ray-prototype` (commit `ad0935a`).
 
 ## 1. Reglas del juego (no negociables)
 
@@ -127,7 +127,9 @@ estadísticas por filas crudas entre nodos con token `node`; puertos no adelgaza
 
 **Fijados en el Bloque 6** (ver `docs/PARTICION.md`, `docs/DECISIONES.md`): CP por operación; vigilante de autoexpiración en el agente; el cliente conmuta ante 503 solo si repetir es seguro; como mucho 16 peticiones esperan a `meta` (`STORM_API_META_MAX_WAITERS`); sin Pre-Vote ni snapshots; F6 mueve solo la minoría.
 
-**Pendientes de decisión:** alineación de `internal/proto` (propuesta: **eliminar**, sin importadores); recolección de excedentes y de las cachés (datasets del worker, artefactos del `api`); (el cortacircuitos se sustituyó en B6 por el límite de espera).
+**Fijados en el Bloque 7:** un runner muerto por una señal ajena se reintenta (el agente abandona el intento y vence su lease); un runner que sale con error sigue siendo terminal; el scheduler libera el hueco del intento perdido antes de reasignar. `internal/proto` ya no existe.
+
+**Pendientes de decisión:** recolección de excedentes y de las cachés (datasets del worker, artefactos del `api`); (el cortacircuitos se sustituyó en B6 por el límite de espera).
 
 **A consultar al profesor** (no bloquea, sin respuesta): (1) ¿se acepta `api` en Python y entrenamiento en subproceso Python, siendo toda la coordinación distribuida código propio en Go? (2) ¿se acepta la subida del dataset a `store` en el registro?
 
@@ -142,7 +144,7 @@ estadísticas por filas crudas entre nodos con token `node`; puertos no adelgaza
 | 4 | `store`: RF=3, checksums, reparación, huérfanos, datasets replicados — **cerrado 20 dic** | 22 dic | m08, m11, m07 |
 | 5 | Integración Python real — **cerrado 23 dic** | 25 dic | (se recibieron cap. 8 y 12) |
 | 6 | Partición y heal, agujero negro, sobrecarga, tests públicos — **cerrado 26 dic**. Sin medir: F3, F4 parcial, F8/F9 de red, arranque en frío, Pd.5/Pd.6 | 28 dic | m07, m12, cap. 9 y 10 |
-| 7 | **Informe de arquitectura** (primero), declaración de IA, comparación Ray/nativo, ficha de defensa | 31 dic | — |
+| 7 | Informe, declaración de IA, README, comparación Ray/nativo, ficha de defensa, reintento del runner — **cerrado 27 dic** | 31 dic | — |
 
 ## 10. Qué subir a cada chat nuevo
 
@@ -170,4 +172,5 @@ B5-6 la API v1 tiene una URL: el failover y la idempotencia de reintento son res
 - Bloques 0, 1, 2, 3 y 4: cerrados.
 - **Bloque 5: cerrado (23 dic).** Ver `docs/RESUMEN_BLOQUE_5.md`, `docs/FICHA_BLOQUE_5.md`, `docs/API_REMOTA.md`, `docs/EXPERIMENTOS_BLOQUE_5.md` y `docs/DECISIONES.md`.
 - **Bloque 6: cerrado (26 dic).** Ver `docs/RESUMEN_BLOQUE_6.md`, `docs/FICHA_BLOQUE_6.md`, `docs/EXPERIMENTOS_BLOQUE_6.md`.
-- Bloque 7: pendiente. Prompt en `docs/PROMPT_BLOQUE_7.md`.
+- **Bloque 7: cerrado (27 dic).** Ver `docs/INFORME.md`, `docs/RESUMEN_BLOQUE_7.md`, `docs/FICHA_DEFENSA.md`, `docs/COMPARACION.md`, `docs/IA_USO.md`. Pendiente del autor: completar `IA_USO.md` y registrar la entrega.
+- Preparación de la defensa: `docs/PROMPT_DEFENSA.md`.

@@ -48,7 +48,7 @@ El lote no muestra que el nativo sea más rápido: tiene un slot más y limita B
 - Ofrece tareas y actores generales, recursos lógicos y dashboard. STORM no los reconstruye porque este problema no los necesita.
 - Mucho menos código propio y menos que operar.
 
-**Coste del nativo:** 3× de espacio por blob, toda escritura exige quórum, el failover entre `api` pasa al cliente y la depuración se hace sobre logs JSON, sin dashboard. Un hueco conocido: el agente no registra el código con el que da un job por fallido.
+**Coste del nativo:** 3× de espacio por blob, toda escritura exige quórum, el failover entre `api` pasa al cliente y la depuración se hace sobre logs JSON, sin dashboard.
 
 ## 5. Complejidad
 

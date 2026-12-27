@@ -51,7 +51,7 @@ Cinco nodos con `meta` (Raft, 5 réplicas), `store` (RF = 3), `worker` y `api`. 
 
 ## 5. Puntos débiles (decirlos antes de que los encuentren)
 
-Un runner que sale con error no se reintenta; la liberación del hueco en el scheduler solo tiene test unitario; `dataset_unavailable` terminal con una sola réplica viva; redundancia de `meta` que no vuelve sola; sin verificación periódica de blobs; estadísticas no replicadas; un job `FAILED` sin explicar en una serie defectuosa; el agente no registra el código de fallo.
+Un runner que sale con error no se reintenta; la liberación del hueco en el scheduler solo tiene test unitario; `dataset_unavailable` terminal con una sola réplica viva; redundancia de `meta` que no vuelve sola; sin verificación periódica de blobs; estadísticas no replicadas; un job `FAILED` sin explicar en una serie defectuosa.
 
 ## 6. Operar en vivo
 

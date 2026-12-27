@@ -2,7 +2,7 @@
 
 **Proyecto P01.** Plataforma distribuida de entrenamiento y serving de ML.
 STORM: *Scalable Training, Orchestration, Replication and Machine Learning Model Deployment*.
-**Estado:** borrador (27 dic 2026). Rama `native-go-runtime`.
+**Fecha:** 27 dic 2026. Ramas `main` y `native-go-runtime`; la versión con Ray está en `ray-prototype`.
 
 ## 0. Cómo leer este informe
 
@@ -463,7 +463,7 @@ La partición no es parte del requisito de dos fallos, pero se diseñó y midió
 
 ## 6. Qué no se probó y qué predicciones fallaron
 
-**No medido:** nodo lento (F3 con retraso), pérdida parcial de paquetes (F4), respuesta perdida y duplicados a nivel de red (F8 y F9), arranque en frío de un `api` antes de acabar la precarga, el reparador bajo sobrecarga o con un `pull` colgado, partición unidireccional o por proceso, tres fallos (salvo comprobaciones de seguridad), `max_attempts` agotado y retiro de workers en el clúster.
+**No medido:** nodo lento (F3 con retraso), pérdida parcial de paquetes (F4), respuesta perdida y duplicados a nivel de red (F8 y F9), arranque en frío de un `api` antes de acabar la precarga, el reparador bajo sobrecarga o con un `pull` colgado, partición unidireccional o por proceso, dos runners muertos a la vez, tres fallos (salvo comprobaciones de seguridad), `max_attempts` agotado y retiro de workers en el clúster.
 
 **Predicciones falladas más relevantes:**
 
@@ -481,7 +481,7 @@ La partición no es parte del requisito de dos fallos, pero se diseñó y midió
 - que agotara los intentos (van 2 de 3);
 - que el agente informara como fallo una muerte que él provocó: `execute` y `report` (`internal/worker/agent.go`) no envían nada si el contexto está cancelado, que es lo que ocurre al autoexpirarse o ante un `revoke` [Diseño, leído en el código].
 
-La explicación candidata es `dataset_unavailable` con los nodos incomunicados (§5.5) [Suposición]. Los registros guardados no contienen el `error_code`, y el agente no registra en su log el código con el que da un job por fallido. Esa serie no es evidencia de partición limpia, pero el caso queda abierto.
+La explicación candidata es `dataset_unavailable` con los nodos incomunicados (§5.5) [Suposición]. Los registros guardados no contienen el `error_code`: el agente de entonces no lo escribía en su log (desde el 27 dic sí, evento `job_fail`). Esa serie no es evidencia de partición limpia, pero el caso queda abierto.
 
 ## 7. Seguridad
 

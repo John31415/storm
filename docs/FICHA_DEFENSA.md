@@ -33,6 +33,7 @@ Cinco nodos con `meta` (Raft, 5 réplicas), `store` (RF = 3), `worker` y `api`. 
 | 2 `store` | Se lee de la tercera copia; reparación en 6,5–8,5 s |
 | `api` | El cliente conmuta; faltan sus estadísticas |
 | Nodo congelado | El agente se autoexpira y se re-registra |
+| Nodo con 300 ms de retraso o 20 % de pérdida | Elecciones repetidas (11 a 14 en menos de 1 min); el cliente no ve fallos y los jobs terminan |
 | Partición | La mayoría opera; la minoría `503` |
 | Tras reparar | Convergencia ≈ 1 s; puede haber una elección extra |
 
@@ -46,12 +47,12 @@ Cinco nodos con `meta` (Raft, 5 réplicas), `store` (RF = 3), `worker` y `api`. 
 - **¿Qué significa `503 no_quorum` en una escritura?** Resultado desconocido: pudo aplicarse.
 - **¿Puede el `api` servir un modelo viejo?** Sí: hasta 1 s con `meta` sano y 30 s sin él. Nunca uno que no haya sido activo.
 - **¿Dónde está el punto único de fallo?** En el cliente, si solo conoce un `api`. Y en el host: todo corre en una máquina.
-- **¿Por qué no Pre-Vote ni snapshots?** Se fijó un criterio antes de medir (hueco > 1,2 s; convergencia > 5 s) y no se cumplió.
+- **¿Por qué no Pre-Vote ni snapshots?** Se fijó un criterio antes de medir (hueco > 1,2 s; convergencia > 5 s) y no se cumplió. Pero `f3` y `f4` mostraron después que un solo nodo lento provoca elecciones continuas: hoy Pre-Vote es la primera mejora que haría.
 - **¿Qué es más lento que con Ray?** Detectar un fallo de tarea: 0,16 s frente a unos 6 a 7 s.
 
 ## 5. Puntos débiles (decirlos antes de que los encuentren)
 
-Un runner que sale con error no se reintenta; la liberación del hueco en el scheduler solo tiene test unitario; `dataset_unavailable` terminal con una sola réplica viva; redundancia de `meta` que no vuelve sola; sin verificación periódica de blobs; estadísticas no replicadas; un job `FAILED` sin explicar en una serie defectuosa.
+Un runner que sale con error no se reintenta; un nodo lento provoca elecciones repetidas; `dataset_unavailable` terminal con una sola réplica viva; redundancia de `meta` que no vuelve sola; sin verificación periódica de blobs; estadísticas no replicadas; un job `FAILED` sin explicar en una serie defectuosa.
 
 ## 6. Operar en vivo
 

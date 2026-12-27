@@ -153,4 +153,5 @@ Evidencia: `docs/EXPERIMENTOS_BLOQUE_6.md`; diseño: `docs/PARTICION.md`.
 | Requisito | Alternativas | Diseño elegido | Razón y compromiso | Estado |
 |---|---|---|---|---|
 | Muerte externa del runner | `FAILED` sin reintento, `fail` reintentable, abandonar el intento | El agente abandona el intento y vence su lease | No cambia el protocolo. Coste: unos 7 s hasta reasignar; una causa repetida agota los 3 intentos | hecho; medido con un runner |
-| Hueco de un intento perdido | Retenerlo hasta `revoke`, liberarlo | Liberarlo al reasignar | Retenerlo bloqueaba los jobs si todos los workers perdían su intento | hecho; solo test unitario |
+| Hueco de un intento perdido | Retenerlo hasta `revoke`, liberarlo | Liberarlo al reasignar | Retenerlo bloqueaba los jobs si todos los workers perdían su intento | hecho; medido con cinco runners |
+| Pre-Vote, revisado con `f3` y `f4` | Implementarlo ahora, declarar el límite | Declarar el límite | Un nodo lento causa 11 a 14 cambios de líder en menos de 1 min sin fallos visibles; tocar Raft a días de la entrega arriesga la safety | límite abierto |

@@ -381,23 +381,26 @@ M = `meta`, S = `store`, W = `worker`, A = `api`. Las campañas se identifican p
 |---|---|---|
 | M + M | Quórum 3/5; si cae el líder, elección | [Medido] B2 (5 pruebas de procesos, 5 con el líder en un nodo y `meta` en otro, sin pérdidas ni duplicados); B5 D1: 0 fallos, 839 ms máx. |
 | S + S | Queda ≥ 1 copia; reparación a 3 | [Medido] B4 R2; B5 D2: 0 fallos, reparado en 11,2 s. [Test] `TestRepairerRestoresRFAfterTwoStoresFail` |
-| W + W | Leases vencen y se reasigna; 3 intentos bastan | [Diseño] y pruebas unitarias. **No medido en el clúster** |
-| A + A | El cliente prueba el tercero | [Diseño]; incluido en los pares de nodos. **Sin medida del par aislado** |
+| W + W | Leases vencen y se reasigna a otros workers | [Medido] 27 dic (`experiments/fase3/`, n = 1): dos jobs, `attempt 2` a los 7,2 s, un modelo cada uno (dos ejecuciones) |
+| A + A | El cliente prueba el tercero | [Medido] 27 dic (`experiments/fase3/`, n = 1): 0 lecturas fallidas, los jobs no cambian |
 | M + W | Elección, gracia, lease, `attempt 2` | [Medido] B3 P7: 7,81–8,02 s, 1 modelo |
-| M + S | Elección y reparación por el líder nuevo | [Diseño]; incluido en B4 R3 (dos nodos, con el líder entre ellos: 7,94–8,52 s, lecturas 100 %). **Sin medida del par aislado** |
+| M + S | Elección y reparación por el líder nuevo | [Medido] 27 dic (`experiments/fase3/`, n = 1): líder y un `store` de otro nodo, 0 lecturas fallidas, job en `attempt 1` |
 | M + A | El cliente conmuta y espera la elección | [Medido] B5 D4: 0 fallos, 650,8 ms máx. |
-| S + W, S + A, W + A | Recursos independientes: cada uno sigue su fila | [Diseño]. **Sin medida del par aislado** |
+| S + W | `attempt 2`; se escribe en 3 de los 4 `store` | [Medido] 27 dic (`experiments/fase3/`, n = 1): 7,0 s |
+| S + A | El job no cambia; el cliente conmuta | [Medido] 27 dic (`experiments/fase3/`, n = 1) |
+| W + A | `attempt 2`; el cliente conmuta | [Medido] 27 dic (`experiments/fase3/`, n = 1): 7,5 s |
 | Nodo + nodo | Unión de todo lo anterior | [Medido] B2 (nodos), B4, B5 D3 (`docker kill` n4 y n5): 0 fallos, ciclo completo |
 | Nodo + proceso | Ídem | [Medido] B2 (mixto), B4 R4 |
-| Runner muerto (solo) | Vence el lease del intento y va a otro worker | [Medido] 27 dic: `attempt 2` a los 6,3 s, `SUCCEEDED`, 1 modelo (n = 1; registro en `experiments/fase2/workers/`). Una ejecución anterior reasignó a los 6,7 s y acabó en `training_error` por usar un fichero sin la columna objetivo. **Dos runners a la vez: sin medir** |
+| Runner muerto (solo) | Vence el lease del intento y va a otro worker | [Medido] 27 dic: `attempt 2` a los 6,3 s, un modelo (`experiments/fase2/workers/`). Una ejecución anterior acabó en `training_error` por usar un fichero sin la columna objetivo |
+| Dos runners, o los cinco | Cada intento perdido libera su hueco y se reasigna | [Medido] 27 dic (`experiments/fase3/`, n = 1): dos en 7,0 s; cinco en 6,8–7,7 s, todos `SUCCEEDED` |
 
-"0 fallos" se refiere a operaciones del cliente del arnés, que conmuta entre `api`.
+"0 fallos" se refiere a operaciones del cliente del arnés, que conmuta entre `api`. En la campaña del 27 de diciembre son las lecturas de jobs; además, en cada escenario quedaron 3 réplicas en `store` vivos, la inferencia respondió `200` y se pudo registrar un dataset nuevo.
 
 ### 5.3 Par representativo: el nodo del líder de `meta` y el nodo que entrena
 
 Es el caso más exigente: caen a la vez 8 procesos, entre ellos quien decide y quien trabaja. Sea **L** el nodo del líder, **W** el que ejecuta el job `J` (`RUNNING`, `attempt 1`) y `n'` un nodo vivo.
 
-**Evidencia de esta traza:** cada mecanismo está medido (P7 con procesos, R3 con dos nodos y reparación, D3 con dos nodos y ciclo completo), pero **esta combinación exacta, dos nodos completos con un job en vuelo y la traza siguiente, no se ha medido como un solo experimento.**
+**Evidencia de esta traza:** [Medido] el 27 de diciembre (n = 1). Cayeron los nodos `n1` (líder, con un job) y `n2` (con otro job). Los dos jobs pasaron a `n3` y `n4` en `attempt 2` a los 8,9 s y acabaron `SUCCEEDED` con un modelo cada uno; ninguna lectura falló, dataset y modelos quedaron en `n3`, `n4` y `n5`, la inferencia respondió `200` y se registró un dataset nuevo. Los instantes intermedios de la tabla vienen de B2, B3 y B4.
 
 ```mermaid
 sequenceDiagram
@@ -436,7 +439,7 @@ sequenceDiagram
 
 **Si W no estaba muerto** (solo aislado o congelado): se autoexpira a los 5 s y mata el runner; si aun así envía el `commit` del intento 1, recibe `409 stale_attempt` y su artefacto queda huérfano hasta que el reconciliador lo borra.
 
-**Al volver L y W:** `meta` repite su WAL, entra como seguidor y recibe lo que le falta; el worker se registra con `incarnation+1`; el `store` conserva sus ficheros, que pasan a ser excedentes si ya se repararon; el `api` vuelve a responder y sus estadísticas reaparecen. Sin Pre-Vote, un nodo que vuelve puede forzar una elección extra (< 1,2 s).
+**Al volver L y W:** `meta` repite su WAL, entra como seguidor y recibe lo que le falta; el worker se registra con `incarnation+1`; el `store` conserva sus ficheros, que pasan a ser excedentes si ya se repararon; el `api` vuelve a responder y sus estadísticas reaparecen. Sin Pre-Vote, un nodo que vuelve puede forzar una elección extra (< 1,2 s). Un nodo que sigue lento puede forzar muchas (§5.5, punto 9).
 
 **Cómo comprobarlo:** enviar `J` con clave; anotar líder y `worker`; `docker kill` de ambos; consultar desde otro nodo hasta `SUCCEEDED`. Debe cumplirse: 0 operaciones fallidas con un cliente que conmuta, exactamente un modelo para `J`, `attempt` = 2, los blobs registrados en 3 nodos vivos e inferencia correcta con el modelo nuevo.
 
@@ -458,12 +461,13 @@ La partición no es parte del requisito de dos fallos, pero se diseñó y midió
 6. **Datos de origen:** registrar un dataset **nuevo** necesita el fichero en el `/seed/datasets` del nodo que atiende. En el despliegue es el mismo directorio del host montado en los 5. Una vez registrado, está replicado.
 7. **Un solo host:** la independencia de fallos es la de los contenedores.
 8. **Descarga del dataset con una sola réplica viva.** El worker prueba cada réplica una vez. Si dos de las tres cayeron, un error transitorio al leer la tercera deja el job `FAILED` (`dataset_unavailable`) sin reintento [Diseño, sin medir].
+9. **Un nodo lento o con pérdida desestabiliza el liderazgo.** Con 300 ms de retraso en el tráfico saliente de un nodo (`f3`) hubo 14 cambios de líder en unos 52 s (mandato 3 → 72); con 20 % de pérdida (`f4`), 11 en 57 s [Medido, n = 1 cada uno]. Ninguna lectura falló, ningún lease venció y los jobs terminaron, pero cada cambio es una ventana sin líder en la que las escrituras esperan. Explicación probable [Suposición]: el plazo de RPC de 300 ms no alcanza para ese nodo, que deja de recibir latidos a tiempo y, sin Pre-Vote, sube el mandato y depone al líder. Se deja sin corregir: cambiar el núcleo de Raft a días de la entrega arriesga la safety.
 
 ---
 
 ## 6. Qué no se probó y qué predicciones fallaron
 
-**No medido:** nodo lento (F3 con retraso), pérdida parcial de paquetes (F4), respuesta perdida y duplicados a nivel de red (F8 y F9), arranque en frío de un `api` antes de acabar la precarga, el reparador bajo sobrecarga o con un `pull` colgado, partición unidireccional o por proceso, dos runners muertos a la vez, tres fallos (salvo comprobaciones de seguridad), `max_attempts` agotado y retiro de workers en el clúster.
+**No medido:** respuesta perdida y duplicados a nivel de red (F8 y F9), nodo lento por CPU, retraso o pérdida en el tráfico entrante o en varios nodos, duración de los huecos sin líder bajo `f3` y `f4`, arranque en frío de un `api` antes de acabar la precarga, el reparador bajo sobrecarga o con un `pull` colgado, partición unidireccional o por proceso, tres fallos (salvo comprobaciones de seguridad), `max_attempts` agotado y retiro de workers en el clúster.
 
 **Predicciones falladas más relevantes:**
 
@@ -473,7 +477,8 @@ La partición no es parte del requisito de dos fallos, pero se diseñó y midió
 | B5 P3.2 | `deploy` rápido | 6,4–7,7 s en frío | Precarga: 78,5 ms |
 | B5 P7.2 | Inferencia sin esperar a `meta` | Cada petición esperaba 5 s | Modo degradado |
 | B6 S2 | (predecía el defecto) | p95 36 s sin quórum | Límite de 16 peticiones en espera |
-| 27 dic, revisión | El intento perdido podía reasignarse siempre | Con todos los workers afectados no quedaba hueco y los jobs no avanzaban | El intento perdido libera su hueco. **Solo test unitario** (`TestPlanTickReassignsWhenEveryWorkerLostItsAttempt`) |
+| 27 dic, revisión | El intento perdido podía reasignarse siempre | Con todos los workers afectados no quedaba hueco y los jobs no avanzaban | El intento perdido libera su hueco (`TestPlanTickReassignsWhenEveryWorkerLostItsAttempt`; en el clúster, cinco runners a la vez) |
+| 27 dic, `f3` y `f4` | El job termina y el cliente no ve fallos | Se cumplió, pero con 14 y 11 cambios de líder, que ninguna predicción miraba | Límite declarado (§5.5, punto 9) |
 | B6 C7.2 | La mayoría no cambia de líder | Un nodo con conectividad parcial lo depuso | Coste aceptado de no tener Pre-Vote |
 
 **Sin explicar:** en una serie de partición con el instrumento defectuoso (`n1-20261226T113428`, el script movía los cinco nodos) un job terminó `FAILED` en `attempt = 2`, sin modelo. Se descarta:

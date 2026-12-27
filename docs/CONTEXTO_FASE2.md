@@ -172,5 +172,5 @@ B5-6 la API v1 tiene una URL: el failover y la idempotencia de reintento son res
 - Bloques 0, 1, 2, 3 y 4: cerrados.
 - **Bloque 5: cerrado (23 dic).** Ver `docs/RESUMEN_BLOQUE_5.md`, `docs/FICHA_BLOQUE_5.md`, `docs/API_REMOTA.md`, `docs/EXPERIMENTOS_BLOQUE_5.md` y `docs/DECISIONES.md`.
 - **Bloque 6: cerrado (26 dic).** Ver `docs/RESUMEN_BLOQUE_6.md`, `docs/FICHA_BLOQUE_6.md`, `docs/EXPERIMENTOS_BLOQUE_6.md`.
-- **Bloque 7: cerrado (27 dic).** Ver `docs/INFORME.md`, `docs/RESUMEN_BLOQUE_7.md`, `docs/FICHA_DEFENSA.md`, `docs/COMPARACION.md`, `docs/IA_USO.md`. Pendiente del autor: completar `IA_USO.md` y registrar la entrega.
+- **Bloque 7: cerrado (27 dic).** Ver `docs/INFORME.md`, `docs/RESUMEN_BLOQUE_7.md`, `docs/FICHA_DEFENSA.md`, `docs/COMPARACION.md`, `docs/IA_USO.md`. Campaña del 27 dic en `docs/EXPERIMENTOS_BLOQUE_7.md`; límite nuevo: un nodo lento provoca elecciones repetidas. Pendiente del autor: registrar la entrega.
 - Preparación de la defensa: `docs/PROMPT_DEFENSA.md`.

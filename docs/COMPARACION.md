@@ -55,5 +55,7 @@ El lote no muestra que el nativo sea más rápido: tiene un slot más y limita B
 | | Ray (Fase 1) | Nativo |
 |---|---|---|
 | Líneas de Go de producción (sin arnés de simulación) | 0 | ≈ 8.300, de ellas `meta` ≈ 3.000 y Raft ≈ 1.700 |
-| Líneas de Python en `src` | PENDIENTE | ≈ 4.800, con ML y código que solo usan los tests |
+| Líneas de Python en `src` | ≈ 3.000 (commit `ad0935a`) | ≈ 4.800, con ML y código que solo usan los tests |
 | Tests | 284 | 497 de Python, más los de Go |
+
+Las líneas de Python se contaron igual en las dos versiones (todos los `.py` de `src`, con comentarios y líneas en blanco). Retirar Ray costó unas 1.800 líneas más de Python y unas 8.300 de Go.

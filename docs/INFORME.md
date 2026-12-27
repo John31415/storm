@@ -39,7 +39,7 @@ El contrato público (v1) se congeló en la Fase 1 y no cambió de rutas ni de s
 
 Algoritmos (lista cerrada): `linear_regression`, `tfidf_logreg`, `kmeans`, `mlp`. Errores: `{"error": "<código>", "detail": "<texto>"}`. El código es contrato y el texto no.
 
-**Extensiones aditivas** respecto a la Fase 1: tiempos reales de inicio y fin, campo `worker`, códigos de error normalizados, cabecera opcional `Idempotency-Key` en `POST /jobs`, códigos `cluster_unavailable`, `dataset_upload_failed` e `idempotency_key_conflict`, y cabecera de respuesta `X-Storm-Stats-Missing`.
+**Extensiones aditivas** respecto a la Fase 1: tiempos reales de inicio y fin; campos `worker`, `attempt` (número de intento, `0` si nunca se asignó) y `error_code` en el job; códigos de error normalizados; cabecera opcional `Idempotency-Key` en `POST /jobs`, códigos `cluster_unavailable`, `dataset_upload_failed` e `idempotency_key_conflict`, y cabecera de respuesta `X-Storm-Stats-Missing`.
 
 ### 1.3 Modelo de fallos
 
@@ -274,7 +274,7 @@ No se reconstruyen scheduling general, gestión de objetos, autoscaling ni ejecu
 | **Responsabilidad** | Entrenar. No conoce `meta` ni `store` |
 | **Protocolo** | Un JSON por stdin, **una línea** JSON por stdout, logs por stderr |
 | **Por qué un proceso aparte** | El ML se conserva en Python, y el agente puede matarlo cuando pierde el lease |
-| **Fallo** | Excepción: `training_error`. Salida inválida o muerte: `runner_crashed`. Ambos terminales (§5.5) |
+| **Fallo** | Excepción: `training_error`. Salida inválida o muerte: el agente envía `fail runner_crashed` (`internal/worker/agent.go`). Ambos terminales (§5.5) |
 | **Límite** | `Pdeathsig` solo alcanza al hijo directo. Solo Linux |
 
 ### 3.9 `nodeinit`
@@ -332,7 +332,7 @@ sequenceDiagram
 | 2 | 3 × `PUT` del blob | El cliente de réplicas elige los `store`; si uno falla, prueba otro | 3 ficheros durables |
 | 3 | `POST /v1/datasets` | `meta` exige ≥ 3 réplicas distintas y nombre libre | Entrada de log: dataset |
 | 4 | `POST /jobs` | El `api` valida algoritmo y parámetros; `meta` no los conoce | — |
-| 5 | `POST /v1/jobs` | `meta` comprueba dataset, id y tope de cola | Job `PENDING`, `attempt 0` |
+| 5 | `POST /v1/jobs` (`target` viaja dentro de `params`) | `meta` comprueba dataset, id y tope de cola | Job `PENDING`, `attempt 0` |
 | 6 | `assign` (interno) | Menos carga, empate por `node_id`; compare-and-set sobre `from_attempt` | `attempt 1`, `worker`; sigue `PENDING` |
 | 7 | `claim` | Entrega lo ya asignado; el agente deduplica por `(job, attempt)` | — |
 | 8 | `started` | Fencing de `attempt` e `incarnation` | `RUNNING`, `started_at` real |

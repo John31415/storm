@@ -246,3 +246,6 @@ bloque*_codigo.txt
 
 # paquetes de transporte entre chats
 bloque*.tar.gz
+
+# Material de trabajo privado (no se publica)
+_privado/

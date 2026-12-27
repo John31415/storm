@@ -2,80 +2,117 @@
 
 **S**calable **T**raining, **O**rchestration, **R**eplication and **M**achine Learning Model Deployment.
 
-Plataforma distribuida para entrenar y servir modelos de aprendizaje automático.
+Plataforma distribuida para entrenar y servir modelos de aprendizaje automático. Cinco nodos, sin Ray: la coordinación está escrita en Go con la biblioteca estándar; el ML y la API, en Python. La versión con Ray (Fase 1) está en la rama `ray-prototype`.
 
-**Estado**: Fase 2 en curso (rediseño nativo en Go, rama native-go-runtime). La Fase 1, con Ray, se conserva en la rama ray-prototype.
+La arquitectura, las garantías y sus límites están en [`docs/INFORME.md`](docs/INFORME.md).
 
 ## Qué hace
 
-- Registra datasets, envía trabajos de entrenamiento y los ejecuta de forma concurrente en varios workers.
-- Guarda cada modelo entrenado como artefacto versionado; un puntero marca la versión activa.
-- Sirve inferencia sobre el modelo activo y expone estadísticas (total, errores, latencia media y p95).
-- Expone el estado de los trabajos y de los workers.
+- Registra datasets y ejecuta trabajos de entrenamiento concurrentes (`linear_regression`, `tfidf_logreg`, `kmeans`, `mlp`).
+- Versiona cada modelo, con un solo modelo activo por nombre, y sirve inferencia sobre él.
+- Expone el estado de trabajos y workers y las estadísticas de inferencia.
 
-Algoritmos: `linear_regression`, `tfidf_logreg`, `kmeans` y `mlp`.
+Interfaz web: [STORM UI](https://github.com/John31415/storm-ui).
 
-## Interfaz web
+## Requisitos
 
-[STORM UI](https://github.com/John31415/storm-ui) — Interfaz web para interactuar con la plataforma STORM.
+| Herramienta | Versión usada | Para qué |
+|---|---|---|
+| Docker | 29.10.0 | Clúster (con `docker run`, sin `docker compose`) |
+| Go | 1.27.4 | Pruebas |
+| uv | 0.13.9 | Pruebas de Python |
+| `python3`, `curl`, `unzip` | — | Scripts |
 
-## Arranque rápido
-
-Requisitos: Docker y los datasets del profesor en `datasets/` (no se versionan).
+## 1. Pruebas (sin Docker)
 
 ```bash
-bash scripts/build_image.sh      # solo la primera vez; con red lenta puede tardar
-bash scripts/cluster_up.sh       # 5 nodos con meta, store, worker y api
-curl http://127.0.0.1:8001/healthz
-bash scripts/cluster_down.sh     # elimina contenedores; conserva volúmenes
+bash scripts/test_public.sh
 ```
 
-Los pasos manuales, la operación diaria y los problemas conocidos están en `docs/GUIA_DOCKER_FASE_1.md`.
+Compila y prueba Go y ejecuta las pruebas de Python. Qué cubre cada una: [`docs/PRUEBAS.md`](docs/PRUEBAS.md). Con detector de carreras: `go test -race ./...`.
 
-## API
+## 2. Datasets
+
+No se versionan. Van en `datasets/` (ver [`docs/DATASETS.md`](docs/DATASETS.md)):
+
+```bash
+bash scripts/download_datasets.sh
+```
+
+## 3. Clúster
+
+```bash
+bash scripts/build_image.sh     # repetir tras tocar Go o Python: el código va dentro de la imagen
+bash scripts/cluster_fresh.sh   # BORRA el estado y levanta 5 nodos; espera 5 workers
+python3 scripts/smoke_api.py    # recorre el contrato de extremo a extremo (PASS/FAIL)
+bash scripts/cluster_down.sh    # conserva los volúmenes; --volumes los borra
+```
+
+`cluster_up.sh` levanta el clúster conservando el estado. La primera vez crea `.env` con tokens aleatorios (no se versiona).
+
+| Nodo | API | `meta` (diagnóstico) |
+|---|---|---|
+| n1 … n5 | `localhost:8001` … `8005` | `localhost:9001` … `9005` |
+
+`store` y `worker` no se publican.
+
+## 4. Uso de la API
+
+La API v1 es la misma en los cinco nodos. **Ante un fallo, el cliente debe probar otro nodo.**
+
+```bash
+curl -s localhost:8001/datasets -H 'Content-Type: application/json' \
+  -d '{"name":"auto-mpg","path":"auto-mpg/auto-mpg.csv"}'
+
+curl -s localhost:8001/jobs -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-1' \
+  -d '{"dataset_id":"<id>","algorithm":"linear_regression","target":"mpg"}'
+
+curl -s localhost:8002/jobs
+```
 
 | Método | Ruta | Descripción |
 |---|---|---|
 | POST, GET | `/datasets`, `/datasets/{id}` | Registrar y consultar datasets |
-| POST, GET | `/jobs`, `/jobs/{id}` | Enviar y consultar trabajos de entrenamiento |
-| GET | `/workers` | Workers conocidos |
+| POST, GET | `/jobs`, `/jobs/{id}` | Enviar y consultar trabajos |
+| GET | `/workers` | Workers |
 | GET | `/models`, `/models/{id}` | Modelos y versiones |
-| POST | `/models/{id}/deploy` | Activar una versión (también sirve de rollback) |
+| POST | `/models/{id}/deploy` | Activar una versión (también rollback) |
 | POST | `/inference/{model_id}` | Inferencia sobre el modelo activo |
-| GET | `/inference/stats` | Estadísticas de inferencia |
+| GET | `/inference/stats` | Estadísticas |
 
-El contrato exportado está en `docs/openapi-fase1.json`.
+## 5. Fallos
 
-## Tests
+Dos nodos caídos a la vez, y su vuelta:
 
 ```bash
-uv run pytest tests/unit -q
-go test -race ./...
+docker kill storm-n4-1 storm-n5-1
+docker start storm-n4-1 storm-n5-1
 ```
 
-## Documentación
+Partición 4 | 1 (el primer grupo es el que se aísla) y reparación:
 
-| Documento | Contenido |
-|---|---|
-| `docs/FASE1.md` | Entregable de la Fase 1: arquitectura, contrato, mapa de dependencias de Ray y experimentos |
-| `docs/ARQUITECTURA_FASE_1.md` | Capas, decisiones y deudas conocidas |
-| `docs/GUIA_DOCKER_FASE_1.md` | Montaje y operación del clúster Docker |
-| `experiments/fase1/` | Scripts y evidencia de los experimentos |
+```bash
+bash scripts/faults/f6_partition.sh "n5" "n1,n2,n3,n4"
+bash scripts/faults/f7_heal.sh
+```
+
+El resto de inyectores está en `scripts/faults/`. Las campañas, con sus predicciones y resultados, en `scripts/experiments/`, `scripts/run_campaign_b*.sh`, `docs/EXPERIMENTOS_BLOQUE_*.md` y `experiments/`.
 
 ## Estructura
 
 ```
-src/storm/
-  api/              FastAPI, esquemas y errores
-  application/      servicios e interfaces
-  domain/           entidades
-  infrastructure/   ejecución (Ray), almacenamiento (SQLite, filesystem)
-  ml/               algoritmos de entrenamiento
-  serving/          carga de modelos para inferencia
-tests/              unit, integration, e2e
-scripts/            arranque y parada del clúster
+cmd/            meta, store, worker, nodeinit, blobctl
+internal/       raft, meta, store, worker, blobclient y utilidades
+src/storm/      api, application, domain, infrastructure, ml, serving, worker
+tests/          pruebas de Python (las de Go van junto al código)
+scripts/        clúster, fallos y experimentos
+docs/           informe, diseño, protocolo y registros experimentales
 ```
+
+## Uso de IA
+
+Declaración en [`docs/IA_USO.md`](docs/IA_USO.md).
 
 ## Nota sobre marcas
 
-Ray y el resto de sistemas citados en la documentación se mencionan con fines descriptivos. STORM no tiene afiliación con ellos.
+Ray y el resto de sistemas citados se mencionan con fines descriptivos. STORM no tiene afiliación con ellos.

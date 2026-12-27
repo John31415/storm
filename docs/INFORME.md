@@ -279,7 +279,7 @@ No se reconstruyen scheduling general, gestión de objetos, autoscaling ni ejecu
 
 ### 3.9 `nodeinit`
 
-PID 1 del contenedor. Arranca los cuatro procesos, cada uno en su grupo. **No los reinicia**, para que un `kill` sea un fallo real; se reviven a mano. Si muere, muere el nodo entero.
+Supervisor del contenedor (hijo del init de Docker, `--init`). Arranca los cuatro procesos, cada uno en su grupo. **No los reinicia**, para que un `kill` sea un fallo real; se reviven a mano. Si muere, muere el nodo entero.
 
 ---
 

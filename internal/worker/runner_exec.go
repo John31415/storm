@@ -64,6 +64,10 @@ func (r ExecRunner) Run(ctx context.Context, in RunnerInput) (RunnerOutput, erro
 		if ctx.Err() != nil {
 			return RunnerOutput{}, ctx.Err()
 		}
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == -1 { // -1: terminado por una señal
+			return RunnerOutput{}, fmt.Errorf("%w: %v", ErrRunnerKilled, err)
+		}
 		if err != nil {
 			return RunnerOutput{}, fmt.Errorf("el runner terminó mal: %w", err)
 		}

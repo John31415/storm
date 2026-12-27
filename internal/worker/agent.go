@@ -136,6 +136,8 @@ type run struct {
 }
 
 type Agent struct {
+	dropped map[Ref]bool // intentos cuyo runner murió por una señal ajena (bajo mu)
+
 	cfg Config
 	d   Deps
 
@@ -356,6 +358,9 @@ func (a *Agent) start(parent context.Context, inc uint64, as Assignment) {
 	if !a.registered || a.inc != inc || len(a.runs) >= a.cfg.Slots {
 		return
 	}
+	if a.dropped[as.Ref] {
+		return // claim lo reentrega hasta que meta lo reasigne
+	}
 	if _, dup := a.runs[as.Ref]; dup {
 		return
 	}
@@ -389,6 +394,7 @@ func (a *Agent) execute(ctx context.Context, r *run, as Assignment) {
 	}
 	rel, err := a.d.Datasets.Materialize(ctx, as.Dataset)
 	if err != nil {
+		log.Warn("job_fail", "event", "job_fail", "error_code", "dataset_unavailable", "error", err.Error())
 		a.report(ctx, r, func() error {
 			return a.d.Meta.Fail(ctx, ref, node, inc, clk.Now(), "dataset_unavailable", err.Error())
 		})
@@ -400,7 +406,12 @@ func (a *Agent) execute(ctx context.Context, r *run, as Assignment) {
 	if ctx.Err() != nil {
 		return // lease perdido o revoke: nada que reportar (W10)
 	}
+	if errors.Is(err, ErrRunnerKilled) {
+		a.dropAttempt(r, err) // sin fail: el lease del intento vence y meta reasigna
+		return
+	}
 	if err != nil {
+		log.Warn("job_fail", "event", "job_fail", "error_code", "runner_crashed", "error", err.Error())
 		a.report(ctx, r, func() error {
 			return a.d.Meta.Fail(ctx, ref, node, inc, clk.Now(), "runner_crashed", err.Error())
 		})
@@ -411,6 +422,7 @@ func (a *Agent) execute(ctx context.Context, r *run, as Assignment) {
 		if code == "" {
 			code = "training_error"
 		}
+		log.Warn("job_fail", "event", "job_fail", "error_code", code, "error", out.Error)
 		a.report(ctx, r, func() error { return a.d.Meta.Fail(ctx, ref, node, inc, clk.Now(), code, out.Error) })
 		return
 	}
@@ -420,6 +432,7 @@ func (a *Agent) execute(ctx context.Context, r *run, as Assignment) {
 		return
 	}
 	if err != nil {
+		log.Warn("job_fail", "event", "job_fail", "error_code", "artifact_upload_failed", "error", err.Error())
 		a.report(ctx, r, func() error {
 			return a.d.Meta.Fail(ctx, ref, node, inc, clk.Now(), "artifact_upload_failed", err.Error())
 		})
@@ -480,4 +493,18 @@ func (a *Agent) Loop(ctx context.Context, every time.Duration) {
 		case <-a.d.Clock.After(every):
 		}
 	}
+}
+
+// ErrRunnerKilled: el runner murió por una señal que no envió el agente (kill externo, OOM).
+// No es un fallo del entrenamiento, así que no se informa: el intento se abandona.
+var ErrRunnerKilled = errors.New("el runner murió por una señal")
+
+func (a *Agent) dropAttempt(r *run, cause error) {
+	a.mu.Lock()
+	if a.dropped == nil {
+		a.dropped = map[Ref]bool{}
+	}
+	a.dropped[r.ref] = true
+	a.mu.Unlock()
+	a.d.Log.Warn("attempt_dropped", "event", "attempt_dropped", "job_id", r.ref.JobID, "attempt", r.ref.Attempt, "error", cause.Error())
 }

@@ -187,7 +187,7 @@ func planTick(now time.Time, cfg WorkerSettings, workers []Worker, jobs []Job,
 			needs = true
 		case now.Sub(seenJ[JobRef{JobID: j.ID, Attempt: j.Attempt}]) > cfg.Lease:
 			// El worker late pero no lista este intento: pierde el job. Se evita volver a
-			// dárselo salvo que sea el único. Su slot sigue ocupado hasta que lo revoquen.
+			// dárselo salvo que sea el único. Al reasignarlo, su hueco queda libre.
 			needs, avoid = true, *j.Worker
 		}
 		if !needs {
@@ -202,6 +202,9 @@ func planTick(now time.Time, cfg WorkerSettings, workers []Worker, jobs []Job,
 				Error: fmt.Sprintf("%s tras %d intentos", why, j.Attempt), At: now})
 			n++
 			continue
+		}
+		if avoid != "" {
+			load[avoid]-- // el intento perdido libera su hueco
 		}
 		best := pick(avoid)
 		if best == "" && avoid != "" {

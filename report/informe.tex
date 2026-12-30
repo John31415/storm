@@ -1,0 +1,1814 @@
+% Compilar con lualatex (dos veces). Generado desde docs/*.md
+\documentclass[11pt,a4paper]{article}
+% ====== COMPLETAR ======
+\newcommand{\autor}{John Mauris López Ramos}
+\newcommand{\grupo}{C-412}
+% =======================
+\usepackage{fontspec}
+\setmainfont{DejaVu Serif}[Scale=0.9]
+\setsansfont{DejaVu Sans}[Scale=0.9]
+\setmonofont{DejaVu Sans Mono}[Scale=0.82]
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{longtable,booktabs,array,calc,fvextra,tikz,etoolbox,microtype,xurl,amsmath}
+\usetikzlibrary{arrows.meta,fit}
+\usepackage[hidelinks]{hyperref}
+\tikzset{actor/.style={draw,rounded corners,fill=black!5,font=\small,inner sep=4pt},
+ vida/.style={black!35,dashed},msg/.style={-{Stealth},semithick},resp/.style={-{Stealth},semithick,dashed},
+ et/.style={font=\scriptsize,inner sep=1.5pt},nota/.style={draw=black!50,fill=yellow!15,font=\scriptsize,align=center,inner sep=3pt}}
+\RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines,breakanywhere,fontsize=\footnotesize}
+\AtBeginEnvironment{longtable}{\footnotesize}
+\renewcommand{\arraystretch}{1.25}
+\setcounter{secnumdepth}{0}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\providecommand{\tightlist}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+\emergencystretch=3em
+\begin{document}
+\begin{titlepage}
+\centering
+{\large Universidad de La Habana\par Sistemas Distribuidos\par}
+\vspace{4cm}
+{\Huge\bfseries STORM\par}
+\vspace{0.4cm}
+{\large Scalable Training, Orchestration, Replication\\and Machine Learning Model Deployment\par}
+\vspace{1.5cm}
+{\Large Informe de arquitectura\par Proyecto P01, Fase 2: rediseño sin Ray\par}
+\vfill
+{\large \autor\par Grupo \grupo\par}
+\vspace{1cm}
+\url{https://github.com/John31415/storm}\par
+\vspace{0.3cm}
+27 de diciembre de 2026
+\end{titlepage}
+\tableofcontents
+\newpage
+\section{0. Cómo leer este informe}
+
+Cada afirmación lleva, cuando importa, una de estas etiquetas:
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3389}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6611}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Etiqueta
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Significado
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{{[}Medido{]}} & Observado en el clúster Docker de 5 nodos \\
+\textbf{{[}Test{]}} & Cubierto por una prueba determinista
+(\texttt{bash scripts/\allowbreak{}test\_\allowbreak{}public.\allowbreak{}sh}) \\
+\textbf{{[}Diseño{]}} & Se sigue del diseño y del código; no hay un
+experimento que lo aísle \\
+\textbf{{[}Suposición{]}} & No verificado \\
+\end{longtable}
+}
+
+Entorno de todas las medidas: \textbf{un solo host} (12 CPU lógicas, 15
+GiB), 5 contenedores con 2 CPU y 2,5 GB, red Docker. Los contenedores no
+son dominios de fallo físicos independientes. Las muestras son pequeñas
+(n = 3 a 12 por celda): no se presenta ningún percentil como garantía.
+
+\section{1. Servicio y garantías}
+
+\subsection{1.1 Problema}
+
+Muchos experimentos de entrenamiento concurrentes, workers que aparecen
+y desaparecen, datasets y modelos que se mueven entre máquinas, un
+estado de jobs que debe sobrevivir a fallos y modelos que luego hay que
+servir. El algoritmo de aprendizaje no es la parte difícil.
+
+\subsection{1.2 Clientes y operaciones}
+
+El contrato público (v1) se congeló en la Fase 1 y no cambió de rutas ni
+de semántica.
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1871}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2044}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6084}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Cliente
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Operación
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Resultado observable
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Quien entrena & \texttt{POST /\allowbreak{}datasets},
+\texttt{GET /\allowbreak{}datasets[/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}]}
+& Dataset registrado por ruta relativa \\
+Quien entrena & \texttt{POST /\allowbreak{}jobs},
+\texttt{GET /\allowbreak{}jobs[/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}]}
+& Job \texttt{PENDING → RUNNING → SUCCEEDED |\allowbreak{} FAILED}, con
+métricas y modelo \\
+Quien sirve &
+\texttt{GET /\allowbreak{}models[/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}]},
+\texttt{POST /\allowbreak{}models/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}/\allowbreak{}deploy}
+& Versiones conservadas y \textbf{un solo modelo activo por nombre}.
+Volver a una versión anterior es otro \texttt{deploy} \\
+Quien sirve &
+\texttt{POST /\allowbreak{}inference/\allowbreak{}\{\allowbreak{}model\_\allowbreak{}id\}\allowbreak{}}
+& Predicción, solo del modelo activo \\
+Operador & \texttt{GET /\allowbreak{}workers},
+\texttt{GET /\allowbreak{}inference/\allowbreak{}stats} & Miembros vivos
+y muertos, total, errores, latencia media y p95 \\
+\end{longtable}
+}
+
+Algoritmos (lista cerrada): \texttt{linear\_\allowbreak{}regression},
+\texttt{tfidf\_\allowbreak{}logreg}, \texttt{kmeans}, \texttt{mlp}.
+Errores:
+\texttt{\{\allowbreak{}"error":\allowbreak{} "<código>",\allowbreak{} "detail":\allowbreak{} "<texto>"\}\allowbreak{}}.
+El código es contrato y el texto no.
+
+\textbf{Extensiones aditivas} respecto a la Fase 1: tiempos reales de
+inicio y fin; campos \texttt{worker}, \texttt{attempt} (número de
+intento, \texttt{0} si nunca se asignó) y
+\texttt{error\_\allowbreak{}code} en el job; códigos de error
+normalizados; cabecera opcional \texttt{Idempotency-{}Key} en
+\texttt{POST /\allowbreak{}jobs}, códigos
+\texttt{cluster\_\allowbreak{}unavailable},
+\texttt{dataset\_\allowbreak{}upload\_\allowbreak{}failed} e
+\texttt{idempotency\_\allowbreak{}key\_\allowbreak{}conflict}, y
+cabecera de respuesta \texttt{X-{}Storm-{}Stats-{}Missing}.
+
+\subsection{1.3 Modelo de fallos}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Se tolera:} dos fallos simultáneos cualesquiera, de procesos o
+  de nodos completos, partiendo del sistema sano (5 nodos arriba y cada
+  blob con 3 copias). Un fallo es una parada (\emph{crash-recovery}): el
+  disco sincronizado sobrevive.
+\item
+  \textbf{Se diseñó además} para retraso, pérdida y duplicación de
+  mensajes y para particiones.
+\item
+  \textbf{No se cubre:} fallos bizantinos, pérdida o corrupción del
+  disco de un \texttt{meta}, un tercer fallo, pérdida del host.
+\end{itemize}
+
+\subsection{1.4 Garantías de safety}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.0336}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2062}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1430}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2450}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1722}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Garantía
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Dónde se implementa
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Invariante que la sostiene
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Evidencia
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cómo se falsaría
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+G1 & Lo confirmado por \texttt{meta} no se pierde ni se duplica con ≤ 2
+réplicas caídas & Raft propio (\texttt{internal/\allowbreak{}raft}), WAL
+con \texttt{fsync} antes de responder & Toda entrada confirmada está en
+≥ 3 de 5 réplicas. Dos mayorías se intersecan & {[}Medido{]}
+``exactamente una vez'' correcto en las 30 pruebas de dos \texttt{meta}
+caídos. {[}Test{]}
+\texttt{Test\allowbreak{}Progress\allowbreak{}With\allowbreak{}Majority},
+\texttt{Test\allowbreak{}Restart\allowbreak{}Recovers\allowbreak{}With\allowbreak{}File\allowbreak{}WAL}
+& Un id confirmado ausente tras la elección \\
+G2 & La minoría de una partición no confirma escrituras & Quórum de Raft
+y CheckQuorum & Confirmar exige 3 copias persistidas & {[}Medido{]} 0
+confirmaciones de la minoría en 10/10 (seguidor o líder aislado) y en
+las series N1 y N2. {[}Test{]}
+\texttt{Test\allowbreak{}Isolated\allowbreak{}Leader\allowbreak{}Cannot\allowbreak{}Commit}
+& Un id enviado solo a la minoría presente tras el heal \\
+G3 & Un modelo reconocido tiene su artefacto, y no hay modelo sin job
+\texttt{SUCCEEDED} & Comando \texttt{commit} de \texttt{meta} & Un solo
+comando marca \texttt{SUCCEEDED}, crea el \texttt{Model} y registra el
+artefacto & {[}Test{]}
+\texttt{Test\allowbreak{}Commit\allowbreak{}Marks\allowbreak{}Job\allowbreak{}And\allowbreak{}Creates\allowbreak{}Active\allowbreak{}Model\allowbreak{}Together}
+& Modelo sin job \texttt{SUCCEEDED}, o al revés, tras matar al líder
+durante el \texttt{commit} \\
+G4 & Un artefacto reconocido tiene ≥ 3 réplicas registradas &
+\texttt{store} (publicación atómica) y validación de \texttt{commit} &
+No existe \texttt{Model} sin \texttt{min\_\allowbreak{}replicas} = 3 ids
+distintos y conocidos & {[}Medido{]} 3 registradas = 3 físicas en R0.
+{[}Diseño{]} ver límite en §1.6 & \texttt{commit} con 2 réplicas
+aceptado \\
+G5 & Un job tiene a lo sumo un modelo & Fencing por
+\texttt{(\allowbreak{}attempt,\allowbreak{} incarnation)\allowbreak{}},
+un \texttt{model\_\allowbreak{}id} derivado de
+\texttt{job\_\allowbreak{}id} & Solo el intento vigente de la
+encarnación viva muta el job & {[}Medido{]} 1 modelo por job en 20 jobs
+con fallo. {[}Test{]}
+\texttt{Test\allowbreak{}Stale\allowbreak{}Attempt\allowbreak{}Cannot\allowbreak{}Commit\allowbreak{}And\allowbreak{}Leaves\allowbreak{}No\allowbreak{}Model}
+& Dos modelos para un \texttt{job\_\allowbreak{}id}, o \texttt{commit}
+viejo aceptado \\
+G6 & Un solo modelo activo por nombre &
+\texttt{active\allowbreak{}By\allowbreak{}Name} en la máquina de estados
+& Un mapa tiene un valor por clave & {[}Diseño{]} por construcción & Dos
+modelos con \texttt{is\_\allowbreak{}active} y el mismo nombre \\
+G7 & Nunca se cargan bytes distintos de los registrados & Cliente de
+réplicas del \texttt{api} & SHA-256 comparado con el de \texttt{meta}
+antes de publicar en la caché & {[}Medido{]} SHA de la caché igual al
+registrado. {[}Test{]} se descartan réplicas corruptas & Cargar un
+fichero con otro hash \\
+G8 & Un \texttt{deploy} fallido no cambia el activo &
+\texttt{Deployment\allowbreak{}Service.\allowbreak{}deploy} & Se carga
+el artefacto \textbf{antes} de activar & {[}Medido{]} 503 en 48 ms con
+las 3 réplicas caídas, puntero intacto & Puntero cambiado tras un 503 \\
+G9 & Reintentar \texttt{POST /\allowbreak{}jobs} con la misma
+\texttt{Idempotency-{}Key} no crea otro job &
+\texttt{Job\allowbreak{}Service}, \texttt{create\_\allowbreak{}job} &
+\texttt{job\_\allowbreak{}id =\allowbreak{} uuid5(\allowbreak{}espacio,\allowbreak{} clave)\allowbreak{}}
+y creación idempotente por id & {[}Medido{]} 8/8 ensayos con 1 job y 10
+POST concurrentes dan 1 job. {[}Test{]}
+\texttt{tests/\allowbreak{}unit/\allowbreak{}test\_\allowbreak{}api\_\allowbreak{}idempotency\_\allowbreak{}key.\allowbreak{}py}
+& Dos jobs con la misma clave \\
+G10 & Nunca se sirve un modelo que no haya sido activo, y su
+obsolescencia está acotada & Puntero en Raft, TTL y modo degradado en el
+\texttt{api} & Edad de la vista ≤ 1 s con \texttt{meta} sano, ≤ 30 s sin
+él & {[}Medido{]} ventana máxima 1004,1 ms. Vista vieja servida hasta el
+plazo y después 503 & Respuesta 200 con una vista de más de 30 s \\
+\end{longtable}
+}
+
+\subsection{1.5 Objetivos de disponibilidad y rendimiento (no son
+garantías)}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.4727}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5273}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Objetivo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Medido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Elección de \texttt{meta} tras caer el líder & Mediana 0,64--0,66 s (n =
+8 y 12) \\
+Elección con dos nodos caídos & Mediana 0,81 s, p95 = máx = 1,76 s (n =
+5) \\
+Job reasignado tras morir su worker & 6,26--6,38 s (n = 5) \\
+Líder de \texttt{meta} y worker a la vez & 7,81--8,02 s hasta
+\texttt{attempt 2} (n = 3) \\
+Volver a 3 réplicas & 6,5--8,5 s \\
+Inferencia en normalidad & p50 22,8 ms, p95 29,1 ms \\
+\texttt{GET /\allowbreak{}jobs/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+(lectura linealizable) & p50 7,4 ms, p95 8,6 ms \\
+\end{longtable}
+}
+
+\subsection{1.6 Lo que STORM no promete}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Sin \texttt{Idempotency-{}Key},
+  \texttt{POST /\allowbreak{}jobs} es \emph{at-least-once}} {[}Medido:
+  4/4 reintentos duplican{]}.
+\item
+  Un \texttt{503} de escritura puede haberse aplicado (\textbf{resultado
+  desconocido}). \texttt{submission\_\allowbreak{}failed} devuelve el
+  \texttt{job\_\allowbreak{}id} para consultarlo. La excepción es
+  \texttt{queue\_\allowbreak{}full}: el job no existe.
+\item
+  Repetir \texttt{POST /\allowbreak{}datasets} tras perder la respuesta
+  da \texttt{409}. Repetir un \texttt{deploy} puede pisar otro
+  \texttt{deploy} posterior.
+\item
+  \texttt{meta} registra las réplicas que el worker \textbf{dice} haber
+  confirmado. Una puede caer entre la confirmación y el \texttt{commit};
+  el reparador lo detecta después.
+\item
+  No hay verificación periódica de blobs: la corrupción de un blob que
+  nadie lee no se detecta.
+\item
+  \textbf{Las estadísticas de inferencia no se replican.} Con un
+  \texttt{api} caído faltan sus filas (se declara en
+  \texttt{X-{}Storm-{}Stats-{}Missing}) y reaparecen cuando vuelve.
+\item
+  \textbf{Un fallo propio del entrenamiento no se reintenta}
+  (\texttt{training\_\allowbreak{}error}, o
+  \texttt{runner\_\allowbreak{}crashed} si el runner sale con error).
+  Solo se reintenta cuando el runner muere por una señal (§3.8).
+\item
+  No hay reinicio automático de procesos: la redundancia perdida de
+  \texttt{meta} no vuelve hasta que un operador revive el proceso.
+\item
+  El cliente debe conocer varios nodos y conmutar entre ellos.
+\end{enumerate}
+
+\section{2. Arquitectura sin Ray}
+
+\subsection{2.1 Nodos y procesos}
+
+Cinco nodos idénticos. Cada uno ejecuta \texttt{nodeinit}, que arranca
+cuatro procesos independientes.
+
+\begin{center}
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[proc/.style={draw,rounded corners,align=center,minimum width=3.3cm,minimum height=1.2cm,font=\small},
+  e/.style={-{Stealth},semithick},l/.style={font=\scriptsize,fill=white,inner sep=1.5pt,align=center}]
+\node[proc] (c) at (6,3.2) {Cliente\\lista de 5 \texttt{api}};
+\node[proc] (api) at (6,0) {\texttt{api} :8000 (Python)\\caché y log de inferencia};
+\node[proc] (meta) at (0,-3.2) {\texttt{meta} :7001 (Go)\\Raft, estado, WAL};
+\node[proc] (store) at (12,-3.2) {\texttt{store} :7002 (Go)\\blobs inmutables};
+\node[proc] (w) at (6,-6.2) {\texttt{worker} :7003 (Go)};
+\node[proc] (r) at (6,-8.6) {runner\\subproceso Python};
+\node[draw,dashed,rounded corners,fit=(api)(meta)(store)(w)(r),inner sep=0.9cm,label={[font=\small\bfseries]above left:Nodo nX (x = 1..5)}] {};
+\draw[e] (c) -- node[l] {HTTP público v1} (api);
+\draw[e] (api) -- node[l] {/v1 (token client)} (meta);
+\draw[e] (api) -- node[l] {blobs (token client)} (store);
+\draw[e] (w) -- node[l] {register, heartbeat,\\claim, commit} (meta);
+\draw[e] (w) -- node[l] {blobs (token worker)} (store);
+\draw[e] (meta) -- node[l,pos=0.3] {inventario, pull,\\borrado (token node)} (store);
+\draw[e] (w) -- node[l] {stdin y stdout JSON} (r);
+\draw[e,<->] (meta) to[loop left] node[l] {Raft entre\\nodos} (meta);
+\draw[e,<->] (store) to[loop right] node[l] {copia de\\blobs} (store);
+\draw[e,<->] (api) to[loop right] node[l] {muestras entre nodos} (api);
+\end{tikzpicture}}
+\end{center}
+
+
+Las flechas pueden cruzar nodos: cualquier \texttt{api} o
+\texttt{worker} habla con cualquier \texttt{meta} o \texttt{store}. Todo
+es \texttt{net/\allowbreak{}http} y JSON (los blobs van en binario). Los
+nodos se resuelven por los alias \texttt{n\allowbreak{}X} de la red
+Docker y la composición es estática, por entorno.
+\texttt{docker compose} no se usa: el clúster se levanta con
+\texttt{docker run}
+(\texttt{scripts/\allowbreak{}cluster\_\allowbreak{}up.\allowbreak{}sh}).
+Los procesos Go usan solo la biblioteca estándar.
+
+\subsection{2.2 Quién asume cada responsabilidad de Ray}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3503}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6497}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Responsabilidad en la Fase 1
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Quién la asume ahora y cómo
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Ejecución remota (\texttt{@ray.\allowbreak{}remote}) & El agente
+\texttt{worker} reclama asignaciones y lanza
+\texttt{python -{}m storm.\allowbreak{}worker.\allowbreak{}run} \\
+Colas y scheduling & El \textbf{líder} de \texttt{meta} asigna al worker
+vivo con menos carga (empate por \texttt{node\_\allowbreak{}id}), 1 slot
+por worker, cola de espera acotada a 16 \\
+\texttt{Object\allowbreak{}Ref} en memoria & No existe. El worker sube
+el artefacto a 3 \texttt{store} y confirma con \texttt{commit}, un
+comando replicado \\
+Estado de jobs (SQLite en la API) & Máquina de estados de \texttt{meta},
+replicada por Raft \\
+Membresía (GCS) & \texttt{register} con \texttt{incarnation}, latidos y
+lease \\
+Detección de fallos & Lease de 7 s en el líder y autoexpiración de 5 s
+en el agente \\
+Reintentos (\texttt{max\_\allowbreak{}retries=\allowbreak{}0}) &
+\texttt{attempt+1} al vencer el lease, hasta 3, con fencing \\
+Vida de la tarea atada al driver & El job pertenece a \texttt{meta}:
+ningún \texttt{api} es su dueño \\
+Filesystem compartido & \texttt{store} con RF = 3, checksums y
+reparación \\
+Transporte y descubrimiento (Ray Client) & HTTP con lista estática de
+endpoints en cada cliente \\
+Observabilidad (dashboard) & Logs JSON con
+\texttt{node\_\allowbreak{}id}, \texttt{component}, \texttt{event},
+\texttt{request\_\allowbreak{}id}, \texttt{job\_\allowbreak{}id},
+\texttt{attempt}, \texttt{term}; \texttt{GET /\allowbreak{}healthz};
+\texttt{GET /\allowbreak{}v1/\allowbreak{}status} (diagnóstico) \\
+\end{longtable}
+}
+
+No se reconstruyen scheduling general, gestión de objetos, autoscaling
+ni ejecución de código arbitrario: este problema no los necesita.
+
+\subsection{2.3 Qué estado existe y quién lo posee}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3096}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1986}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1564}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3354}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Estado
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Propietario
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Réplicas
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Consistencia
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Datasets, jobs, modelos, activo por nombre & \texttt{meta} & 5 (quórum
+3) & Linealizable (ReadIndex) \\
+Workers e \texttt{incarnation}, asignaciones, \texttt{attempt} &
+\texttt{meta} & 5 & Linealizable \\
+Registro de qué \texttt{store} tiene cada blob & \texttt{meta} & 5 &
+Linealizable, cambia por compare-and-set \\
+Últimos latidos (\texttt{last\allowbreak{}Seen},
+\texttt{job\allowbreak{}Seen}) & Memoria del líder & 0 & Se reconstruye
+con una gracia tras cada elección \\
+Contenido de datasets y artefactos & \texttt{store} & 3 & Inmutable y
+verificado por hash \\
+Puntero activo cacheado & Cada \texttt{api} & --- & Obsolescencia
+acotada \\
+Caché de artefactos y datasets & \texttt{api} y \texttt{worker} & --- &
+Por contenido: no puede quedar obsoleta \\
+Log de inferencia & Cada \texttt{api} (SQLite local) & 0 & Agregado al
+consultar \\
+\end{longtable}
+}
+
+\subsection{2.4 Decisiones principales}
+
+\textbf{CP en partición.} La mayoría opera; la minoría responde
+\texttt{503} y solo sirve inferencia con una vista de ≤ 30 s. Elegir
+disponibilidad en la minoría obligaría a reconciliar jobs y modelos
+divergentes.
+
+\textbf{Consenso solo para lo que cambia.} El contenido de los blobs es
+inmutable y no necesita acuerdo para leerse. Solo el registro de
+réplicas y el estado pasan por Raft.
+
+\textbf{Cuándo es durable un artefacto:} cuando ≥ 3 \texttt{store}
+confirmaron tras \texttt{fsync} \textbf{y} un \texttt{commit} aplicado
+registró esas réplicas. RF = 3 es el número que cabe justo en los 3
+nodos que quedan tras dos caídas; con menos copias, las dos caídas
+podrían llevárselas todas.
+
+\textbf{Descubrimiento.} Lista estática de 5 nodos. Gossip o DHT
+añadirían mecanismo sin resolver nada de este problema. Coste: no hay
+cambios de membresía.
+
+\section{3. Fichas de componentes}
+
+\subsection{3.1 Cliente (fuera del sistema, parte del protocolo de
+disponibilidad)}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2662}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7338}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Elegir un \texttt{api} y conmutar ante
+fallo \\
+\textbf{Estado} & Lista de endpoints \\
+\textbf{Decisión} & Ante error de conexión prueba el siguiente nodo.
+Ante \texttt{503} solo salta si repetir es seguro, una ronda como
+máximo. \texttt{POST /\allowbreak{}jobs} exige
+\texttt{Idempotency-{}Key} para repetirse \\
+\textbf{Por qué} & La API v1 tiene una URL. Un balanceador ocultaría una
+operación distribuida y está prohibido \\
+\textbf{Implementado en} & El cliente del arnés de experimentos \\
+\textbf{Fallo} & \textbf{Es el punto único de la API v1.} Un cliente
+fijado a un \texttt{api} caído o en la minoría pierde el servicio
+{[}Medido: 100 \% de fallos sin conmutación, 0 de 69 con ella en
+N3{]} \\
+\end{longtable}
+}
+
+\subsection{\texorpdfstring{3.2 \texttt{api} (Python,
+FastAPI)}{3.2  (Python, FastAPI)}}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2662}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7338}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Contrato v1: validar, traducir a
+\texttt{meta} y \texttt{store}, servir inferencia \\
+\textbf{Ubicación} & Uno por nodo, \texttt{:\allowbreak{}8000} \\
+\textbf{Entradas y salidas} & HTTP público. Hacia \texttt{meta}
+\texttt{/\allowbreak{}v1/\allowbreak{}*}, hacia \texttt{store}
+\texttt{/\allowbreak{}v1/\allowbreak{}blobs/\allowbreak{}*}, hacia otros
+\texttt{api}
+\texttt{GET /\allowbreak{}internal/\allowbreak{}inference/\allowbreak{}samples} \\
+\textbf{Estado} & Ninguno autoritativo. Caché de artefactos por
+contenido, vista del puntero activo, log de inferencia local \\
+\textbf{Dependencias} & Quórum de \texttt{meta} para escribir y leer; ≥
+3 \texttt{store} para registrar datasets \\
+\textbf{Cómo decide} & Cliente de \texttt{meta}: nodo propio primero,
+recuerda el último con autoridad; \texttt{not\_\allowbreak{}leader} o
+error de red pasan al siguiente; \texttt{no\_\allowbreak{}quorum} es
+resultado desconocido y se reintenta \textbf{con el mismo id}; un
+\texttt{4xx} es definitivo. Intento de 1 s y plazo total de 5 s \\
+\textbf{Serving} & Vista con edad ≤ 1 s: se usa. Si no, lectura
+ReadIndex. Si \texttt{meta} falla: vista vieja ≤ 30 s y \textbf{modo
+degradado} (las peticiones no esperan; un sondeo de fondo por modelo lo
+restablece). Sin vista válida, \texttt{503} \\
+\textbf{Réplicas} & Mismo orden de candidatos que Go
+(\texttt{sha256(\allowbreak{}key‖0x00‖node\_\allowbreak{}id)\allowbreak{}},
+nodo propio primero), contrastado con vectores compartidos \\
+\textbf{Por qué así} & Sin estado autoritativo, cualquier \texttt{api}
+vivo equivale a otro. 5 s supera el peor hueco sin líder medido (≈ 4,2
+s). El TTL cambia frescura por disponibilidad \\
+\textbf{Protección} & Como mucho 16 peticiones esperan a \texttt{meta};
+el resto recibe \texttt{503} inmediato {[}Medido sin quórum: p95 de
+inferencia de 36 s a 45--61 ms{]} \\
+\textbf{Fallo propio} & El cliente conmuta. Se pierde temporalmente su
+parte de las estadísticas. Al revivir precarga scikit-learn (el primer
+\texttt{deploy} sin precarga costaba 6,4--7,7 s) \\
+\textbf{Fallo de dependencia} & Sin quórum: escrituras y lecturas sin
+caché dan \texttt{503} a los 5 s. Réplica ausente o corrupta: prueba la
+siguiente. Ninguna:
+\texttt{503 model\_\allowbreak{}artifact\_\allowbreak{}unavailable} \\
+\end{longtable}
+}
+
+\textbf{Registro de un dataset:} validar la ruta bajo
+\texttt{STORM\_\allowbreak{}API\_\allowbreak{}DATASETS\_\allowbreak{}SOURCE},
+comprobar el nombre (optimización, decide \texttt{meta}), generar
+\texttt{dataset\_\allowbreak{}id}, subir a 3 \texttt{store}, registrar
+en \texttt{meta} con checksum y réplicas. Un fallo a mitad deja blobs
+huérfanos que se limpian a los 10 min.
+
+\subsection{\texorpdfstring{3.3 \texttt{meta}: consenso y máquina de
+estados (Go)}{3.3 : consenso y máquina de estados (Go)}}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2662}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7338}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Única fuente de verdad del estado; decidir el
+orden de los cambios \\
+\textbf{Ubicación} & 5 réplicas, \texttt{:\allowbreak{}7001} \\
+\textbf{Entradas y salidas} & Rutas
+\texttt{/\allowbreak{}v1/\allowbreak{}*} (roles \texttt{client} y
+\texttt{worker}),
+\texttt{POST /\allowbreak{}raft/\allowbreak{}v1/\allowbreak{}message}
+(rol \texttt{node}) \\
+\textbf{Estado} & Log, \texttt{current\allowbreak{}Term} y
+\texttt{voted\allowbreak{}For} en un WAL propio (registros con longitud
+y dos CRC). La máquina de estados se reconstruye reaplicando el log \\
+\textbf{Dependencias} & Disco local y 2 réplicas más \\
+\textbf{Protocolo} & Raft: elección, replicación, commit solo de
+entradas del mandato actual, no-op al empezar, ReadIndex y
+CheckQuorum \\
+\textbf{Cómo decide} & Un seguidor sin contacto en {[}500, 1000) ms se
+postula; gana con 3 votos y un log al menos tan actualizado. Una
+escritura se confirma con 3 copias persistidas. Una lectura exige que
+una mayoría reconozca al líder \textbf{después} de recibirla \\
+\textbf{Temporizadores} & Latido 100 ms; elección 500--1000 ms (tolera
+perder 4 latidos, también cuando el entrenamiento agota la CPU del nodo
+{[}Suposición sobre la cuota de CPU{]}); RPC 300 ms \\
+\textbf{Por qué así} & Un primario con respaldo no resuelve quién es
+primario tras una partición. Con 5 réplicas y quórum 3 se toleran 2
+caídas \\
+\textbf{Determinismo} & \texttt{Apply} no usa reloj ni azar: las marcas
+de tiempo viajan dentro del comando y \texttt{model\_\allowbreak{}id}
+deriva de \texttt{job\_\allowbreak{}id} \\
+\textbf{Fallo propio} & Con ≤ 2 réplicas caídas se sigue. Una réplica
+que vuelve repite su WAL y el líder la pone al día. Una cola rota del
+WAL se descarta; un daño en medio impide arrancar (mejor caído que
+mintiendo) \\
+\textbf{Fallo de dependencia} & Sin mayoría, el líder abdica y se
+responde \texttt{503}. Si falla un \texttt{fsync}, el nodo se detiene \\
+\textbf{Recortes} & Sin snapshots (el log crece sin compactar), sin
+Pre-Vote, sin cambios de membresía \\
+\end{longtable}
+}
+
+\subsection{\texorpdfstring{3.4 \texttt{meta} en el líder: membresía y
+scheduler}{3.4  en el líder: membresía y scheduler}}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2794}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7206}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Saber qué workers viven, asignar jobs y
+reasignarlos \\
+\textbf{Entradas} & \texttt{register}, \texttt{heartbeat},
+\texttt{claim}, \texttt{started}, \texttt{commit}, \texttt{fail} \\
+\textbf{Estado} & Replicado: workers, contador de \texttt{incarnation},
+asignaciones. En memoria del líder: últimos latidos \\
+\textbf{Protocolo} & Comandos \texttt{assign},
+\texttt{expire\_\allowbreak{}worker},
+\texttt{retire\_\allowbreak{}worker}, \texttt{abandon}, todos
+compare-and-set \\
+\textbf{Cómo decide} & Cada 200 ms: tras un cambio de mandato concede
+una gracia completa; expira workers sin latido en 7 s y jobs que su
+worker no lista; asigna al worker vivo con menos carga, excluyendo el
+anterior si hay otro libre; el intento perdido libera su hueco, así que
+si no hay otro vuelve al mismo worker; al agotar 3 intentos,
+\texttt{FAILED} \\
+\textbf{Por qué los latidos no van al log} & 5 latidos por segundo, cada
+uno con \texttt{fsync}, en un log sin compactar. Un líder nuevo lo
+compensa con la gracia \\
+\textbf{Backpressure} & Con 16 jobs esperando,
+\texttt{503 queue\_\allowbreak{}full} sin crear el job {[}Medido: 30 en
+ráfaga, 16 aceptados, los 16 terminan{]} \\
+\textbf{Fallo propio} & El nuevo líder reconstruye la cola desde el
+estado replicado {[}Medido: 0 expiraciones falsas tras matar al líder
+con jobs en curso{]} \\
+\textbf{Coste} & Una sospecha falsa repite trabajo; no corrompe \\
+\end{longtable}
+}
+
+\subsection{\texorpdfstring{3.5 \texttt{meta} en el líder: reparador y
+reconciliador}{3.5  en el líder: reparador y reconciliador}}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2662}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7338}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Mantener RF = 3 y limpiar blobs huérfanos \\
+\textbf{Entradas y salidas} &
+\texttt{GET /\allowbreak{}v1/\allowbreak{}inventory} de los 5
+\texttt{store}, \texttt{POST /\allowbreak{}v1/\allowbreak{}pull},
+\texttt{DELETE}, comando \texttt{set\_\allowbreak{}replicas} \\
+\textbf{Estado} & Observaciones de inalcanzabilidad, en memoria \\
+\textbf{Cómo decide} & Cada 2 s (200 ms si queda trabajo). Un
+\texttt{store} que no responde se da por perdido tras 5 s. Uno que
+responde sin el blob, de inmediato. Ordena por riesgo, 2 copias en
+paralelo. \texttt{set\_\allowbreak{}replicas} es compare-and-set, así
+que un líder viejo no pisa nada \\
+\textbf{Limpieza} & \textbf{Limpiar, nunca promover.} Borra blobs de
+jobs terminales, desconocidos o de intentos superados (≥ 30 s) y
+datasets sin registrar (10 min). Nunca una réplica registrada \\
+\textbf{Por qué en el líder} & Un solo decisor con acceso al registro \\
+\textbf{Fallo propio} & El líder nuevo lo reanuda y reinicia la
+gracia \\
+\textbf{Límites} & Un \texttt{pull} colgado puede frenar el ciclo hasta
+65 s por origen {[}sin medir{]}. Las copias excedentes no se recolectan.
+El tope es por número, no por bytes \\
+\end{longtable}
+}
+
+\subsection{\texorpdfstring{3.6 \texttt{store} (Go)}{3.6  (Go)}}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2662}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7338}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Guardar blobs inmutables y servirlos
+íntegros \\
+\textbf{Ubicación} & Uno por nodo, \texttt{:\allowbreak{}7002} \\
+\textbf{Entradas y salidas} &
+\texttt{PUT/\allowbreak{}GET/\allowbreak{}HEAD/\allowbreak{}DELETE /\allowbreak{}v1/\allowbreak{}blobs/\allowbreak{}\{\allowbreak{}key\}\allowbreak{}},
+\texttt{POST /\allowbreak{}v1/\allowbreak{}pull/\allowbreak{}\{\allowbreak{}key\}\allowbreak{}},
+\texttt{GET /\allowbreak{}v1/\allowbreak{}inventory} \\
+\textbf{Estado} & Ficheros: cabecera de 83 bytes con el SHA-256 y el
+cuerpo \\
+\textbf{Dependencias} & Disco local \\
+\textbf{Cómo decide} & Escribe a un temporal, \texttt{fsync}, publica
+con \texttt{link(\allowbreak{}2)\allowbreak{}} (nunca sobrescribe),
+\texttt{fsync} del directorio y solo entonces \texttt{201}. Mismo
+contenido repetido: \texttt{200}. Contenido distinto: \texttt{409}. Al
+leer recalcula el hash; si no cuadra, aparta el fichero y responde
+\texttt{500} \\
+\textbf{Seguridad} & Matriz de roles por prefijo de clave:
+\texttt{worker} escribe \texttt{models/\allowbreak{}*}, \texttt{client}
+escribe \texttt{datasets/\allowbreak{}*} \\
+\textbf{Por qué así} & No decide nada global: no necesita consenso. La
+cabecera publica checksum y cuerpo a la vez \\
+\textbf{Fallo propio} & Las lecturas usan otra réplica; las escrituras
+van a 3 de los que quedan. Con ≥ 3 caídos no se crean artefactos ni
+datasets \\
+\end{longtable}
+}
+
+\subsection{\texorpdfstring{3.7 \texttt{worker} (agente en
+Go)}{3.7  (agente en Go)}}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2794}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7206}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Ejecutar asignaciones y publicar su
+resultado \\
+\textbf{Ubicación} & Uno por nodo, \texttt{:\allowbreak{}7003}, 1
+slot \\
+\textbf{Entradas y salidas} & Hacia \texttt{meta}: register, heartbeat,
+claim, started, commit, fail. Hacia \texttt{store}: descarga de datasets
+y subida de artefactos \\
+\textbf{Estado} & Jobs en curso
+\texttt{(\allowbreak{}job\_\allowbreak{}id,\allowbreak{} attempt)\allowbreak{}},
+\texttt{incarnation}, caché de datasets \\
+\textbf{Cómo decide} & Latido cada 1 s y petición de trabajo cada 500 ms
+si tiene hueco. Si pasan 5 s desde el último latido confirmado,
+\textbf{mata sus runners} y se re-registra. Obedece \texttt{revoke} \\
+\textbf{Por qué 5 s y 7 s} & El agente cuenta desde que envía y el líder
+desde que recibe: con 5 s \textless{} 7 s el runner aislado muere antes
+de que se pueda reasignar. 5 s cubre una elección (peor caso estimado
+4,2 s) \\
+\textbf{Vigilante} & Un temporizador aparte rearmado en cada ack: un
+latido colgado no retrasa la autoexpiración (defecto hallado y corregido
+en el Bloque 6,
+\texttt{Test\allowbreak{}Self\allowbreak{}Lease\allowbreak{}Expires\allowbreak{}While\allowbreak{}Heartbeat\allowbreak{}Hangs}) \\
+\textbf{Resultados} & \texttt{commit} con resultado desconocido: repite
+\textbf{el mismo} (idempotente). \texttt{409}: descarta \\
+\textbf{Runner muerto por una señal ajena} & No envía \texttt{fail}:
+deja de anunciar el intento, así que vence su lease y \texttt{meta}
+reasigna con \texttt{attempt+1}. Ignora ese intento si \texttt{claim} se
+lo reentrega (\texttt{drop\allowbreak{}Attempt}) \\
+\textbf{Fallo propio} & El líder expira el worker y reasigna. El runner
+muere con el agente (\texttt{Pdeathsig}). Al volver se registra con
+\texttt{incarnation+1} \\
+\textbf{Fallo de dependencia} & Sin 3 confirmaciones en 30 s:
+\texttt{fail artifact\_\allowbreak{}upload\_\allowbreak{}failed}.
+Dataset ilegible en todas las réplicas:
+\texttt{dataset\_\allowbreak{}unavailable}. Ambos terminales \\
+\end{longtable}
+}
+
+\subsection{3.8 Runner de entrenamiento (subproceso Python)}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2692}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7308}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Entrenar. No conoce \texttt{meta} ni
+\texttt{store} \\
+\textbf{Protocolo} & Un JSON por stdin, \textbf{una línea} JSON por
+stdout, logs por stderr \\
+\textbf{Por qué un proceso aparte} & El ML se conserva en Python, y el
+agente puede matarlo cuando pierde el lease \\
+\textbf{Fallo} & Excepción: \texttt{training\_\allowbreak{}error}.
+Salida con error o inválida: \texttt{runner\_\allowbreak{}crashed}.
+Ambos terminales. Muerte por una señal (kill externo, falta de memoria):
+se reintenta, con los mismos 3 intentos \\
+\textbf{Límite} & \texttt{Pdeathsig} solo alcanza al hijo directo. Solo
+Linux \\
+\end{longtable}
+}
+
+\subsection{\texorpdfstring{3.9 \texttt{nodeinit}}{3.9 }}
+
+Supervisor del contenedor (hijo del init de Docker,
+\texttt{-{}-{}init}). Arranca los cuatro procesos, cada uno en su grupo.
+\textbf{No los reinicia}, para que un \texttt{kill} sea un fallo real;
+se reviven a mano. Si muere, muere el nodo entero.
+
+\section{4. Una operación de extremo a extremo}
+
+Registrar un dataset, entrenar y pedir una inferencia.
+
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\draw[vida] (0.0,-0.35) -- (0.0,-18.389999999999993);
+\draw[vida] (3.2,-0.35) -- (3.2,-18.389999999999993);
+\draw[vida] (6.4,-0.35) -- (6.4,-18.389999999999993);
+\draw[vida] (9.600000000000001,-0.35) -- (9.600000000000001,-18.389999999999993);
+\draw[vida] (12.8,-0.35) -- (12.8,-18.389999999999993);
+\draw[vida] (16.0,-0.35) -- (16.0,-18.389999999999993);
+\node[actor] at (0.0,0) {Cliente};
+\node[actor] at (3.2,0) {api};
+\node[actor] at (6.4,0) {meta (líder)};
+\node[actor] at (9.600000000000001,0) {store x3};
+\node[actor] at (12.8,0) {worker};
+\node[actor] at (16.0,0) {runner};
+\draw[msg] (0.0,-0.9) -- node[et,above] {POST /datasets} (3.2,-0.9);
+\draw[msg] (3.2,-1.52) -- node[et,above] {PUT datasets/\{id\}/data con checksum} (9.600000000000001,-1.52);
+\draw[resp] (9.600000000000001,-2.14) -- node[et,above] {201 de 3 store} (3.2,-2.14);
+\draw[msg] (3.2,-2.7600000000000002) -- node[et,above] {POST /v1/datasets con replicas} (6.4,-2.7600000000000002);
+\draw[resp] (6.4,-3.3800000000000003) -- node[et,above] {201 tras replicar en mayoría} (3.2,-3.3800000000000003);
+\draw[resp] (3.2,-4.0) -- node[et,above] {201 dataset} (0.0,-4.0);
+\draw[msg] (0.0,-4.62) -- node[et,above] {POST /jobs con Idempotency-Key} (3.2,-4.62);
+\draw[msg] (3.2,-5.24) -- node[et,above] {POST /v1/jobs con id derivado de la clave} (6.4,-5.24);
+\draw[resp] (6.4,-5.86) -- node[et,above] {201 PENDING} (3.2,-5.86);
+\draw[resp] (3.2,-6.48) -- node[et,above] {201 PENDING} (0.0,-6.48);
+\draw[msg] (6.4,-7.1000000000000005) -- ++(0.55,0) -- ++(0,-0.28) -- (6.4,-7.380000000000001);
+\node[et,anchor=west] at (7.050000000000001,-7.24) {tick del scheduler, comando assign (attempt 1)};
+\draw[msg] (12.8,-7.8500000000000005) -- node[et,above] {claim} (6.4,-7.8500000000000005);
+\draw[resp] (6.4,-8.47) -- node[et,above] {asignación} (12.8,-8.47);
+\draw[msg] (12.8,-9.09) -- node[et,above] {started} (6.4,-9.09);
+\draw[msg] (12.8,-9.709999999999999) -- node[et,above] {GET del dataset (verificado)} (9.600000000000001,-9.709999999999999);
+\draw[msg] (12.8,-10.329999999999998) -- node[et,above] {JSON por stdin} (16.0,-10.329999999999998);
+\draw[resp] (16.0,-10.949999999999998) -- node[et,above] {métricas y fichero del modelo} (12.8,-10.949999999999998);
+\draw[msg] (12.8,-11.569999999999997) -- node[et,above] {PUT models/\{job\}/1/model.joblib} (9.600000000000001,-11.569999999999997);
+\draw[resp] (9.600000000000001,-12.189999999999996) -- node[et,above] {3 confirmaciones} (12.8,-12.189999999999996);
+\draw[msg] (12.8,-12.809999999999995) -- node[et,above] {commit con checksum y replicas} (6.4,-12.809999999999995);
+\draw[resp] (6.4,-13.429999999999994) -- node[et,above] {200 SUCCEEDED} (12.8,-13.429999999999994);
+\draw[msg] (0.0,-14.049999999999994) -- node[et,above] {GET /jobs/\{id\}} (3.2,-14.049999999999994);
+\draw[msg] (3.2,-14.669999999999993) -- node[et,above] {lectura ReadIndex} (6.4,-14.669999999999993);
+\draw[resp] (3.2,-15.289999999999992) -- node[et,above] {SUCCEEDED con model\_id} (0.0,-15.289999999999992);
+\draw[msg] (0.0,-15.909999999999991) -- node[et,above] {POST /inference/\{model\_id\}} (3.2,-15.909999999999991);
+\draw[msg] (3.2,-16.52999999999999) -- node[et,above] {GET /v1/models/\{id\} si la vista caducó} (6.4,-16.52999999999999);
+\draw[msg] (3.2,-17.14999999999999) -- node[et,above] {GET del artefacto si no está en caché} (9.600000000000001,-17.14999999999999);
+\draw[resp] (3.2,-17.769999999999992) -- node[et,above] {prediction} (0.0,-17.769999999999992);
+\end{tikzpicture}}
+\end{center}
+
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0847}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2065}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3492}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3596}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Paso
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Mensaje
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Decisión
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cambio de estado
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & \texttt{POST /\allowbreak{}datasets} & El \texttt{api} valida la
+ruta y el nombre & --- \\
+2 & 3 × \texttt{PUT} del blob & El cliente de réplicas elige los
+\texttt{store}; si uno falla, prueba otro & 3 ficheros durables \\
+3 & \texttt{POST /\allowbreak{}v1/\allowbreak{}datasets} & \texttt{meta}
+exige ≥ 3 réplicas distintas y nombre libre & Entrada de log: dataset \\
+4 & \texttt{POST /\allowbreak{}jobs} & El \texttt{api} valida algoritmo
+y parámetros; \texttt{meta} no los conoce & --- \\
+5 & \texttt{POST /\allowbreak{}v1/\allowbreak{}jobs} (\texttt{target}
+viaja dentro de \texttt{params}) & \texttt{meta} comprueba dataset, id y
+tope de cola & Job \texttt{PENDING}, \texttt{attempt 0} \\
+6 & \texttt{assign} (interno) & Menos carga, empate por
+\texttt{node\_\allowbreak{}id}; compare-and-set sobre
+\texttt{from\_\allowbreak{}attempt} & \texttt{attempt 1},
+\texttt{worker}; sigue \texttt{PENDING} \\
+7 & \texttt{claim} & Entrega lo ya asignado; el agente deduplica por
+\texttt{(\allowbreak{}job,\allowbreak{} attempt)\allowbreak{}} & --- \\
+8 & \texttt{started} & Fencing de \texttt{attempt} e
+\texttt{incarnation} & \texttt{RUNNING},
+\texttt{started\_\allowbreak{}at} real \\
+9 & \texttt{GET} del dataset & Verifica el hash; caché por contenido &
+--- \\
+10 & stdin y stdout del runner & El agente sigue enviando latidos &
+--- \\
+11 & \texttt{PUT} del artefacto & La clave incluye el \texttt{attempt}:
+dos intentos no se pisan & 3 ficheros durables \\
+12 & \texttt{commit} & Fencing, ≥ 3 réplicas & \textbf{Un comando:}
+\texttt{SUCCEEDED}, modelo versión \texttt{max+1} de
+\texttt{dataset-{}algoritmo}, activo, artefacto registrado \\
+13 &
+\texttt{GET /\allowbreak{}jobs/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+& ReadIndex & --- \\
+14 &
+\texttt{POST /\allowbreak{}inference/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+& Política de vista (§3.2); 409
+\texttt{model\_\allowbreak{}not\_\allowbreak{}deployed} si no es el
+activo & Fila en el log local \\
+\end{longtable}
+}
+
+Cada entrenamiento exitoso activa su modelo.
+\texttt{POST /\allowbreak{}models/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}/\allowbreak{}deploy}
+sirve para volver a otra versión: descarga, verifica, carga y
+\textbf{después} activa.
+
+\section{5. Dos fallos simultáneos y recuperación}
+
+\subsection{5.1 Argumento de conteo}
+
+Dos fallos cualesquiera afectan como mucho a \textbf{2 instancias de
+cada tipo} de proceso, incluso si son dos nodos completos.
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1429}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1881}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3302}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3388}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Recurso
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Quedan como mínimo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Se necesitan
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Consecuencia
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{meta} & 3 de 5 & 3 (quórum) & Se elige líder y se confirma \\
+\texttt{store} & 3 de 5 & 3 para escribir (RF), 1 para leer un blob sano
+& Todo blob conserva ≥ 1 copia y se puede escribir \\
+\texttt{worker} & 3 de 5 & 1 & Los jobs terminan, con menos
+concurrencia \\
+\texttt{api} & 3 de 5 & 1 & El cliente conmuta \\
+\end{longtable}
+}
+
+Por tipo de operación en vuelo:
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2704}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7296}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Operación
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Por qué sobrevive
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Escritura en \texttt{meta} & Idempotente por clave natural: se reintenta
+con el mismo id contra el líder nuevo \\
+Lectura & Se repite sin efectos \\
+Job \texttt{PENDING} o \texttt{RUNNING} & Está en \texttt{meta}. Si
+muere su worker o matan su runner, \texttt{attempt+1}. Con 3 intentos,
+dos fallos dejan un tercero \\
+Subida de blob & Hasta 5 candidatos y 30 s de plazo \\
+Inferencia & Cualquier \texttt{api} descarga de cualquier réplica;
+durante la elección usa la vista cacheada \\
+\end{longtable}
+}
+
+\textbf{El argumento supone} que antes de los fallos cada blob tenía 3
+copias y las 5 réplicas de \texttt{meta} estaban al día o alcanzables.
+
+\subsection{5.2 Todos los pares, con su evidencia}
+
+M = \texttt{meta}, S = \texttt{store}, W = \texttt{worker}, A =
+\texttt{api}. Las campañas se identifican por Bloque (B2 a B6).
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1879}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2919}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5202}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Par
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Qué ocurre
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Evidencia
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+M + M & Quórum 3/5; si cae el líder, elección & {[}Medido{]} B2 (5
+pruebas de procesos, 5 con el líder en un nodo y \texttt{meta} en otro,
+sin pérdidas ni duplicados); B5 D1: 0 fallos, 839 ms máx. \\
+S + S & Queda ≥ 1 copia; reparación a 3 & {[}Medido{]} B4 R2; B5 D2: 0
+fallos, reparado en 11,2 s. {[}Test{]}
+\texttt{Test\allowbreak{}Repairer\allowbreak{}Restores\allowbreak{}RFAfter\allowbreak{}Two\allowbreak{}Stores\allowbreak{}Fail} \\
+W + W & Leases vencen y se reasigna a otros workers & {[}Medido{]} 27
+dic (\texttt{experiments/\allowbreak{}fase3/\allowbreak{}}, n = 1): dos
+jobs, \texttt{attempt 2} a los 7,2 s, un modelo cada uno (dos
+ejecuciones) \\
+A + A & El cliente prueba el tercero & {[}Medido{]} 27 dic
+(\texttt{experiments/\allowbreak{}fase3/\allowbreak{}}, n = 1): 0
+lecturas fallidas, los jobs no cambian \\
+M + W & Elección, gracia, lease, \texttt{attempt 2} & {[}Medido{]} B3
+P7: 7,81--8,02 s, 1 modelo \\
+M + S & Elección y reparación por el líder nuevo & {[}Medido{]} 27 dic
+(\texttt{experiments/\allowbreak{}fase3/\allowbreak{}}, n = 1): líder y
+un \texttt{store} de otro nodo, 0 lecturas fallidas, job en
+\texttt{attempt 1} \\
+M + A & El cliente conmuta y espera la elección & {[}Medido{]} B5 D4: 0
+fallos, 650,8 ms máx. \\
+S + W & \texttt{attempt 2}; se escribe en 3 de los 4 \texttt{store} &
+{[}Medido{]} 27 dic
+(\texttt{experiments/\allowbreak{}fase3/\allowbreak{}}, n = 1): 7,0 s \\
+S + A & El job no cambia; el cliente conmuta & {[}Medido{]} 27 dic
+(\texttt{experiments/\allowbreak{}fase3/\allowbreak{}}, n = 1) \\
+W + A & \texttt{attempt 2}; el cliente conmuta & {[}Medido{]} 27 dic
+(\texttt{experiments/\allowbreak{}fase3/\allowbreak{}}, n = 1): 7,5 s \\
+Nodo + nodo & Unión de todo lo anterior & {[}Medido{]} B2 (nodos), B4,
+B5 D3 (\texttt{docker kill} n4 y n5): 0 fallos, ciclo completo \\
+Nodo + proceso & Ídem & {[}Medido{]} B2 (mixto), B4 R4 \\
+Runner muerto (solo) & Vence el lease del intento y va a otro worker &
+{[}Medido{]} 27 dic: \texttt{attempt 2} a los 6,3 s, un modelo
+(\texttt{experiments/\allowbreak{}fase2/\allowbreak{}workers/\allowbreak{}}).
+Una ejecución anterior acabó en \texttt{training\_\allowbreak{}error}
+por usar un fichero sin la columna objetivo \\
+Dos runners, o los cinco & Cada intento perdido libera su hueco y se
+reasigna & {[}Medido{]} 27 dic
+(\texttt{experiments/\allowbreak{}fase3/\allowbreak{}}, n = 1): dos en
+7,0 s; cinco en 6,8--7,7 s, todos \texttt{SUCCEEDED} \\
+\end{longtable}
+}
+
+``0 fallos'' se refiere a operaciones del cliente del arnés, que conmuta
+entre \texttt{api}. En la campaña del 27 de diciembre son las lecturas
+de jobs; además, en cada escenario quedaron 3 réplicas en \texttt{store}
+vivos, la inferencia respondió \texttt{200} y se pudo registrar un
+dataset nuevo.
+
+\subsection{\texorpdfstring{5.3 Par representativo: el nodo del líder de
+\texttt{meta} y el nodo que
+entrena}{5.3 Par representativo: el nodo del líder de  y el nodo que entrena}}
+
+Es el caso más exigente: caen a la vez 8 procesos, entre ellos quien
+decide y quien trabaja. Sea \textbf{L} el nodo del líder, \textbf{W} el
+que ejecuta el job \texttt{J} (\texttt{RUNNING}, \texttt{attempt 1}) y
+\texttt{n'} un nodo vivo.
+
+\textbf{Evidencia de esta traza:} {[}Medido{]} el 27 de diciembre (n =
+1). Cayeron los nodos \texttt{n1} (líder, con un job) y \texttt{n2} (con
+otro job). Los dos jobs pasaron a \texttt{n3} y \texttt{n4} en
+\texttt{attempt 2} a los 8,9 s y acabaron \texttt{SUCCEEDED} con un
+modelo cada uno; ninguna lectura falló, dataset y modelos quedaron en
+\texttt{n3}, \texttt{n4} y \texttt{n5}, la inferencia respondió
+\texttt{200} y se registró un dataset nuevo. Los instantes intermedios
+de la tabla vienen de B2, B3 y B4.
+
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\draw[vida] (0.0,-0.35) -- (0.0,-11.729999999999995);
+\draw[vida] (4.0,-0.35) -- (4.0,-11.729999999999995);
+\draw[vida] (8.0,-0.35) -- (8.0,-11.729999999999995);
+\draw[vida] (12.0,-0.35) -- (12.0,-11.729999999999995);
+\draw[vida] (16.0,-0.35) -- (16.0,-11.729999999999995);
+\node[actor] at (0.0,0) {Cliente};
+\node[actor] at (4.0,0) {api vivo};
+\node[actor] at (8.0,0) {meta supervivientes};
+\node[actor] at (12.0,0) {worker en nodo n'};
+\node[actor] at (16.0,0) {store vivos};
+\node[nota,text width=17.0cm] at (8.0,-0.9500000000000001) {t = 0, caen los nodos L y W con J en RUNNING};
+\draw[msg] (0.0,-1.65) -- node[et,above] {GET /jobs/J (conmuta si usaba L o W)} (4.0,-1.65);
+\node[nota,text width=4.6cm] at (8.0,-2.32) {sin líder, un seguidor vence 500 a 1000 ms};
+\draw[msg] (8.0,-3.02) -- ++(0.55,0) -- ++(0,-0.28) -- (8.0,-3.3);
+\node[et,anchor=east] at (7.85,-3.16) {elección con 3 votos y no-op};
+\draw[resp] (4.0,-3.77) -- node[et,above] {200 RUNNING, attempt 1} (0.0,-3.77);
+\node[nota,text width=4.6cm] at (8.0,-4.4399999999999995) {el líder nuevo concede gracia de 7 s};
+\draw[msg] (8.0,-5.14) -- node[et,above] {inventario, L y W no responden} (16.0,-5.14);
+\node[nota,text width=4.6cm] at (8.0,-5.81) {tras 5 s los da por perdidos};
+\draw[msg] (8.0,-6.51) -- node[et,above] {pull hacia los store vivos, set\_replicas} (16.0,-6.51);
+\node[nota,text width=4.6cm] at (8.0,-7.18) {vence el lease de W};
+\draw[msg] (8.0,-7.88) -- ++(0.55,0) -- ++(0,-0.28) -- (8.0,-8.16);
+\node[et,anchor=east] at (7.85,-8.02) {expire\_worker(W), assign J con attempt 2};
+\draw[msg] (12.0,-8.629999999999999) -- node[et,above] {claim y started} (8.0,-8.629999999999999);
+\draw[msg] (12.0,-9.249999999999998) -- node[et,above] {descarga del dataset y subida de models/J/2} (16.0,-9.249999999999998);
+\draw[msg] (12.0,-9.869999999999997) -- node[et,above] {commit} (8.0,-9.869999999999997);
+\draw[msg] (0.0,-10.489999999999997) -- node[et,above] {GET /jobs/J} (4.0,-10.489999999999997);
+\draw[resp] (4.0,-11.109999999999996) -- node[et,above] {200 SUCCEEDED} (0.0,-11.109999999999996);
+\end{tikzpicture}}
+\end{center}
+
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1986}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3672}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2533}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1810}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Momento aproximado
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Qué pasa
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Qué ve el cliente
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cifra de referencia
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+0 & Mueren L y W & Error de conexión si usaba su \texttt{api} & --- \\
+≈ 0,8 s (hasta ≈ 1,8 s) & Líder nuevo & Las peticiones a otro
+\texttt{api} esperan la elección & B2 nodos: mediana 0,81 s \\
+Desde la elección & Los workers vivos siguen: su autoexpiración es de 5
+s y la elección dura menos & Sus jobs no cambian & B3 P8 \\
+Elección + ≥ 5 s & Reparación de los blobs que tenían copia en L o W &
+Nada & B4 R3: 7,9--8,5 s \\
+≈ 8 s & \texttt{attempt 2} en otro worker &
+\texttt{GET /\allowbreak{}jobs/\allowbreak{}J} sigue \texttt{RUNNING},
+cambia \texttt{worker}, \texttt{started\_\allowbreak{}at} se conserva &
+B3 P7: 7,85 s de mediana \\
++ duración del entrenamiento & \texttt{commit} & \texttt{SUCCEEDED}, un
+solo modelo & --- \\
+\end{longtable}
+}
+
+\textbf{Si W no estaba muerto} (solo aislado o congelado): se autoexpira
+a los 5 s y mata el runner; si aun así envía el \texttt{commit} del
+intento 1, recibe \texttt{409 stale\_\allowbreak{}attempt} y su
+artefacto queda huérfano hasta que el reconciliador lo borra.
+
+\textbf{Al volver L y W:} \texttt{meta} repite su WAL, entra como
+seguidor y recibe lo que le falta; el worker se registra con
+\texttt{incarnation+1}; el \texttt{store} conserva sus ficheros, que
+pasan a ser excedentes si ya se repararon; el \texttt{api} vuelve a
+responder y sus estadísticas reaparecen. Sin Pre-Vote, un nodo que
+vuelve puede forzar una elección extra (\textless{} 1,2 s). Un nodo que
+sigue lento puede forzar muchas (§5.5, punto 9).
+
+\textbf{Cómo comprobarlo:} enviar \texttt{J} con clave; anotar líder y
+\texttt{worker}; \texttt{docker kill} de ambos; consultar desde otro
+nodo hasta \texttt{SUCCEEDED}. Debe cumplirse: 0 operaciones fallidas
+con un cliente que conmuta, exactamente un modelo para \texttt{J},
+\texttt{attempt} = 2, los blobs registrados en 3 nodos vivos e
+inferencia correcta con el modelo nuevo.
+
+\subsection{5.4 Partición y heal}
+
+La partición no es parte del requisito de dos fallos, pero se diseñó y
+midió (3 \textbar{} 2 y 4 \textbar{} 1).
+
+\begin{itemize}
+\tightlist
+\item
+  La mayoría opera: 0 fallos de 88--90 (N1, líder en la mayoría) y de
+  100 (N2, líder en la minoría) {[}Medido{]}.
+\item
+  La minoría: \texttt{503} a los 5 s; inferencia con vista vieja hasta
+  30 s. Sus workers se autoexpiran y sus jobs se reasignan.
+\item
+  Tras reparar: convergencia en 0,55--1,07 s (9 heals), hueco sin líder
+  medio 694 ms {[}Medido{]}.
+\end{itemize}
+
+\subsection{5.5 Límites del requisito de dos fallos}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{El subproceso de entrenamiento.} Si lo mata una señal, el job
+  se reintenta (unos 7 s hasta la reasignación). Si la causa se repite,
+  por ejemplo falta de memoria, agota los 3 intentos y queda
+  \texttt{FAILED}
+  (\texttt{max\_\allowbreak{}attempts\_\allowbreak{}exceeded}). Un
+  runner que sale con un código de error sigue siendo terminal.
+\item
+  \textbf{La redundancia no se restaura sola.} Tras dos caídas,
+  \texttt{meta} queda en 3/5 hasta que un operador reviva los procesos.
+  Un tercer fallo antes de eso detiene las escrituras. \texttt{store} sí
+  recupera RF = 3 solo.
+\item
+  \textbf{Ventana de reparación:} hasta ≈ 8,5 s con menos de 3 copias.
+  Un tercer fallo ahí puede perder un blob.
+\item
+  \textbf{Elecciones largas:} si la mayoría pasa más de 5 s sin líder,
+  cada worker mata su job y gasta uno de sus 3 intentos.
+\item
+  \textbf{Disco:} un \texttt{meta} con el WAL dañado queda fuera
+  (consume un fallo de forma permanente). Reincorporar un nodo con el
+  volumen vacío no está soportado: perdería su voto persistido
+  {[}Diseño{]}.
+\item
+  \textbf{Datos de origen:} registrar un dataset \textbf{nuevo} necesita
+  el fichero en el \texttt{/\allowbreak{}seed/\allowbreak{}datasets} del
+  nodo que atiende. En el despliegue es el mismo directorio del host
+  montado en los 5. Una vez registrado, está replicado.
+\item
+  \textbf{Un solo host:} la independencia de fallos es la de los
+  contenedores.
+\item
+  \textbf{Descarga del dataset con una sola réplica viva.} El worker
+  prueba cada réplica una vez. Si dos de las tres cayeron, un error
+  transitorio al leer la tercera deja el job \texttt{FAILED}
+  (\texttt{dataset\_\allowbreak{}unavailable}) sin reintento {[}Diseño,
+  sin medir{]}.
+\item
+  \textbf{Un nodo lento o con pérdida desestabiliza el liderazgo.} Con
+  300 ms de retraso en el tráfico saliente de un nodo (\texttt{f3}) hubo
+  14 cambios de líder en unos 52 s (mandato 3 → 72); con 20 \% de
+  pérdida (\texttt{f4}), 11 en 57 s {[}Medido, n = 1 cada uno{]}.
+  Ninguna lectura falló, ningún lease venció y los jobs terminaron, pero
+  cada cambio es una ventana sin líder en la que las escrituras esperan.
+  Explicación probable {[}Suposición{]}: el plazo de RPC de 300 ms no
+  alcanza para ese nodo, que deja de recibir latidos a tiempo y, sin
+  Pre-Vote, sube el mandato y depone al líder. Se deja sin corregir:
+  cambiar el núcleo de Raft a días de la entrega arriesga la safety.
+\end{enumerate}
+
+\section{6. Qué no se probó y qué predicciones fallaron}
+
+\textbf{No medido:} respuesta perdida y duplicados a nivel de red (F8 y
+F9), nodo lento por CPU, retraso o pérdida en el tráfico entrante o en
+varios nodos, duración de los huecos sin líder bajo \texttt{f3} y
+\texttt{f4}, arranque en frío de un \texttt{api} antes de acabar la
+precarga, el reparador bajo sobrecarga o con un \texttt{pull} colgado,
+partición unidireccional o por proceso, tres fallos (salvo
+comprobaciones de seguridad), \texttt{max\_\allowbreak{}attempts}
+agotado y retiro de workers en el clúster.
+
+\textbf{Predicciones falladas más relevantes:}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1261}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2314}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3212}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3212}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campaña
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Predicción
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Observado
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Consecuencia
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+B4 R2 & Reparado en 6,2--9,2 s & Mediana 10,2 s, hasta 15,4 s & El
+tiempo dependía del backlog. Cambiado el reparador y repetido: 6,5--8,1
+s \\
+B5 P3.2 & \texttt{deploy} rápido & 6,4--7,7 s en frío & Precarga: 78,5
+ms \\
+B5 P7.2 & Inferencia sin esperar a \texttt{meta} & Cada petición
+esperaba 5 s & Modo degradado \\
+B6 S2 & (predecía el defecto) & p95 36 s sin quórum & Límite de 16
+peticiones en espera \\
+27 dic, revisión & El intento perdido podía reasignarse siempre & Con
+todos los workers afectados no quedaba hueco y los jobs no avanzaban &
+El intento perdido libera su hueco
+(\texttt{Test\allowbreak{}Plan\allowbreak{}Tick\allowbreak{}Reassigns\allowbreak{}When\allowbreak{}Every\allowbreak{}Worker\allowbreak{}Lost\allowbreak{}Its\allowbreak{}Attempt};
+en el clúster, cinco runners a la vez) \\
+27 dic, \texttt{f3} y \texttt{f4} & El job termina y el cliente no ve
+fallos & Se cumplió, pero con 14 y 11 cambios de líder, que ninguna
+predicción miraba & Límite declarado (§5.5, punto 9) \\
+B6 C7.2 & La mayoría no cambia de líder & Un nodo con conectividad
+parcial lo depuso & Coste aceptado de no tener Pre-Vote \\
+\end{longtable}
+}
+
+\textbf{Sin explicar:} en una serie de partición con el instrumento
+defectuoso (\texttt{n1-{}20261226T113428}, el script movía los cinco
+nodos) un job terminó \texttt{FAILED} en
+\texttt{attempt =\allowbreak{} 2}, sin modelo. Se descarta:
+
+\begin{itemize}
+\tightlist
+\item
+  que agotara los intentos (van 2 de 3);
+\item
+  que el agente informara como fallo una muerte que él provocó:
+  \texttt{execute} y \texttt{report}
+  (\texttt{internal/\allowbreak{}worker/\allowbreak{}agent.\allowbreak{}go})
+  no envían nada si el contexto está cancelado, que es lo que ocurre al
+  autoexpirarse o ante un \texttt{revoke} {[}Diseño, leído en el
+  código{]}.
+\end{itemize}
+
+La explicación candidata es \texttt{dataset\_\allowbreak{}unavailable}
+con los nodos incomunicados (§5.5) {[}Suposición{]}. Los registros
+guardados no contienen el \texttt{error\_\allowbreak{}code}: el agente
+de entonces no lo escribía en su log (desde el 27 dic sí, evento
+\texttt{job\_\allowbreak{}fail}). Esa serie no es evidencia de partición
+limpia, pero el caso queda abierto.
+
+\section{7. Seguridad}
+
+Un token estático por rol (\texttt{client}, \texttt{worker},
+\texttt{node}), comparación en tiempo constante,
+\texttt{401/\allowbreak{}403}, nunca registrados. Solo protege la
+frontera interna: la API pública v1 sigue sin autenticación. HTTP en
+claro en una red privada; sin protección de repetición (F20 y F21 no se
+cubren). Los tres tokens comparten el entorno del contenedor.
+\texttt{joblib.\allowbreak{}load} ejecuta código: es aceptable solo
+porque los artefactos los produce el propio worker y se verifican contra
+\texttt{meta}.
+
+\newpage
+
+\section{Anexo A. Registro de decisiones}
+
+Qué hacía Ray, qué alternativas había y qué se eligió. El registro
+completo, con su historia por bloques, está en
+\texttt{docs/\allowbreak{}DECISIONES.\allowbreak{}md}.
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1664}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1429}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2010}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2135}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2762}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Requisito
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Fase 1 (Ray)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Alternativas
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Diseño elegido
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Razón y compromiso
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Transporte & Ray Client y gRPC & gRPC, TCP propio &
+\texttt{net/\allowbreak{}http} y JSON & Sin dependencias; sin esquema
+tipado \\
+Descubrimiento & Dirección del head & registro, gossip, DHT & Lista
+estática por entorno & Cinco nodos conocidos; sin cambios de
+membresía \\
+Estado & SQLite y memoria & primario/respaldo, BD replicada & Raft
+propio, 5 réplicas & Tolera 2 caídas; toda escritura exige quórum \\
+Lecturas & SQLite local & seguidor, lease de líder & ReadIndex &
+Linealizable; cuesta una ronda de latidos \\
+Puntero activo al inferir & SQLite local & ReadIndex siempre & TTL 1 s,
+vista vieja 30 s & Disponibilidad a cambio de obsolescencia acotada \\
+Scheduling & Scheduler de Ray & round-robin, aleatorio & Menos carga, en
+el líder & Política comprobable; vista que puede estar atrasada \\
+Fallo de workers & Heartbeats internos & gossip, φ-accrual & Latido 1 s,
+lease 7 s, autoexpiración 5 s & El aislado para antes de la
+reasignación; unos 7 s de detección \\
+Reintentos & \texttt{max\_\allowbreak{}retries=\allowbreak{}0} &
+reintento ciego & \texttt{attempt+1} con fencing, máximo 3 & Un solo
+modelo por job \\
+Runner matado & --- & \texttt{FAILED}, \texttt{fail} reintentable &
+Abandonar el intento & No cambia el protocolo; agota intentos si se
+repite \\
+Artefactos & Filesystem compartido & quórum de escritura 2 &
+\texttt{store} con RF = 3 & Cabe justo tras dos caídas; triplica el
+espacio \\
+Huérfanos & Sin recolección & promover & Limpiar, nunca promover & Las
+métricas solo las tenía el worker caído \\
+Partición & No declarado & AP con reconciliación & CP & La minoría no
+escribe \\
+Duplicados en el borde & Ninguno & at-least-once &
+\texttt{Idempotency-{}Key} opcional & Sin clave, un reintento duplica \\
+Failover entre \texttt{api} & Ray Client & balanceador, DNS & En el
+cliente & No oculta una operación distribuida; el cliente debe
+conmutar \\
+Backpressure & Cola sin tope & --- & Cola de 16 y 16 esperas a
+\texttt{meta} & Rechaza en vez de acumular \\
+Pre-Vote y snapshots & --- & implementarlos & No implementados & Un nodo
+lento causa elecciones repetidas; el log no se compacta \\
+Seguridad & Ninguna & mTLS & Token por rol en la frontera interna & Sin
+cifrado ni protección de repetición; API pública abierta \\
+\end{longtable}
+}
+
+\newpage
+
+\section{Anexo B. Comparación entre Ray y la versión nativa}
+
+Solo cifras ya medidas. Fase 1: Ray 2.52.0
+(\texttt{docs/\allowbreak{}EXPERIMENTOS\_\allowbreak{}FASE\_\allowbreak{}1.\allowbreak{}md}).
+Nativo: Bloques 2 a 6. Un solo host en ambos casos.
+
+\textbf{Las dos campañas no se diseñaron para compararse.} Cambian el
+número de nodos, los slots, los límites de memoria, la forma de matar y
+el reloj de medida. Las diferencias de comportamiento son comparables;
+las de tiempo son orientativas.
+
+\subsection{Configuración}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2683}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3120}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4197}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ray
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Nativo
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Contenedores & head, 2 workers y api & 5 nodos iguales \\
+Workers & 2 de 2 CPU y 3 GB; 4 tareas a la vez & 5 de 2 CPU y 2,5 GB
+(compartidos con \texttt{meta}, \texttt{store}, \texttt{api}); 5 jobs a
+la vez \\
+Estado & SQLite en la API y memoria & 5 réplicas Raft \\
+Artefactos & Filesystem del host & 3 copias en \texttt{store} \\
+Dependencias de coordinación & Ray & Ninguna: Go con biblioteca
+estándar \\
+\end{longtable}
+}
+
+\subsection{Comportamiento ante fallos}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2576}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3570}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3854}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Escenario
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ray
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Nativo
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Muere el worker durante un \texttt{mlp} & La tarea falla en 0,16 s y el
+cliente lo ve a los 0,4 s. Job \texttt{FAILED}, sin reintento (E1) &
+\texttt{attempt 2} a los 6,26--6,38 s; job \texttt{SUCCEEDED} con un
+modelo (P1, n = 5). Ray mató el contenedor; aquí, el proceso \\
+Membresía tras morir un nodo & \texttt{DEAD} a los 29,4 s & Lease de 7
+s \\
+La API cae con un job en curso & La tarea muere a los 0,19 s y el job se
+pierde (E2) & El job no depende del \texttt{api}: 0 jobs sin terminar
+(A1) \\
+La API cae con el job terminado y sin consultar & Resultado perdido y
+artefacto huérfano (E2b) & El worker confirma por \texttt{commit}; no
+existe ese estado \\
+Cae el coordinador & No se probó la caída del head & Elección en
+0,64--0,66 s de mediana \\
+Dos fallos a la vez & No implementado & 0 operaciones fallidas en
+D1--D4, con un cliente que conmuta \\
+Partición & No se probó & La mayoría opera y la minoría responde 503 \\
+\end{longtable}
+}
+
+\subsection{Rendimiento}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3405}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3405}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3191}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Medida
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ray
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Nativo
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Lote de 8 \texttt{tfidf\_\allowbreak{}logreg} & 78,2 s, reparto 4--4
+(E3, una ejecución) & 73,8 s, reparto \{1,2,2,2,1\} (P4) \\
+Job aislado \texttt{tfidf\_\allowbreak{}logreg} & 29,2 s de media (E0, n
+= 3) & No medido en las mismas condiciones \\
+Inferencia p50 / p95 & No medido & 22,8 / 29,1 ms \\
+\texttt{GET /\allowbreak{}jobs/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+p50 / p95 & No medido & 7,4 / 8,6 ms \\
+p99, arranque, consumo de CPU y memoria & No medido & No medido \\
+\end{longtable}
+}
+
+El lote no muestra que el nativo sea más rápido: tiene un slot más y
+limita BLAS a un hilo.
+
+\subsection{Lo que cuesta y lo que se gana}
+
+\textbf{Gana el nativo:} el estado sobrevive a la caída de cualquier par
+de procesos o nodos, los jobs se reintentan, los artefactos se replican
+y verifican, los tiempos de inicio y fin son reales y no hay SPOF en el
+servidor.
+
+\textbf{Gana Ray:}
+
+\begin{itemize}
+\tightlist
+\item
+  Detecta el fallo de una tarea en 0,16 s; el nativo tarda unos 6 a 7 s
+  porque solo tiene timeouts.
+\item
+  Ofrece tareas y actores generales, recursos lógicos y dashboard. STORM
+  no los reconstruye porque este problema no los necesita.
+\item
+  Mucho menos código propio y menos que operar.
+\end{itemize}
+
+\textbf{Coste del nativo:} 3× de espacio por blob, toda escritura exige
+quórum, el failover entre \texttt{api} pasa al cliente y la depuración
+se hace sobre logs JSON, sin dashboard.
+
+\subsection{Complejidad}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4058}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2075}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3868}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ray (Fase 1)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Nativo
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Líneas de Go de producción (sin arnés de simulación) & 0 & ≈ 8.300, de
+ellas \texttt{meta} ≈ 3.000 y Raft ≈ 1.700 \\
+Líneas de Python en \texttt{src} & ≈ 3.000 (commit \texttt{ad0935a}) & ≈
+4.800, con ML y código que solo usan los tests \\
+Tests & 284 & 497 de Python, más los de Go \\
+\end{longtable}
+}
+
+Las líneas de Python se contaron igual en las dos versiones (todos los
+\texttt{.\allowbreak{}py} de \texttt{src}, con comentarios y líneas en
+blanco). Retirar Ray costó unas 1.800 líneas más de Python y unas 8.300
+de Go.
+
+\newpage
+
+\section{Anexo C. Campaña del 27 de diciembre}
+
+Script:
+\texttt{scripts/\allowbreak{}experiments/\allowbreak{}b7\_\allowbreak{}pending.\allowbreak{}py},
+con las predicciones confirmadas en el commit \texttt{fe47fa0}, antes de
+medir. Datos: \texttt{experiments/\allowbreak{}fase3/\allowbreak{}}. Un
+host, 5 nodos, jobs \texttt{mlp} sobre digit-recognizer, n = 1 por
+escenario (\texttt{par-{}ww} se ejecutó dos veces).
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1977}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3931}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2454}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1638}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Escenario
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Qué cae
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Predicciones
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Hasta \texttt{attempt 2}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{par-{}ww} & dos procesos \texttt{worker} & 8/8 (dos veces) & 7,2
+s \\
+\texttt{par-{}aa} & dos \texttt{api} & 7/7 & --- \\
+\texttt{par-{}sw} & un \texttt{store} y el \texttt{worker} que entrena &
+8/8 & 7,0 s \\
+\texttt{par-{}sa} & un \texttt{store} y un \texttt{api} & 7/7 & --- \\
+\texttt{par-{}wa} & el \texttt{worker} que entrena y un \texttt{api} &
+8/8 & 7,5 s \\
+\texttt{par-{}ms} & el \texttt{meta} líder y un \texttt{store} & 7/7 &
+--- \\
+\texttt{nodos} & el nodo líder y otro que entrena & 8/8 & 8,9 s \\
+\texttt{runners2} & dos runners & 8/8 & 7,0 s \\
+\texttt{runners5} & los cinco runners & 8/8 & 6,8--7,7 s \\
+\texttt{f3} & 300 ms de retraso saliente en el nodo que entrena & 7/7 &
+--- \\
+\texttt{f4} & 20 \% de pérdida saliente en el nodo que entrena & 6/6 &
+--- \\
+\end{longtable}
+}
+
+Las 82 predicciones de la ejecución completa se cumplieron.
+
+\subsection{Lo que las predicciones no miraban}
+
+Eventos \texttt{became\_\allowbreak{}leader} posteriores a la inyección:
+\texttt{f3}, 14 en unos 52 s (mandato 3 → 72; el nodo lento era el líder
+inicial); \texttt{f4}, 11 en 57 s (el nodo con pérdida no era el líder
+inicial y lo fue varias veces después). En \texttt{f3} y \texttt{f4} no
+hubo \texttt{worker\_\allowbreak{}expired} ni
+\texttt{self\_\allowbreak{}lease\_\allowbreak{}expired}. La causa
+propuesta (plazo de RPC de 300 ms y ausencia de Pre-Vote) no está
+verificada.
+
+\subsection{Límites del instrumento}
+
+Solo se cuentan como operaciones de cliente las lecturas de jobs durante
+el fallo. No se midió la duración de los huecos sin líder ni hubo un
+control independiente de que \texttt{netem} aplicara la magnitud pedida.
+
+\newpage
+
+\section{Anexo D. Declaración de uso de IA}
+
+Cada bloque añade una entrada. La responsabilidad de entender, probar,
+explicar y modificar lo entregado es del estudiante.
+
+\begin{verbatim}
+ai_use:
+  used: true
+  tools:
+    - "Claude Sonnet 5.5 (asistente conversacional, sin modo agente): Fase 1 y Bloque 1"
+    - "Claude Sonnet 5.5 (asistente conversacional, sin modo agente): Bloques 0 y 2 a 6"
+    - "Claude Sonnet 5.6 (chat que genera archivos y comandos; el autor los ejecuta): Bloque 7"
+  blocks:
+    - block: 1
+      date: 2026-12-11
+      activities:
+        - architecture discussion (frontera Python-Go, protocolo, decisiones)
+        - implementation (refactor Python, esqueleto Go, harness, nodeinit, scripts)
+        - debugging (fallos de red en la construcción de la imagen, arnés de tests lento)
+        - test generation (Python y Go)
+        - experiment design (scripts de inyección de fallos)
+        - documentation drafting
+      verification:
+        - 316 tests Python y 63 tests Go, estos últimos con -race y repetidos
+        - tests de contrato ejecutados contra dos implementaciones (SQLite y FakeCluster)
+        - clúster de 5 nodos levantado en Docker y fallos F1, F2, F3 (congelado), F4, F5, F6 y F7 observados a mano
+        - shellcheck sobre los scripts de fallo
+        - revisión manual del código y de los documentos generados
+      known_limits:
+        - parte de los scripts se validó con un docker simulado, no con el real
+        - F4 y el retraso de F3 solo actúan sobre el tráfico saliente
+    - block: 2
+      date: 2026-12-15
+      activities: [diseño de Raft y del WAL, implementación, generación de tests, diseño de experimentos, documentación]
+      verification:
+        - tests deterministas sobre red y reloj simulados
+        - mutaciones manuales (docs/MUTANTES_BLOQUE_2.md)
+        - campaña en el clúster con predicciones escritas antes
+      known_limits:
+        - transporte HTTP de Raft sin mutantes
+    - block: 3
+      date: 2026-12-19
+      activities: [diseño de membresía y scheduling, implementación del agente, tests, experimentos, documentación]
+      verification:
+        - campaña P1 a P8 con predicciones escritas antes
+        - defecto del runner huérfano hallado al leer P1 y cubierto con un test
+    - block: 4
+      date: 2026-12-20
+      activities: [diseño de store y reparación, implementación, tests, experimentos, documentación]
+      verification:
+        - campaña R0 a R7b con predicciones fijadas en un commit anterior a la medida
+      known_limits:
+        - el asistente escribió código sin poder compilarlo en su entorno; el autor lo compiló y probó
+    - block: 5
+      date: 2026-12-23
+      activities: [integración de la API Python con el clúster, tests, experimentos, documentación]
+      verification:
+        - contraste del orden de réplicas entre Go y Python
+        - 71 predicciones evaluadas en la primera medida (64 dentro, 5 fuera, 2 no evaluables)
+    - block: 6
+      date: 2026-12-26
+      activities: [partición, duplicados y sobrecarga, corrección de defectos, pruebas públicas, documentación]
+      verification:
+        - control del instrumento antes de medir
+        - campaña de partición, agujero negro y sobrecarga; series defectuosas conservadas
+    - block: 7
+      date: 2026-12-26
+      activities: [informe de arquitectura, comparación Ray/nativo, README, reintento ante muerte del runner y hueco del intento perdido, con tests]
+      verification:
+        - nombres de los tests citados comprobados contra el repositorio
+        - afirmaciones sobre el runner y los esquemas de la API contrastadas con el código
+\end{verbatim}
+
+\subsection{Ejemplos de propuestas corregidas}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2736}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3820}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3444}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Propuesta inicial
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cómo se detectó
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Corrección
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Un solo CRC por registro del WAL & Revisión de la regla de recuperación:
+un bit dañado en \texttt{len} parecería una cola cortada & Dos CRC,
+probado volteando bits \\
+Matar el grupo de procesos arrastraba al runner & Lectura del
+experimento P1 & \texttt{Pdeathsig} y
+\texttt{Test\allowbreak{}Runner\allowbreak{}Dies\allowbreak{}When\allowbreak{}Agent\allowbreak{}Is\allowbreak{}Killed} \\
+Autoexpiración comprobada solo al empezar cada \texttt{Tick} & Lectura
+del código antes de la campaña de partición & Vigilante aparte y
+\texttt{Test\allowbreak{}Self\allowbreak{}Lease\allowbreak{}Expires\allowbreak{}While\allowbreak{}Heartbeat\allowbreak{}Hangs} \\
+Cada inferencia esperaba 5 s sin quórum & Medida A7 & Modo degradado \\
+El script de partición movía los cinco nodos & Resultados incoherentes
+en la mayoría & Mueve solo la minoría; las series defectuosas se
+conservan declaradas \\
+\end{longtable}
+}
+
+\end{document}

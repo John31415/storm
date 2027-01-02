@@ -1,193 +1,330 @@
 \section{1. Servicio y garantías}
 
-\subsection{1.1 Problema}
+\subsection{1.1 El problema}
 
-Muchos experimentos de entrenamiento concurrentes, workers que aparecen
-y desaparecen, datasets y modelos que se mueven entre máquinas, un
-estado de jobs que debe sobrevivir a fallos y modelos que luego hay que
-servir. El algoritmo de aprendizaje no es la parte difícil.
+STORM (\emph{Scalable Training, Orchestration, Replication and Machine
+Learning Model Deployment}) es una plataforma de entrenamiento y
+\emph{serving} de modelos. El algoritmo de aprendizaje no es la parte
+difícil. Lo difícil es que muchos entrenamientos se ejecutan a la vez,
+las máquinas fallan, datasets y modelos deben moverse entre nodos, el
+estado de cada trabajo tiene que sobrevivir y los modelos elegidos deben
+seguir respondiendo.
+
+El sistema se construyó dos veces sobre el mismo contrato externo:
+primero con Ray, como prototipo, y después sin él. Este informe describe
+la segunda versión y usa «la versión con Ray» cuando compara.
 
 \subsection{1.2 Clientes y operaciones}
 
-El contrato público (v1) se congeló en la Fase 1 y no cambió de rutas ni
-de semántica.
-
 {\def\LTcaptype{table} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1871}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2044}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6084}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1584}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3766}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4650}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Cliente
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Operación
+Necesita
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Resultado observable
+El sistema le promete
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Quien entrena & \texttt{POST /\allowbreak{}datasets},
-\texttt{GET /\allowbreak{}datasets[/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}]}
-& Dataset registrado por ruta relativa \\
-Quien entrena & \texttt{POST /\allowbreak{}jobs},
-\texttt{GET /\allowbreak{}jobs[/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}]}
-& Job \texttt{PENDING → RUNNING → SUCCEEDED |\allowbreak{} FAILED}, con
-métricas y modelo \\
-Quien sirve &
-\texttt{GET /\allowbreak{}models[/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}]},
-\texttt{POST /\allowbreak{}models/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}/\allowbreak{}deploy}
-& Versiones conservadas y \textbf{un solo modelo activo por nombre}.
-Volver a una versión anterior es otro \texttt{deploy} \\
-Quien sirve &
-\texttt{POST /\allowbreak{}inference/\allowbreak{}\{\allowbreak{}model\_\allowbreak{}id\}\allowbreak{}}
-& Predicción, solo del modelo activo \\
-Operador & \texttt{GET /\allowbreak{}workers},
-\texttt{GET /\allowbreak{}inference/\allowbreak{}stats} & Miembros vivos
-y muertos, total, errores, latencia media y p95 \\
+Quien entrena & Registrar datasets, enviar trabajos y consultar su
+estado & El trabajo aceptado no se pierde y termina en
+\texttt{SUCCEEDED} con un modelo, o en \texttt{FAILED} con una causa \\
+Quien sirve & Listar modelos, activar una versión y pedir predicciones &
+Solo el modelo activo responde y cambiar de versión es atómico \\
+Operador & Ver los workers y las estadísticas de inferencia & Qué nodos
+están vivos, cuántas inferencias y errores hubo y con qué latencia \\
 \end{longtable}
 }
 
-Algoritmos (lista cerrada): \texttt{linear\_\allowbreak{}regression},
-\texttt{tfidf\_\allowbreak{}logreg}, \texttt{kmeans}, \texttt{mlp}.
-Errores:
+Hay una API HTTP en cada nodo y todas son equivalentes. El cliente
+conoce varias direcciones y, si una falla, prueba otra.
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2214}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2747}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5040}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Operación
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ruta
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Resultado
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Registrar dataset & \texttt{POST /\allowbreak{}datasets} con
+\texttt{name} y \texttt{path} & \texttt{201}. \texttt{path} es relativa
+al directorio de datasets; el formato (\texttt{csv} o \texttt{jsonl}) y
+el tamaño salen del fichero \\
+Consultar datasets & \texttt{GET /\allowbreak{}datasets},
+\texttt{GET /\allowbreak{}datasets/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+& \texttt{id}, \texttt{name}, \texttt{path}, \texttt{format},
+\texttt{size\_\allowbreak{}bytes}, \texttt{created\_\allowbreak{}at} \\
+Enviar trabajo & \texttt{POST /\allowbreak{}jobs} con
+\texttt{dataset\_\allowbreak{}id}, \texttt{algorithm}, \texttt{target},
+\texttt{params} y cabecera opcional \texttt{Idempotency-{}Key} &
+\texttt{201} con estado \texttt{PENDING}; el trabajo ya está
+replicado \\
+Consultar trabajos & \texttt{GET /\allowbreak{}jobs},
+\texttt{GET /\allowbreak{}jobs/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+& \texttt{id}, \texttt{dataset\_\allowbreak{}id}, \texttt{algorithm},
+\texttt{params}, \texttt{status}, tiempos, \texttt{metrics},
+\texttt{model\_\allowbreak{}id}, \texttt{attempt}, \texttt{worker},
+\texttt{error}, \texttt{error\_\allowbreak{}code} \\
+Listar workers &
+\texttt{GET /\allowbreak{}workers?status=\allowbreak{}ALIVE} o
+\texttt{DEAD} & \texttt{hostname}, \texttt{status},
+\texttt{cpus\_\allowbreak{}total} \\
+Listar modelos & \texttt{GET /\allowbreak{}models?name=\allowbreak{}},
+\texttt{GET /\allowbreak{}models/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+& \texttt{id}, \texttt{name}, \texttt{version}, \texttt{algorithm},
+\texttt{job\_\allowbreak{}id}, \texttt{metrics},
+\texttt{created\_\allowbreak{}at}, \texttt{is\_\allowbreak{}active} \\
+Activar versión &
+\texttt{POST /\allowbreak{}models/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}/\allowbreak{}deploy}
+& \texttt{200}. Sobre una versión anterior es un \emph{rollback} \\
+Inferencia &
+\texttt{POST /\allowbreak{}inference/\allowbreak{}\{\allowbreak{}model\_\allowbreak{}id\}\allowbreak{}}
+con \texttt{features} & \texttt{model\_\allowbreak{}id},
+\texttt{prediction}. Solo sobre el modelo activo \\
+Estadísticas & \texttt{GET /\allowbreak{}inference/\allowbreak{}stats} &
+Global y por modelo: total, errores, latencia media y p95 \\
+\end{longtable}
+}
+
+La lista de algoritmos es cerrada:
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2680}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3116}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4204}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Algoritmo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{target}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Parámetros admitidos en \texttt{params}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{linear\_\allowbreak{}regression} & Obligatorio &
+\texttt{test\_\allowbreak{}size}, \texttt{random\_\allowbreak{}state} \\
+\texttt{tfidf\_\allowbreak{}logreg} & Obligatorio &
+\texttt{test\_\allowbreak{}size}, \texttt{random\_\allowbreak{}state},
+\texttt{max\_\allowbreak{}features} (100 a 200 000),
+\texttt{max\_\allowbreak{}iter} (1 a 2000) \\
+\texttt{kmeans} & No admite & \texttt{n\_\allowbreak{}clusters} (2 a
+50), \texttt{n\_\allowbreak{}init} (1 a 100),
+\texttt{random\_\allowbreak{}state}, \texttt{features} \\
+\texttt{mlp} & Obligatorio & \texttt{test\_\allowbreak{}size},
+\texttt{random\_\allowbreak{}state},
+\texttt{hidden\_\allowbreak{}layer\_\allowbreak{}size} (1 a 1024),
+\texttt{max\_\allowbreak{}iter} (1 a 2000) \\
+\end{longtable}
+}
+
+Cada entrenamiento correcto crea la versión siguiente del modelo llamado
+\emph{dataset}-\emph{algoritmo} y la activa. Se conservan todas las
+versiones.
+
+\subsection{1.3 Ciclo de vida de un trabajo}
+
+\begin{center}\begin{tikzpicture}[s/.style={draw,rounded corners,minimum width=2.8cm,minimum height=0.8cm,font=\small\ttfamily},
+ e/.style={-{Stealth},semithick},l/.style={font=\scriptsize,align=center,inner sep=1.5pt}]
+\node[s] (p) at (0,0) {PENDING};
+\node[s] (r) at (5.5,0) {RUNNING};
+\node[s] (ok) at (11.5,0.9) {SUCCEEDED};
+\node[s] (f) at (11.5,-0.9) {FAILED};
+\draw[e] (-3.6,0) -- node[l,above] {POST /jobs} (p);
+\draw[e] (p) -- node[l,above] {un worker empieza} (r);
+\draw[e] (r) -- node[l,above,sloped] {commit} (ok);
+\draw[e] (r) -- node[l,below,sloped] {fallo} (f);
+\draw[e] (p.south) to[bend right=22] node[l,below] {sin intentos disponibles} (f.south west);
+\draw[e] (r) to[loop above] node[l] {reasignación: attempt + 1} (r);
+\end{tikzpicture}\end{center}
+
+
+Los estados terminales son definitivos y no existe la cancelación. Si el
+nodo que entrena falla, el trabajo sigue en \texttt{RUNNING}, cambia de
+\texttt{worker} y sube su \texttt{attempt}. Puede intentarse hasta tres
+veces.
+
+\subsection{1.4 Errores}
+
+Todos tienen la forma
 \texttt{\{\allowbreak{}"error":\allowbreak{} "<código>",\allowbreak{} "detail":\allowbreak{} "<texto>"\}\allowbreak{}}.
-El código es contrato y el texto no.
+El código es estable; el texto no.
 
-\textbf{Extensiones aditivas} respecto a la Fase 1: tiempos reales de
-inicio y fin; campos \texttt{worker}, \texttt{attempt} (número de
-intento, \texttt{0} si nunca se asignó) y
-\texttt{error\_\allowbreak{}code} en el job; códigos de error
-normalizados; cabecera opcional \texttt{Idempotency-{}Key} en
-\texttt{POST /\allowbreak{}jobs}, códigos
-\texttt{cluster\_\allowbreak{}unavailable},
-\texttt{dataset\_\allowbreak{}upload\_\allowbreak{}failed} e
-\texttt{idempotency\_\allowbreak{}key\_\allowbreak{}conflict}, y
-cabecera de respuesta \texttt{X-{}Storm-{}Stats-{}Missing}.
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1615}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2273}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6112}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+HTTP
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Código
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cuándo
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+404 & \texttt{dataset\_\allowbreak{}not\_\allowbreak{}found},
+\texttt{job\_\allowbreak{}not\_\allowbreak{}found},
+\texttt{model\_\allowbreak{}not\_\allowbreak{}found},
+\texttt{dataset\_\allowbreak{}file\_\allowbreak{}not\_\allowbreak{}found}
+& El recurso o el fichero no existe \\
+409 & \texttt{dataset\_\allowbreak{}already\_\allowbreak{}exists} &
+Nombre de dataset repetido \\
+409 & \texttt{model\_\allowbreak{}not\_\allowbreak{}deployed} &
+Inferencia sobre una versión no activa \\
+409 & \texttt{idempotency\_\allowbreak{}key\_\allowbreak{}conflict} &
+Misma clave con otro cuerpo \\
+422 & \texttt{invalid\_\allowbreak{}dataset\_\allowbreak{}path},
+\texttt{unsupported\_\allowbreak{}dataset\_\allowbreak{}format},
+\texttt{algorithm\_\allowbreak{}not\_\allowbreak{}available},
+\texttt{invalid\_\allowbreak{}job\_\allowbreak{}params},
+\texttt{invalid\_\allowbreak{}features},
+\texttt{validation\_\allowbreak{}error} & Petición inválida \\
+500 & \texttt{inference\_\allowbreak{}failed} & El modelo falló al
+predecir \\
+503 & \texttt{submission\_\allowbreak{}failed} & El clúster no aceptó el
+trabajo; incluye \texttt{job\_\allowbreak{}id} \\
+503 & \texttt{dataset\_\allowbreak{}upload\_\allowbreak{}failed} & No se
+pudieron guardar las réplicas del dataset \\
+503 & \texttt{model\_\allowbreak{}artifact\_\allowbreak{}unavailable} &
+Ninguna réplica del modelo está disponible o íntegra \\
+503 & \texttt{cluster\_\allowbreak{}unavailable} & No hay mayoría de
+nodos para responder \\
+\end{longtable}
+}
 
-\subsection{1.3 Modelo de fallos}
+El campo \texttt{error\_\allowbreak{}code} de un trabajo fallido toma
+uno de estos valores: \texttt{training\_\allowbreak{}error} (el
+algoritmo lanzó una excepción), \texttt{runner\_\allowbreak{}crashed}
+(el proceso de entrenamiento terminó mal),
+\texttt{dataset\_\allowbreak{}unavailable},
+\texttt{artifact\_\allowbreak{}upload\_\allowbreak{}failed},
+\texttt{worker\_\allowbreak{}lost} (murió el worker del último intento)
+y \texttt{max\_\allowbreak{}attempts\_\allowbreak{}exceeded}.
+
+\subsection{1.5 Modelo de fallos}
 
 \begin{itemize}
 \tightlist
 \item
-  \textbf{Se tolera:} dos fallos simultáneos cualesquiera, de procesos o
-  de nodos completos, partiendo del sistema sano (5 nodos arriba y cada
-  blob con 3 copias). Un fallo es una parada (\emph{crash-recovery}): el
-  disco sincronizado sobrevive.
+  \textbf{Se tolera} la parada simultánea de dos componentes
+  cualesquiera, sean procesos o nodos completos, partiendo del sistema
+  sano. Lo guardado en disco sobrevive a la parada.
 \item
   \textbf{Se diseñó además} para retraso, pérdida y duplicación de
-  mensajes y para particiones.
+  mensajes y para particiones de red, con los límites del capítulo 5.
 \item
   \textbf{No se cubre:} fallos bizantinos, pérdida o corrupción del
-  disco de un \texttt{meta}, un tercer fallo, pérdida del host.
+  disco de un nodo de metadatos, un tercer fallo ni la pérdida de la
+  máquina anfitriona.
 \end{itemize}
 
-\subsection{1.4 Garantías de safety}
+\subsection{1.6 Garantías de corrección}
+
+La columna de evidencia usa las etiquetas del capítulo 0.
 
 {\def\LTcaptype{table} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.0336}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2062}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1430}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2450}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1722}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.0382}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2342}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1816}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1732}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1753}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1975}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-\#
+Nº
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 Garantía
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 Dónde se implementa
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Invariante que la sostiene
+Invariante
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 Evidencia
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Cómo se falsaría
+Se falsaría si
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-G1 & Lo confirmado por \texttt{meta} no se pierde ni se duplica con ≤ 2
-réplicas caídas & Raft propio (\texttt{internal/\allowbreak{}raft}), WAL
-con \texttt{fsync} antes de responder & Toda entrada confirmada está en
-≥ 3 de 5 réplicas. Dos mayorías se intersecan & {[}Medido{]}
-``exactamente una vez'' correcto en las 30 pruebas de dos \texttt{meta}
-caídos. {[}Test{]}
-\texttt{Test\allowbreak{}Progress\allowbreak{}With\allowbreak{}Majority},
-\texttt{Test\allowbreak{}Restart\allowbreak{}Recovers\allowbreak{}With\allowbreak{}File\allowbreak{}WAL}
-& Un id confirmado ausente tras la elección \\
-G2 & La minoría de una partición no confirma escrituras & Quórum de Raft
-y CheckQuorum & Confirmar exige 3 copias persistidas & {[}Medido{]} 0
-confirmaciones de la minoría en 10/10 (seguidor o líder aislado) y en
-las series N1 y N2. {[}Test{]}
-\texttt{Test\allowbreak{}Isolated\allowbreak{}Leader\allowbreak{}Cannot\allowbreak{}Commit}
-& Un id enviado solo a la minoría presente tras el heal \\
-G3 & Un modelo reconocido tiene su artefacto, y no hay modelo sin job
-\texttt{SUCCEEDED} & Comando \texttt{commit} de \texttt{meta} & Un solo
-comando marca \texttt{SUCCEEDED}, crea el \texttt{Model} y registra el
-artefacto & {[}Test{]}
-\texttt{Test\allowbreak{}Commit\allowbreak{}Marks\allowbreak{}Job\allowbreak{}And\allowbreak{}Creates\allowbreak{}Active\allowbreak{}Model\allowbreak{}Together}
-& Modelo sin job \texttt{SUCCEEDED}, o al revés, tras matar al líder
-durante el \texttt{commit} \\
-G4 & Un artefacto reconocido tiene ≥ 3 réplicas registradas &
-\texttt{store} (publicación atómica) y validación de \texttt{commit} &
-No existe \texttt{Model} sin \texttt{min\_\allowbreak{}replicas} = 3 ids
-distintos y conocidos & {[}Medido{]} 3 registradas = 3 físicas en R0.
-{[}Diseño{]} ver límite en §1.6 & \texttt{commit} con 2 réplicas
-aceptado \\
-G5 & Un job tiene a lo sumo un modelo & Fencing por
-\texttt{(\allowbreak{}attempt,\allowbreak{} incarnation)\allowbreak{}},
-un \texttt{model\_\allowbreak{}id} derivado de
-\texttt{job\_\allowbreak{}id} & Solo el intento vigente de la
-encarnación viva muta el job & {[}Medido{]} 1 modelo por job en 20 jobs
-con fallo. {[}Test{]}
-\texttt{Test\allowbreak{}Stale\allowbreak{}Attempt\allowbreak{}Cannot\allowbreak{}Commit\allowbreak{}And\allowbreak{}Leaves\allowbreak{}No\allowbreak{}Model}
-& Dos modelos para un \texttt{job\_\allowbreak{}id}, o \texttt{commit}
-viejo aceptado \\
-G6 & Un solo modelo activo por nombre &
-\texttt{active\allowbreak{}By\allowbreak{}Name} en la máquina de estados
-& Un mapa tiene un valor por clave & {[}Diseño{]} por construcción & Dos
-modelos con \texttt{is\_\allowbreak{}active} y el mismo nombre \\
-G7 & Nunca se cargan bytes distintos de los registrados & Cliente de
-réplicas del \texttt{api} & SHA-256 comparado con el de \texttt{meta}
-antes de publicar en la caché & {[}Medido{]} SHA de la caché igual al
-registrado. {[}Test{]} se descartan réplicas corruptas & Cargar un
-fichero con otro hash \\
-G8 & Un \texttt{deploy} fallido no cambia el activo &
-\texttt{Deployment\allowbreak{}Service.\allowbreak{}deploy} & Se carga
-el artefacto \textbf{antes} de activar & {[}Medido{]} 503 en 48 ms con
-las 3 réplicas caídas, puntero intacto & Puntero cambiado tras un 503 \\
-G9 & Reintentar \texttt{POST /\allowbreak{}jobs} con la misma
-\texttt{Idempotency-{}Key} no crea otro job &
-\texttt{Job\allowbreak{}Service}, \texttt{create\_\allowbreak{}job} &
-\texttt{job\_\allowbreak{}id =\allowbreak{} uuid5(\allowbreak{}espacio,\allowbreak{} clave)\allowbreak{}}
-y creación idempotente por id & {[}Medido{]} 8/8 ensayos con 1 job y 10
-POST concurrentes dan 1 job. {[}Test{]}
-\texttt{tests/\allowbreak{}unit/\allowbreak{}test\_\allowbreak{}api\_\allowbreak{}idempotency\_\allowbreak{}key.\allowbreak{}py}
-& Dos jobs con la misma clave \\
-G10 & Nunca se sirve un modelo que no haya sido activo, y su
-obsolescencia está acotada & Puntero en Raft, TTL y modo degradado en el
-\texttt{api} & Edad de la vista ≤ 1 s con \texttt{meta} sano, ≤ 30 s sin
-él & {[}Medido{]} ventana máxima 1004,1 ms. Vista vieja servida hasta el
-plazo y después 503 & Respuesta 200 con una vista de más de 30 s \\
+G1 & Lo confirmado no se pierde ni se duplica con dos réplicas de
+metadatos caídas & Raft propio, con registro en disco antes de responder
+& Toda entrada confirmada está en 3 de 5 réplicas & Medido: 30 pruebas
+con dos réplicas caídas. Test & Un trabajo confirmado desaparece tras
+una elección \\
+G2 & El lado minoritario de una partición no confirma escrituras &
+Quórum de Raft & Confirmar exige 3 copias & Medido: 0 confirmaciones de
+la minoría. Test & Aparece tras reparar la red un dato enviado solo a la
+minoría \\
+G3 & No hay modelo sin trabajo \texttt{SUCCEEDED} ni al revés & Comando
+\texttt{commit} & Un solo comando marca el trabajo y crea el modelo &
+Test & Existe uno sin el otro \\
+G4 & Todo artefacto reconocido tiene 3 réplicas registradas & Servicio
+de almacenamiento y validación del \texttt{commit} & No hay modelo con
+menos de 3 réplicas distintas & Medido: registradas igual a físicas & Se
+acepta un \texttt{commit} con 2 \\
+G5 & Un trabajo tiene como mucho un modelo & Comprobación de intento y
+encarnación & Solo el intento vigente modifica el trabajo & Medido: 20
+trabajos con fallo. Test & Dos modelos para un trabajo \\
+G6 & Un solo modelo activo por nombre & Mapa nombre a modelo activo &
+Una clave tiene un valor & Diseño & Dos activos con el mismo nombre \\
+G7 & Nunca se cargan bytes distintos de los registrados & API de
+inferencia & Se compara el SHA-256 antes de usar el fichero & Medido y
+Test con réplicas corruptas & Se carga un fichero con otro hash \\
+G8 & Un \texttt{deploy} fallido no cambia el modelo activo & Servicio de
+despliegue & Primero se carga, después se activa & Medido: tres réplicas
+caídas, \texttt{503} y el activo intacto & Cambia el activo tras un
+\texttt{503} \\
+G9 & Repetir \texttt{POST /\allowbreak{}jobs} con la misma clave no crea
+otro trabajo & API y metadatos & El identificador se deriva de la clave
+& Medido: 10 envíos simultáneos, 1 trabajo. Test & Dos trabajos con una
+clave \\
+G10 & La inferencia nunca usa un modelo que no haya sido activo, con
+antigüedad acotada & Caché del puntero activo en la API & Vista de 1 s
+como máximo, 30 s sin mayoría & Medido: 1004 ms como máximo & Un
+\texttt{200} con una vista de más de 30 s \\
 \end{longtable}
 }
 
-\subsection{1.5 Objetivos de disponibilidad y rendimiento (no son
-garantías)}
+\subsection{1.7 Objetivos de disponibilidad y rendimiento}
+
+Son objetivos medidos, no garantías. Todas las medidas usan cinco
+contenedores de 2 CPU y 2,5 GB en una sola máquina, con muestras
+pequeñas.
 
 {\def\LTcaptype{table} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.4727}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5273}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5750}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.4250}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-Objetivo
+Situación
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 Medido
 \end{minipage} \\
@@ -195,57 +332,41 @@ Medido
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Elección de \texttt{meta} tras caer el líder & Mediana 0,64--0,66 s (n =
-8 y 12) \\
-Elección con dos nodos caídos & Mediana 0,81 s, p95 = máx = 1,76 s (n =
-5) \\
-Job reasignado tras morir su worker & 6,26--6,38 s (n = 5) \\
-Líder de \texttt{meta} y worker a la vez & 7,81--8,02 s hasta
-\texttt{attempt 2} (n = 3) \\
-Volver a 3 réplicas & 6,5--8,5 s \\
-Inferencia en normalidad & p50 22,8 ms, p95 29,1 ms \\
-\texttt{GET /\allowbreak{}jobs/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
-(lectura linealizable) & p50 7,4 ms, p95 8,6 ms \\
+Elegir otro líder tras caer uno & Mediana de 0,64 a 0,66 s \\
+Elegir líder con dos nodos caídos & Mediana 0,81 s, máximo 1,76 s \\
+Reasignar el trabajo de un worker muerto & 6,3 a 7,5 s \\
+Reasignar con dos nodos caídos, uno el del líder & 8,9 s \\
+Recuperar las 3 réplicas de un fichero & 6,5 a 8,5 s \\
+Inferencia en funcionamiento normal & p50 22,8 ms, p95 29,1 ms \\
+Consultar un trabajo & p50 7,4 ms, p95 8,6 ms \\
 \end{longtable}
 }
 
-\subsection{1.6 Lo que STORM no promete}
+\subsection{1.8 Lo que el sistema no promete}
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  \textbf{Sin \texttt{Idempotency-{}Key},
-  \texttt{POST /\allowbreak{}jobs} es \emph{at-least-once}} {[}Medido:
-  4/4 reintentos duplican{]}.
+  Sin \texttt{Idempotency-{}Key}, reintentar
+  \texttt{POST /\allowbreak{}jobs} puede crear trabajos duplicados.
 \item
-  Un \texttt{503} de escritura puede haberse aplicado (\textbf{resultado
-  desconocido}). \texttt{submission\_\allowbreak{}failed} devuelve el
-  \texttt{job\_\allowbreak{}id} para consultarlo. La excepción es
-  \texttt{queue\_\allowbreak{}full}: el job no existe.
+  Un \texttt{503} en una escritura puede haberse aplicado: hay que
+  consultar antes de dar por hecho que no. La excepción es la cola
+  llena, en la que el trabajo no se crea.
 \item
   Repetir \texttt{POST /\allowbreak{}datasets} tras perder la respuesta
-  da \texttt{409}. Repetir un \texttt{deploy} puede pisar otro
-  \texttt{deploy} posterior.
+  devuelve \texttt{409}, y repetir un \texttt{deploy} puede pisar otro
+  posterior.
 \item
-  \texttt{meta} registra las réplicas que el worker \textbf{dice} haber
-  confirmado. Una puede caer entre la confirmación y el \texttt{commit};
-  el reparador lo detecta después.
+  Un error propio del entrenamiento no se reintenta.
 \item
-  No hay verificación periódica de blobs: la corrupción de un blob que
-  nadie lee no se detecta.
+  No hay verificación periódica de los ficheros guardados: una
+  corrupción se detecta al leer.
 \item
-  \textbf{Las estadísticas de inferencia no se replican.} Con un
-  \texttt{api} caído faltan sus filas (se declara en
-  \texttt{X-{}Storm-{}Stats-{}Missing}) y reaparecen cuando vuelve.
+  Las estadísticas de inferencia no se replican. Mientras un nodo está
+  caído faltan sus datos y la respuesta lo indica en la cabecera
+  \texttt{X-{}Storm-{}Stats-{}Missing}.
 \item
-  \textbf{Un fallo propio del entrenamiento no se reintenta}
-  (\texttt{training\_\allowbreak{}error}, o
-  \texttt{runner\_\allowbreak{}crashed} si el runner sale con error).
-  Solo se reintenta cuando el runner muere por una señal (§3.8).
-\item
-  No hay reinicio automático de procesos: la redundancia perdida de
-  \texttt{meta} no vuelve hasta que un operador revive el proceso.
-\item
-  El cliente debe conocer varios nodos y conmutar entre ellos.
+  Los procesos caídos no se reinician solos.
 \end{enumerate}

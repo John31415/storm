@@ -130,5 +130,5 @@ Las predicciones **no se ajustaron** a la serie corregida.
 - **Campaña original sobre WAL acumulado;** la corregida, sobre volúmenes limpios.
 - **Snapshots e InstallSnapshot** (entregable 8): recortados; el log crece sin compactar durante estos experimentos (≈ 160 entradas por prueba de F1).
 - **Pérdida y retraso de red** (F3/F4) sobre `meta`; fallo de disco; tercer fallo; Pre-Vote.
-- **Transporte HTTP de Raft:** probado con tests y en el clúster, pero sin mutantes (ver `MUTANTES_BLOQUE_2.md`).
+- **Transporte HTTP de Raft:** probado con tests y en el clúster, pero sin mutantes (ver `raft-mutantes.md`).
 - Los tiempos de `docker kill` (nodo completo) y de partición son **cotas superiores** (el trigger es previo al comando o posterior a su finalización, según el script).

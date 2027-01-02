@@ -33,7 +33,7 @@ ai_use:
       activities: [diseño de Raft y del WAL, implementación, generación de tests, diseño de experimentos, documentación]
       verification:
         - tests deterministas sobre red y reloj simulados
-        - mutaciones manuales (docs/MUTANTES_BLOQUE_2.md)
+        - mutaciones manuales (docs/experimentos/raft-mutantes.md)
         - campaña en el clúster con predicciones escritas antes
       known_limits:
         - transporte HTTP de Raft sin mutantes

@@ -222,7 +222,7 @@ def test_harness_predictions_match_the_prediction_document():
     import re
     import api_experiments as E
 
-    doc = (Path(__file__).resolve().parents[2] / "docs" / "EXPERIMENTOS_BLOQUE_5.md").read_text()
+    doc = (Path(__file__).resolve().parents[2] / "docs" / "experimentos" / "api.md").read_text()
     in_doc = set(re.findall(r"\|\s*(P[0-9]\.[0-9]+|Pd\.[0-9]+|PC\.[0-9]+)\s*\|", doc))
     assert in_doc == set(E.PRED), (in_doc ^ set(E.PRED))
 

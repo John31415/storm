@@ -4,7 +4,7 @@
 
 Plataforma distribuida para entrenar y servir modelos de aprendizaje automático. Cinco nodos, sin Ray: la coordinación está escrita en Go con la biblioteca estándar; el ML y la API, en Python. La versión con Ray (Fase 1) está en la rama `ray-prototype`.
 
-La arquitectura, las garantías y sus límites están en [`docs/INFORME.md`](docs/INFORME.md).
+La arquitectura, las garantías y sus límites están en [`report/informe.pdf`](report/informe.pdf).
 
 ## Qué hace
 
@@ -96,7 +96,7 @@ bash scripts/faults/f6_partition.sh "n5" "n1,n2,n3,n4"
 bash scripts/faults/f7_heal.sh
 ```
 
-El resto de inyectores está en `scripts/faults/`. Las campañas, con sus predicciones y resultados, en `scripts/experiments/`, `scripts/run_campaign_b*.sh`, `docs/EXPERIMENTOS_BLOQUE_*.md` y `experiments/`.
+El resto de inyectores está en `scripts/faults/`. Las campañas, con sus predicciones y resultados, en `scripts/experiments/`, `scripts/run_campaign_b*.sh`, `docs/experimentos/` y `experiments/`.
 
 ## Estructura
 
@@ -106,7 +106,8 @@ internal/       raft, meta, store, worker, blobclient y utilidades
 src/storm/      api, application, domain, infrastructure, ml, serving, worker
 tests/          pruebas de Python (las de Go van junto al código)
 scripts/        clúster, fallos y experimentos
-docs/           informe, diseño, protocolo y registros experimentales
+docs/           fichas de componentes y registros experimentales
+report/         informe de arquitectura (LaTeX y PDF)
 ```
 
 ## Uso de IA

@@ -13,7 +13,7 @@ ROW = re.compile(r"^\| ([A-Z][A-Z0-9]*\.\d+) \| (-?[\d.]+) \| (-?[\d.]+) \|", re
 
 
 def doc_ranges() -> dict[str, tuple[float, float]]:
-    text = (ROOT / "docs" / "EXPERIMENTOS_BLOQUE_6.md").read_text(encoding="utf-8")
+    text = (ROOT / "docs" / "experimentos" / "particion.md").read_text(encoding="utf-8")
     rows = ROW.findall(text)
     assert len(rows) == len({r[0] for r in rows}), "id repetido en el documento"
     return {pid: (float(lo), float(hi)) for pid, lo, hi in rows}

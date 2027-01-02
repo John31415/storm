@@ -114,3 +114,96 @@ Cada entrenamiento exitoso activa su modelo.
 \texttt{POST /\allowbreak{}models/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}/\allowbreak{}deploy}
 sirve para volver a otra versión: descarga, verifica, carga y
 \textbf{después} activa.
+
+\subsection{4.1 Quién es quién en cada mensaje}
+
+Un identificador lógico no es un PID ni una dirección: ningún PID viaja
+por la red, y un nodo puede cambiar de dirección sin cambiar de identidad.
+
+{\def\LTcaptype{table}
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.20}}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.27}}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.53}}@{}}
+\toprule\noalign{}
+Identidad & Quién la genera & Para qué sirve \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{node\_id} & Configuración (\texttt{n1} a \texttt{n5}) & Identifica el nodo y su único \texttt{worker} \\
+\texttt{job\_id} & La API, antes de enviar & Clave de idempotencia. Con \texttt{Idempotency-Key} se deriva de ella, así que cualquier nodo calcula el mismo \\
+\texttt{attempt} & El líder al asignar & Testigo de \emph{fencing}: solo el intento vigente puede escribir \\
+\texttt{incarnation} & \texttt{meta} al registrar un \texttt{worker} & Distingue la instancia actual de una anterior sin guardar nada en el disco del \texttt{worker} \\
+\texttt{request\_id} & Quien origina la petición & Relaciona los logs de varios procesos \\
+\texttt{term} & Raft & Ordena los liderazgos \\
+\end{longtable}
+}
+
+Cada petición interna lleva un \emph{token} según su rol:
+\texttt{client} (la API), \texttt{worker}, o \texttt{node} (Raft y
+reparación). Sin \emph{token} válido la respuesta es \texttt{401}; con un
+rol sin permiso, \texttt{403}. Son \emph{tokens} fijos sobre HTTP sin
+cifrar en una red Docker privada: separan funciones, pero no dan
+confidencialidad ni protegen contra la repetición de mensajes.
+
+\subsection{4.2 Mensajes entre procesos}
+
+Todos son HTTP con cuerpo JSON, salvo los ficheros, que van en binario.
+
+{\def\LTcaptype{table}
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.46}}>{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.54}}@{}}
+\toprule\noalign{}
+Mensaje a \texttt{meta} & Efecto \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{POST /v1/datasets} & Registra un dataset cuyos ficheros ya están en \texttt{store} \\
+\texttt{POST /v1/jobs} & Crea el job en \texttt{PENDING} \\
+\texttt{POST /v1/models/\{id\}/activate} & Cambia el modelo activo de su nombre \\
+\texttt{POST /v1/workers/register} & Asigna una \texttt{incarnation} nueva; los intentos de la anterior quedan reasignables \\
+\texttt{POST /v1/workers/heartbeat} & Renueva a la vez la vida del \texttt{worker} y el \emph{lease} de sus intentos; responde qué intentos debe abandonar \\
+\texttt{POST /v1/workers/claim} & Entrega lo que el líder ya asignó; el \texttt{worker} no elige \\
+\texttt{POST /v1/jobs/\{id\}/started} & Pasa a \texttt{RUNNING} y fija el inicio real \\
+\texttt{POST /v1/jobs/\{id\}/commit} & Termina el job y crea su modelo en un solo comando \\
+\texttt{POST /v1/jobs/\{id\}/fail} & Termina el job con un \texttt{error\_code} estable \\
+\end{longtable}
+}
+
+Un \texttt{meta} que no es líder responde \texttt{503 not\_leader} e
+indica quién lo es, si lo sabe. El cliente repite la petición contra él.
+
+\subsection{4.3 Errores y reintentos}
+
+Los errores internos tienen la forma
+\texttt{\{"error": código, "detail": texto\}}. El contrato es el código;
+el texto solo informa. Lo que decide el llamante es si puede repetir.
+
+{\def\LTcaptype{table}
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.34}}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.30}}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.36}}@{}}
+\toprule\noalign{}
+Respuesta & Significado & Qué hace el llamante \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{not\_leader} & No se aplicó nada & Repite contra el líder \\
+\texttt{no\_quorum} o conexión cortada & \textbf{Resultado desconocido} & Repite la misma petición, con el mismo identificador \\
+\texttt{503 queue\_full} & Rechazo definitivo: 16 jobs en espera & No reintenta solo; avisa al cliente \\
+\texttt{409 stale\_attempt} & El intento ya no es el vigente & El \texttt{worker} descarta su resultado \\
+\texttt{409 stale\_incarnation} & Instancia anterior del \texttt{worker} & Vuelve a registrarse \\
+\texttt{409 job\_id\_conflict} & Mismo id con otro cuerpo & Error del llamante \\
+\end{longtable}
+}
+
+Repetir es seguro porque cada escritura tiene una clave natural: el id
+del job o del dataset, el par (job, intento) o la clave del fichero. La
+misma clave con el mismo contenido devuelve el mismo resultado; con otro
+contenido, \texttt{409}. No hace falta entrega exactamente una vez: hay
+reintentos y un efecto idempotente.
+
+En la API pública, un envío cuyo resultado no se conoce responde
+\texttt{503 submission\_failed} junto con el \texttt{job\_id}, para que el
+cliente pueda consultar antes de repetir. Los errores de entrenamiento
+quedan en el job: \texttt{training\_error},
+\texttt{dataset\_unavailable}, \texttt{artifact\_upload\_failed},
+\texttt{runner\_crashed}, \texttt{worker\_lost} y
+\texttt{max\_attempts\_exceeded}.

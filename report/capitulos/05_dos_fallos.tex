@@ -34,6 +34,28 @@ concurrencia \\
 \end{longtable}
 }
 
+\textbf{Cómo se detecta cada fallo.} No hay un detector perfecto: un
+proceso lento y uno caído se ven igual. Cada decisión se toma al vencer un
+plazo, y las reglas de \emph{fencing} hacen que equivocarse no rompa la
+safety.
+
+{\def\LTcaptype{table}
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.40}}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.20}}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.40}}@{}}
+\toprule\noalign{}
+Sospecha & Plazo & Reacción \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Un seguidor no oye al líder (latido cada 100 ms) & 500 a 1000 ms, al azar & Convoca una elección \\
+El líder no oye a una mayoría & una elección & Abdica \\
+El \texttt{worker} no recibe confirmación (latido cada 1 s) & 5 s & Mata sus entrenamientos \\
+El líder no oye a un \texttt{worker} & 7 s & Reasigna con \texttt{attempt+1} \\
+El líder no alcanza un \texttt{store} & 5 s & Copia sus ficheros a otros \\
+La API no logra hablar con \texttt{meta} & 5 s & Responde \texttt{503} \\
+\end{longtable}
+}
+
 Por tipo de operación en vuelo:
 
 {\def\LTcaptype{table} % do not increment counter
@@ -249,6 +271,78 @@ inferencia correcta con el modelo nuevo.
 
 La partición no es parte del requisito de dos fallos, pero se diseñó y
 midió (3 \textbar{} 2 y 4 \textbar{} 1).
+
+\textbf{Contrato por operación.} \texttt{meta} prefiere consistencia a
+disponibilidad, y el cliente puede llegar a los dos lados.
+
+{\def\LTcaptype{table}
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.28}}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.32}}>{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.40}}@{}}
+\toprule\noalign{}
+Operación & Lado mayoritario & Lado minoritario \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Lecturas de datasets, jobs, modelos y workers & Correctas (linealizables) & \texttt{503} \\
+Crear datasets o jobs, activar modelos & Correctas; pueden esperar una elección & \texttt{503}; no se aplica nada \\
+Inferencia de un modelo ya consultado & Correcta & Versión vista durante 30 s como máximo; después \texttt{503} \\
+Inferencia sin consulta previa & Correcta & \texttt{503} \\
+Estadísticas de inferencia & \texttt{200}; la cabecera indica los nodos que faltan & Ídem \\
+\end{longtable}
+}
+
+Un líder que queda en la minoría puede anotar entradas, pero no
+confirmarlas: se truncan al reparar. Como renovar un \emph{lease} exige
+confirmar que se sigue siendo líder, un líder depuesto tampoco puede
+mantener vivos a sus \texttt{workers}. El reparador comprueba el quórum
+antes de cada pasada, así que sin mayoría no copia ni borra. Un
+\texttt{store} aislado conserva sus ficheros, pero con dos nodos no se
+pueden reunir tres copias.
+
+\textbf{Qué se reconcilia al reparar.}
+
+{\def\LTcaptype{table}
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.30}}>{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.70}}@{}}
+\toprule\noalign{}
+Estado & Cómo converge \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Log de \texttt{meta} & La minoría adopta el mandato nuevo, descarta lo no confirmado y recibe lo que le falta \\
+\texttt{workers} & Se registran de nuevo con \texttt{incarnation+1} \\
+Réplicas ya movidas & No se deshace; las copias antiguas quedan como excedentes y nadie las borra \\
+Ficheros de intentos obsoletos & El reconciliador los borra pasados al menos 30 s \\
+Ficheros de un dataset sin registrar & Se borran a los 10 min \\
+Modelo activo en la API aislada & La siguiente petición lo vuelve a consultar. Si el corte superó 30 s, esa primera inferencia puede responder \texttt{503} \\
+\end{longtable}
+}
+
+\textbf{Invariantes durante la partición.}
+
+{\def\LTcaptype{table}
+\begin{longtable}[]{@{}>{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.46}}>{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.54}}@{}}
+\toprule\noalign{}
+Invariante & Por qué se cumple y cómo se falsaría \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+La minoría no confirma escrituras & Quórum. Fallaría si un id enviado solo a la minoría apareciera tras reparar \\
+A lo sumo un modelo por job & \emph{Fencing} en \texttt{commit}. Fallaría si se aceptara el de un intento antiguo \\
+El entrenamiento aislado muere antes de reasignarse & 5 s < 7 s. Fallaría si \texttt{runner\_killed} fuera posterior a la reasignación \\
+La mayoría conserva una copia de cada fichero & Con 3 copias y 2 nodos fuera queda al menos una. No vale si ya faltaban copias antes \\
+El reconciliador no borra una copia registrada y correcta & Fallaría si borrara una clave registrada con su \emph{checksum} \\
+\end{longtable}
+}
+
+La tercera invariante solo evita trabajo duplicado: si fallara, dos
+entrenamientos correrían a la vez, pero la segunda seguiría impidiendo
+dos modelos. No se probó la partición en un solo sentido ni la que separa
+procesos de un mismo nodo. Una división 3 | 1 | 1 equivale, para la
+mayoría, a dos nodos caídos; con 2 | 2 | 1 nadie tiene quórum.
+
+\textbf{Medidas.}
 
 \begin{itemize}
 \tightlist

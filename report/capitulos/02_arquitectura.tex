@@ -1,9 +1,12 @@
 \section{2. Arquitectura sin Ray}
 
-\subsection{2.1 Nodos y procesos}
+\subsection{2.1 Nodos, procesos y canales}
 
-Cinco nodos idénticos. Cada uno ejecuta \texttt{nodeinit}, que arranca
-cuatro procesos independientes.
+Hay cinco nodos idénticos (\texttt{n1} a \texttt{n5}). En cada uno, un
+supervisor (\texttt{nodeinit}) arranca cuatro procesos independientes
+que no comparten memoria: \texttt{meta} (metadatos y consenso),
+\texttt{store} (ficheros), \texttt{worker} (entrenamiento) y
+\texttt{api} (contrato público).
 
 \begin{center}
 \resizebox{\linewidth}{!}{\begin{tikzpicture}[proc/.style={draw,rounded corners,align=center,minimum width=3.3cm,minimum height=1.2cm,font=\small},
@@ -30,124 +33,408 @@ cuatro procesos independientes.
 
 
 Las flechas pueden cruzar nodos: cualquier \texttt{api} o
-\texttt{worker} habla con cualquier \texttt{meta} o \texttt{store}. Todo
-es \texttt{net/\allowbreak{}http} y JSON (los blobs van en binario). Los
-nodos se resuelven por los alias \texttt{n\allowbreak{}X} de la red
-Docker y la composición es estática, por entorno.
-\texttt{docker compose} no se usa: el clúster se levanta con
-\texttt{docker run}
-(\texttt{scripts/\allowbreak{}cluster\_\allowbreak{}up.\allowbreak{}sh}).
-Los procesos Go usan solo la biblioteca estándar.
+\texttt{worker} habla con cualquier \texttt{meta} o \texttt{store}.
 
 \subsection{2.2 Quién asume cada responsabilidad de Ray}
 
 {\def\LTcaptype{table} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3503}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6497}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3940}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6060}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-Responsabilidad en la Fase 1
+Lo que hacía Ray
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Quién la asume ahora y cómo
+Quién lo hace ahora y cómo
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Ejecución remota (\texttt{@ray.\allowbreak{}remote}) & El agente
-\texttt{worker} reclama asignaciones y lanza
-\texttt{python -{}m storm.\allowbreak{}worker.\allowbreak{}run} \\
-Colas y scheduling & El \textbf{líder} de \texttt{meta} asigna al worker
-vivo con menos carga (empate por \texttt{node\_\allowbreak{}id}), 1 slot
-por worker, cola de espera acotada a 16 \\
-\texttt{Object\allowbreak{}Ref} en memoria & No existe. El worker sube
-el artefacto a 3 \texttt{store} y confirma con \texttt{commit}, un
-comando replicado \\
-Estado de jobs (SQLite en la API) & Máquina de estados de \texttt{meta},
-replicada por Raft \\
-Membresía (GCS) & \texttt{register} con \texttt{incarnation}, latidos y
-lease \\
-Detección de fallos & Lease de 7 s en el líder y autoexpiración de 5 s
-en el agente \\
-Reintentos (\texttt{max\_\allowbreak{}retries=\allowbreak{}0}) &
-\texttt{attempt+1} al vencer el lease, hasta 3, con fencing \\
-Vida de la tarea atada al driver & El job pertenece a \texttt{meta}:
+Ejecutar tareas remotas & El agente \texttt{worker} reclama asignaciones
+y lanza el entrenamiento como subproceso de Python \\
+Colas y scheduling & El líder de \texttt{meta} asigna al worker vivo con
+menos carga \\
+Referencias a objetos en memoria & No existen. El artefacto se guarda en
+tres \texttt{store} y se confirma con un comando replicado \\
+Estado de los trabajos (antes en SQLite) & Máquina de estados de
+\texttt{meta}, replicada con Raft \\
+Membresía & Registro con número de encarnación, latidos y
+\emph{lease} \\
+Detección de fallos & \emph{Lease} de 7 s en el líder y autoexpiración
+de 5 s en el worker \\
+Reintentos (desactivados) & Nuevo intento al vencer el \emph{lease},
+hasta tres, con \emph{fencing} \\
+Vida de la tarea atada a la API & El trabajo pertenece a \texttt{meta};
 ningún \texttt{api} es su dueño \\
-Filesystem compartido & \texttt{store} con RF = 3, checksums y
-reparación \\
-Transporte y descubrimiento (Ray Client) & HTTP con lista estática de
-endpoints en cada cliente \\
-Observabilidad (dashboard) & Logs JSON con
-\texttt{node\_\allowbreak{}id}, \texttt{component}, \texttt{event},
-\texttt{request\_\allowbreak{}id}, \texttt{job\_\allowbreak{}id},
-\texttt{attempt}, \texttt{term}; \texttt{GET /\allowbreak{}healthz};
-\texttt{GET /\allowbreak{}v1/\allowbreak{}status} (diagnóstico) \\
+Sistema de ficheros compartido & \texttt{store}, con tres réplicas,
+\emph{checksums} y reparación \\
+Transporte y descubrimiento & HTTP y una lista estática de direcciones
+en cada proceso \\
+Observabilidad (\emph{dashboard}) & Registros JSON, comprobación de vida
+y estado de cada réplica \\
 \end{longtable}
 }
 
-No se reconstruyen scheduling general, gestión de objetos, autoscaling
-ni ejecución de código arbitrario: este problema no los necesita.
+No se reconstruyen las tareas y actores generales, la gestión de
+objetos, el autoescalado ni la ejecución de código arbitrario: este
+problema no los necesita.
 
-\subsection{2.3 Qué estado existe y quién lo posee}
+\subsection{2.3 Decisiones de arquitectura}
+
+\subsubsection{Comunicación}
+
+Todo es HTTP (\texttt{net/\allowbreak{}http} en Go) con cuerpos JSON;
+los ficheros viajan en binario. Hay tres superficies: la API pública
+(\texttt{/\allowbreak{}datasets}, \texttt{/\allowbreak{}jobs},
+\texttt{/\allowbreak{}models}, \texttt{/\allowbreak{}inference},
+\texttt{/\allowbreak{}workers}), las rutas internas
+\texttt{/\allowbreak{}v1/\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}}
+de \texttt{meta} y \texttt{store}, y
+\texttt{/\allowbreak{}raft/\allowbreak{}v1/\allowbreak{}message} entre
+réplicas de \texttt{meta}. El entrenamiento recibe un JSON por la
+entrada estándar y devuelve una línea JSON. Todas las llamadas de red
+tienen plazo. No se usa gRPC: añadiría una dependencia sin resolver nada
+de este problema.
+
+\subsubsection{Identidad}
+
+Un identificador lógico no es un PID ni una dirección.
 
 {\def\LTcaptype{table} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3096}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1986}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1564}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3354}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3109}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3647}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3244}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Elemento
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Identidad
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Quién la crea
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Nodo y worker & \texttt{n1} a \texttt{n5} & Configuración \\
+Instancia de un worker & \texttt{incarnation}, creciente & \texttt{meta}
+al registrarlo \\
+Dataset & UUID & \texttt{api} \\
+Trabajo & UUID aleatorio, o derivado de \texttt{Idempotency-{}Key} &
+\texttt{api} \\
+Ejecución de un trabajo & par (\texttt{job\_\allowbreak{}id},
+\texttt{attempt}) & \texttt{meta} al asignar \\
+Modelo & Derivado del \texttt{job\_\allowbreak{}id} & Máquina de
+estados \\
+Fichero &
+\texttt{datasets/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}/\allowbreak{}data}
+o
+\texttt{models/\allowbreak{}\{\allowbreak{}job\}\allowbreak{}/\allowbreak{}\{\allowbreak{}attempt\}\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}}
+y su SHA-256 & Quien lo sube \\
+Petición & \texttt{request\_\allowbreak{}id}, propagado en una cabecera
+& Quien la origina \\
+\end{longtable}
+}
+
+Los clientes externos no se identifican: la API pública no tiene
+autenticación, como en el contrato original.
+
+\subsubsection{Descubrimiento y arranque}
+
+Cada proceso recibe por variables de entorno la lista de los cinco
+nodos, que se resuelven por nombre en la red de Docker. Un worker
+recorre las direcciones de \texttt{meta} hasta registrarse; quien no
+habla con el líder recibe \texttt{503 not\_\allowbreak{}leader} y prueba
+otra. No hay registro de servicios, \emph{gossip} ni DHT: la composición
+es fija y conocida. La consecuencia es que no se pueden añadir ni quitar
+nodos en caliente.
+
+\subsubsection{Membresía}
+
+Para el consenso, los miembros son los cinco \texttt{meta} de la
+configuración. Para el trabajo, \texttt{meta} guarda cada worker como
+\texttt{ALIVE} o \texttt{DEAD} con su encarnación. Un worker entra con
+\texttt{register}, se mantiene con un latido cada segundo y pasa a
+\texttt{DEAD} tras 7 s de silencio. Al volver se registra con una
+encarnación mayor, que invalida los mensajes de la anterior. Un worker
+muerto se retira del listado a los cinco minutos.
+
+\subsubsection{Propiedad del estado}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4499}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2444}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3057}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Estado
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Propietario
+Autoridad
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Réplicas
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-Consistencia
+Copias
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Datasets, jobs, modelos, activo por nombre & \texttt{meta} & 5 (quórum
-3) & Linealizable (ReadIndex) \\
-Workers e \texttt{incarnation}, asignaciones, \texttt{attempt} &
-\texttt{meta} & 5 & Linealizable \\
-Registro de qué \texttt{store} tiene cada blob & \texttt{meta} & 5 &
-Linealizable, cambia por compare-and-set \\
-Últimos latidos (\texttt{last\allowbreak{}Seen},
-\texttt{job\allowbreak{}Seen}) & Memoria del líder & 0 & Se reconstruye
-con una gracia tras cada elección \\
-Contenido de datasets y artefactos & \texttt{store} & 3 & Inmutable y
-verificado por hash \\
-Puntero activo cacheado & Cada \texttt{api} & --- & Obsolescencia
-acotada \\
-Caché de artefactos y datasets & \texttt{api} y \texttt{worker} & --- &
-Por contenido: no puede quedar obsoleta \\
-Log de inferencia & Cada \texttt{api} (SQLite local) & 0 & Agregado al
-consultar \\
+Datasets, trabajos, modelos y modelo activo & Líder de \texttt{meta} &
+5 \\
+Workers, encarnaciones, asignaciones e intentos & Líder de \texttt{meta}
+& 5 \\
+Qué \texttt{store} tiene cada fichero & Líder de \texttt{meta} & 5 \\
+Hora del último latido & Memoria del líder & Ninguna; se reconstruye \\
+Contenido de datasets y modelos & \texttt{store} & 3 \\
+Caché del modelo activo y de ficheros & Cada \texttt{api} o
+\texttt{worker} & No autoritativas \\
+Registro de inferencias & Cada \texttt{api} & 1, local \\
 \end{longtable}
 }
 
-\subsection{2.4 Decisiones principales}
+\subsubsection{Durabilidad}
 
-\textbf{CP en partición.} La mayoría opera; la minoría responde
-\texttt{503} y solo sirve inferencia con una vista de ≤ 30 s. Elegir
-disponibilidad en la minoría obligaría a reconciliar jobs y modelos
-divergentes.
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3586}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6414}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Operación
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Se reconoce cuando
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Cambio de metadatos & 3 de 5 réplicas lo escribieron en disco y
+sincronizaron (\texttt{fsync}) \\
+Subida de un fichero & El \texttt{store} lo sincronizó y publicó de
+forma atómica \\
+Registro de un dataset & 3 \texttt{store} lo confirmaron y \texttt{meta}
+replicó el registro \\
+Modelo entrenado & 3 \texttt{store} confirmaron el artefacto y el
+\texttt{commit} se replicó \\
+Inferencia registrada & Se escribió en la base local del nodo; no se
+replica \\
+\end{longtable}
+}
 
-\textbf{Consenso solo para lo que cambia.} El contenido de los blobs es
-inmutable y no necesita acuerdo para leerse. Solo el registro de
-réplicas y el estado pasan por Raft.
+\subsubsection{Replicación}
 
-\textbf{Cuándo es durable un artefacto:} cuando ≥ 3 \texttt{store}
-confirmaron tras \texttt{fsync} \textbf{y} un \texttt{commit} aplicado
-registró esas réplicas. RF = 3 es el número que cabe justo en los 3
-nodos que quedan tras dos caídas; con menos copias, las dos caídas
-podrían llevárselas todas.
+Los metadatos se replican en los cinco nodos con Raft: el quórum de tres
+permite perder dos. Los ficheros se copian en tres \texttt{store}
+elegidos de forma determinista a partir del nombre, prefiriendo el nodo
+propio. Tres es el número que cabe justo en los nodos que quedan tras
+dos caídas y garantiza que al menos una copia sobrevive. Como son
+inmutables, no necesitan consenso para leerse. No se replican los
+latidos (demasiado frecuentes y sin valor para un líder nuevo) ni las
+estadísticas.
 
-\textbf{Descubrimiento.} Lista estática de 5 nodos. Gossip o DHT
-añadirían mecanismo sin resolver nada de este problema. Coste: no hay
-cambios de membresía.
+\subsubsection{Consistencia}
+
+Las escrituras y lecturas de datasets, trabajos, modelos y workers son
+\textbf{linealizables}: el líder comprueba con una mayoría que sigue
+siéndolo antes de responder (\emph{ReadIndex}). Hay dos excepciones
+declaradas. La inferencia puede usar una vista del modelo activo de
+hasta 1 s, o de hasta 30 s si no hay mayoría, así que un cliente puede
+ver una versión anterior justo después de un \texttt{deploy} hecho en
+otro nodo. Las estadísticas suman lo que responde cada \texttt{api} en
+ese momento.
+
+\subsubsection{Reintentos y duplicados}
+
+Toda escritura interna tiene una clave natural
+(\texttt{job\_\allowbreak{}id}, intento,
+\texttt{dataset\_\allowbreak{}id} o clave de fichero): repetirla con el
+mismo contenido da el mismo resultado y con otro contenido da
+\texttt{409}. Una respuesta perdida o un
+\texttt{no\_\allowbreak{}quorum} se tratan como \textbf{resultado
+desconocido} y se reintenta la misma operación. En la API pública solo
+\texttt{POST /\allowbreak{}jobs} con \texttt{Idempotency-{}Key} es
+seguro de repetir. Un trabajo cuyo worker desaparece se vuelve a
+ejecutar con otro \texttt{attempt}; el anterior ya no puede confirmar
+nada.
+
+\subsubsection{Detección de fallos}
+
+Un \emph{timeout} es una sospecha, no una certeza. Un seguidor sin
+noticias del líder entre 500 y 1000 ms convoca una elección. Un líder
+que no oye a la mayoría abdica. El líder expira un worker o un intento
+sin latidos durante 7 s, y el worker sin respuesta del líder durante 5 s
+mata sus entrenamientos antes de que se puedan reasignar. Un
+\texttt{store} que no responde durante 5 s se da por perdido y sus
+ficheros se vuelven a copiar. Una sospecha falsa cuesta trabajo
+repetido, nunca un estado corrupto.
+
+\subsubsection{Partición}
+
+El sistema prefiere consistencia. Solo el lado con al menos tres
+réplicas de \texttt{meta} elige líder y escribe. El lado minoritario
+responde \texttt{503} a lecturas y escrituras y solo puede seguir
+infiriendo con la vista en caché durante 30 s. No hay reconciliación de
+escrituras divergentes porque la minoría no confirma ninguna.
+
+\subsubsection{Recuperación}
+
+Un \texttt{meta} que vuelve relee su registro en disco, entra como
+seguidor y recibe del líder lo que le falta. Un registro con el final
+incompleto se recorta; un daño en medio impide arrancar. Un
+\texttt{worker} se registra de nuevo y no reanuda trabajos antiguos. Un
+\texttt{store} conserva sus ficheros. Un \texttt{api} no tiene estado
+autoritativo y precarga las librerías de aprendizaje. Los procesos no se
+reinician solos.
+
+\subsubsection{Reconciliación}
+
+Las entradas de Raft no confirmadas que difieren de las del líder se
+truncan y se sustituyen. El líder compara cada 2 s lo registrado con el
+inventario real de cada \texttt{store}: copia lo que falta hasta volver
+a tres y actualiza el registro con \emph{compare-and-set}. Borra los
+ficheros huérfanos de trabajos terminados o intentos superados y los
+datasets sin registrar. Nunca borra una réplica registrada ni convierte
+un huérfano en modelo.
+
+\subsubsection{Scheduling}
+
+Decide el líder de \texttt{meta}, cada 200 ms y en orden de creación: el
+worker vivo con menos trabajos y, a igualdad, el de menor identificador.
+Cada worker tiene un hueco. Un reintento evita, si puede, el worker
+anterior. No hay localidad ni prioridades: los datasets son pequeños y
+todos los nodos son iguales.
+
+\subsubsection{Backpressure}
+
+Con 16 trabajos en espera, \texttt{POST /\allowbreak{}jobs} se rechaza
+sin crear el trabajo. Cada worker entrena uno a la vez. Un \texttt{api}
+deja como mucho 16 peticiones esperando a \texttt{meta} y rechaza el
+resto de inmediato. Los plazos limitan cuánto se reintenta y el
+reparador copia dos ficheros en paralelo.
+
+\subsubsection{Observabilidad}
+
+Cada proceso escribe una línea JSON por evento con
+\texttt{node\_\allowbreak{}id}, componente, evento y, cuando aplica,
+\texttt{job\_\allowbreak{}id}, \texttt{attempt}, \texttt{term} y
+\texttt{request\_\allowbreak{}id}. Las transiciones importantes tienen
+evento propio: \texttt{became\_\allowbreak{}leader},
+\texttt{job\_\allowbreak{}assigned},
+\texttt{worker\_\allowbreak{}expired},
+\texttt{self\_\allowbreak{}lease\_\allowbreak{}expired},
+\texttt{attempt\_\allowbreak{}dropped}, \texttt{job\_\allowbreak{}fail},
+\texttt{blob\_\allowbreak{}repaired},
+\texttt{orphan\_\allowbreak{}deleted}. Los procesos responden
+\texttt{GET /\allowbreak{}healthz}, que solo prueba que están vivos, y
+\texttt{meta} expone en
+\texttt{GET /\allowbreak{}v1/\allowbreak{}status} su papel y su mandato.
+No hay métricas agregadas ni trazado distribuido.
+
+\subsubsection{Seguridad}
+
+Cada llamada interna lleva un \emph{token} según el rol, y el servidor
+que la recibe impone el permiso: \texttt{401} sin \emph{token} válido y
+\texttt{403} sin permiso.
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1107}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2311}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6582}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Rol
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Lo presenta
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Puede
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{client} & \texttt{api} & Operaciones de datasets, trabajos y
+modelos; escribir datasets y leer modelos \\
+\texttt{worker} & \texttt{worker} & Registro, latidos y resultados; leer
+datasets y escribir modelos \\
+\texttt{node} & \texttt{meta} y \texttt{store} & Raft, reparación y
+copia entre nodos \\
+\end{longtable}
+}
+
+Los \emph{tokens} nunca se registran. Los límites son claros: la API
+pública sigue abierta, el tráfico va sin cifrar por una red privada, no
+hay protección contra la repetición de mensajes y los tres \emph{tokens}
+comparten el entorno del contenedor. Cargar un modelo ejecuta código
+(\texttt{joblib}); es aceptable porque solo lo producen los workers y se
+verifica su \emph{hash}.
+
+\subsection{2.4 Registro de decisiones}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1664}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1429}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2010}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2135}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2762}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Requisito
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Fase 1 (Ray)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Alternativas
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Diseño elegido
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Razón y compromiso
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Transporte & Ray Client y gRPC & gRPC, TCP propio &
+\texttt{net/\allowbreak{}http} y JSON & Sin dependencias; sin esquema
+tipado \\
+Descubrimiento & Dirección del head & registro, gossip, DHT & Lista
+estática por entorno & Cinco nodos conocidos; sin cambios de
+membresía \\
+Estado & SQLite y memoria & primario/respaldo, BD replicada & Raft
+propio, 5 réplicas & Tolera 2 caídas; toda escritura exige quórum \\
+Lecturas & SQLite local & seguidor, lease de líder & ReadIndex &
+Linealizable; cuesta una ronda de latidos \\
+Puntero activo al inferir & SQLite local & ReadIndex siempre & TTL 1 s,
+vista vieja 30 s & Disponibilidad a cambio de obsolescencia acotada \\
+Scheduling & Scheduler de Ray & round-robin, aleatorio & Menos carga, en
+el líder & Política comprobable; vista que puede estar atrasada \\
+Fallo de workers & Heartbeats internos & gossip, φ-accrual & Latido 1 s,
+lease 7 s, autoexpiración 5 s & El aislado para antes de la
+reasignación; unos 7 s de detección \\
+Reintentos & \texttt{max\_\allowbreak{}retries=\allowbreak{}0} &
+reintento ciego & \texttt{attempt+1} con fencing, máximo 3 & Un solo
+modelo por job \\
+Runner matado & --- & \texttt{FAILED}, \texttt{fail} reintentable &
+Abandonar el intento & No cambia el protocolo; agota intentos si se
+repite \\
+Artefactos & Filesystem compartido & quórum de escritura 2 &
+\texttt{store} con RF = 3 & Cabe justo tras dos caídas; triplica el
+espacio \\
+Huérfanos & Sin recolección & promover & Limpiar, nunca promover & Las
+métricas solo las tenía el worker caído \\
+Partición & No declarado & AP con reconciliación & CP & La minoría no
+escribe \\
+Duplicados en el borde & Ninguno & at-least-once &
+\texttt{Idempotency-{}Key} opcional & Sin clave, un reintento duplica \\
+Failover entre \texttt{api} & Ray Client & balanceador, DNS & En el
+cliente & No oculta una operación distribuida; el cliente debe
+conmutar \\
+Backpressure & Cola sin tope & --- & Cola de 16 y 16 esperas a
+\texttt{meta} & Rechaza en vez de acumular \\
+Pre-Vote y snapshots & --- & implementarlos & No implementados & Un nodo
+lento causa elecciones repetidas; el log no se compacta \\
+Seguridad & Ninguna & mTLS & Token por rol en la frontera interna & Sin
+cifrado ni protección de repetición; API pública abierta \\
+\end{longtable}
+}

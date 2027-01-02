@@ -1,0 +1,134 @@
+\subsection{\texorpdfstring{3.6 \texttt{store} (Go)}{3.6  (Go)}}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2662}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7338}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Guardar blobs inmutables y servirlos
+íntegros \\
+\textbf{Ubicación} & Uno por nodo, \texttt{:\allowbreak{}7002} \\
+\textbf{Entradas y salidas} &
+\texttt{PUT/\allowbreak{}GET/\allowbreak{}HEAD/\allowbreak{}DELETE /\allowbreak{}v1/\allowbreak{}blobs/\allowbreak{}\{\allowbreak{}key\}\allowbreak{}},
+\texttt{POST /\allowbreak{}v1/\allowbreak{}pull/\allowbreak{}\{\allowbreak{}key\}\allowbreak{}},
+\texttt{GET /\allowbreak{}v1/\allowbreak{}inventory} \\
+\textbf{Estado} & Ficheros: cabecera de 83 bytes con el SHA-256 y el
+cuerpo \\
+\textbf{Dependencias} & Disco local \\
+\textbf{Cómo decide} & Escribe a un temporal, \texttt{fsync}, publica
+con \texttt{link(\allowbreak{}2)\allowbreak{}} (nunca sobrescribe),
+\texttt{fsync} del directorio y solo entonces \texttt{201}. Mismo
+contenido repetido: \texttt{200}. Contenido distinto: \texttt{409}. Al
+leer recalcula el hash; si no cuadra, aparta el fichero y responde
+\texttt{500} \\
+\textbf{Seguridad} & Matriz de roles por prefijo de clave:
+\texttt{worker} escribe \texttt{models/\allowbreak{}*}, \texttt{client}
+escribe \texttt{datasets/\allowbreak{}*} \\
+\textbf{Por qué así} & No decide nada global: no necesita consenso. La
+cabecera publica checksum y cuerpo a la vez \\
+\textbf{Fallo propio} & Las lecturas usan otra réplica; las escrituras
+van a 3 de los que quedan. Con ≥ 3 caídos no se crean artefactos ni
+datasets \\
+\end{longtable}
+}
+
+\subsection{\texorpdfstring{3.7 \texttt{worker} (agente en
+Go)}{3.7  (agente en Go)}}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2794}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7206}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Ejecutar asignaciones y publicar su
+resultado \\
+\textbf{Ubicación} & Uno por nodo, \texttt{:\allowbreak{}7003}, 1
+slot \\
+\textbf{Entradas y salidas} & Hacia \texttt{meta}: register, heartbeat,
+claim, started, commit, fail. Hacia \texttt{store}: descarga de datasets
+y subida de artefactos \\
+\textbf{Estado} & Jobs en curso
+\texttt{(\allowbreak{}job\_\allowbreak{}id,\allowbreak{} attempt)\allowbreak{}},
+\texttt{incarnation}, caché de datasets \\
+\textbf{Cómo decide} & Latido cada 1 s y petición de trabajo cada 500 ms
+si tiene hueco. Si pasan 5 s desde el último latido confirmado,
+\textbf{mata sus runners} y se re-registra. Obedece \texttt{revoke} \\
+\textbf{Por qué 5 s y 7 s} & El agente cuenta desde que envía y el líder
+desde que recibe: con 5 s \textless{} 7 s el runner aislado muere antes
+de que se pueda reasignar. 5 s cubre una elección (peor caso estimado
+4,2 s) \\
+\textbf{Vigilante} & Un temporizador aparte rearmado en cada ack: un
+latido colgado no retrasa la autoexpiración (defecto hallado y corregido
+en el Bloque 6,
+\texttt{Test\allowbreak{}Self\allowbreak{}Lease\allowbreak{}Expires\allowbreak{}While\allowbreak{}Heartbeat\allowbreak{}Hangs}) \\
+\textbf{Resultados} & \texttt{commit} con resultado desconocido: repite
+\textbf{el mismo} (idempotente). \texttt{409}: descarta \\
+\textbf{Runner muerto por una señal ajena} & No envía \texttt{fail}:
+deja de anunciar el intento, así que vence su lease y \texttt{meta}
+reasigna con \texttt{attempt+1}. Ignora ese intento si \texttt{claim} se
+lo reentrega (\texttt{drop\allowbreak{}Attempt}) \\
+\textbf{Fallo propio} & El líder expira el worker y reasigna. El runner
+muere con el agente (\texttt{Pdeathsig}). Al volver se registra con
+\texttt{incarnation+1} \\
+\textbf{Fallo de dependencia} & Sin 3 confirmaciones en 30 s:
+\texttt{fail artifact\_\allowbreak{}upload\_\allowbreak{}failed}.
+Dataset ilegible en todas las réplicas:
+\texttt{dataset\_\allowbreak{}unavailable}. Ambos terminales \\
+\end{longtable}
+}
+
+\subsection{3.8 Runner de entrenamiento (subproceso Python)}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2692}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7308}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Responsabilidad} & Entrenar. No conoce \texttt{meta} ni
+\texttt{store} \\
+\textbf{Protocolo} & Un JSON por stdin, \textbf{una línea} JSON por
+stdout, logs por stderr \\
+\textbf{Por qué un proceso aparte} & El ML se conserva en Python, y el
+agente puede matarlo cuando pierde el lease \\
+\textbf{Fallo} & Excepción: \texttt{training\_\allowbreak{}error}.
+Salida con error o inválida: \texttt{runner\_\allowbreak{}crashed}.
+Ambos terminales. Muerte por una señal (kill externo, falta de memoria):
+se reintenta, con los mismos 3 intentos \\
+\textbf{Límite} & \texttt{Pdeathsig} solo alcanza al hijo directo. Solo
+Linux \\
+\end{longtable}
+}
+
+\subsection{\texorpdfstring{3.9 \texttt{nodeinit}}{3.9 }}
+
+Supervisor del contenedor (hijo del init de Docker,
+\texttt{-{}-{}init}). Arranca los cuatro procesos, cada uno en su grupo.
+\textbf{No los reinicia}, para que un \texttt{kill} sea un fallo real;
+se reviven a mano. Si muere, muere el nodo entero.

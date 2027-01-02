@@ -1,0 +1,371 @@
+\section{3. Fichas de componentes}
+
+Cada ficha resume responsabilidad, ubicación, entradas y salidas,
+estado, dependencias y protocolo, y después explica cómo decide el
+componente, por qué se diseñó así y cómo responde a los fallos.
+\texttt{meta} se divide en tres fichas porque reúne tres
+responsabilidades distintas: el consenso, la planificación y la
+reparación.
+
+\subsection{3.1 Cliente}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.4339}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5661}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Responsabilidad & Elegir una API y conmutar ante un fallo \\
+Ubicación & Fuera del sistema \\
+Entradas y salidas & Peticiones HTTP a la API pública \\
+Estado & La lista de direcciones de las cinco API \\
+Dependencias & Al menos una API viva y en el lado mayoritario \\
+Protocolo & El contrato público \\
+\end{longtable}
+}
+
+\textbf{Cómo decide.} Ante un error de conexión prueba el nodo
+siguiente. Ante un \texttt{503} solo cambia de nodo si repetir es
+seguro, y como máximo una vuelta; \texttt{POST /\allowbreak{}jobs}
+necesita \texttt{Idempotency-{}Key} para repetirse.
+
+\textbf{Por qué.} El contrato expone una dirección por petición. Un
+balanceador delante de las API ocultaría la conmutación por fallo, que
+es una operación distribuida que el proyecto debe gestionar.
+
+\textbf{Fallos.} Es el punto único de la API pública: un cliente fijado
+a una API caída o en la minoría pierde el servicio aunque el clúster
+funcione. Medido en una partición: sin conmutación fallaron todas sus
+peticiones; con ella, ninguna de 69.
+
+\subsection{3.2 API de nodo (api)}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3221}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6779}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Responsabilidad & Servir el contrato público, traducirlo a \texttt{meta}
+y \texttt{store} y ejecutar la inferencia \\
+Ubicación & Python (FastAPI), uno por nodo, puerto 8000 \\
+Entradas y salidas & HTTP público; rutas
+\texttt{/\allowbreak{}v1/\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}}
+de \texttt{meta} y \texttt{store};
+\texttt{GET /\allowbreak{}internal/\allowbreak{}inference/\allowbreak{}samples}
+entre API \\
+Estado & Nada autoritativo: caché de ficheros por \emph{hash}, vista del
+modelo activo y registro local de inferencias \\
+Dependencias & Mayoría de \texttt{meta}; tres \texttt{store} para
+registrar un dataset y uno para leer \\
+Protocolo & HTTP y JSON con \emph{token} \texttt{client} (\texttt{node}
+entre API) \\
+\end{longtable}
+}
+
+\textbf{Cómo habla con \texttt{meta}.} Prueba primero el nodo propio y
+recuerda la última réplica que respondió con autoridad. Ante
+\texttt{not\_\allowbreak{}leader} o un error de red pasa a la siguiente.
+Un \texttt{no\_\allowbreak{}quorum} en una escritura es resultado
+desconocido y se reintenta \textbf{con el mismo identificador}; un error
+\texttt{4xx} es definitivo. Cada intento dura como máximo 1 s y la
+operación completa 5 s, más que el peor hueco sin líder observado (unos
+4,2 s).
+
+\textbf{Registro de un dataset.} Valida que la ruta no salga del
+directorio permitido, genera el identificador, calcula el SHA-256, sube
+el fichero a tres \texttt{store} y solo entonces registra el dataset en
+\texttt{meta}. Si falla a mitad no queda ningún dataset registrado, y
+los ficheros sueltos se borran a los 10 minutos.
+
+\textbf{Inferencia.} Guarda por modelo la última lectura del puntero
+activo:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Si tiene 1 s o menos, la usa sin consultar a \texttt{meta}.
+\item
+  Si no, hace una lectura linealizable.
+\item
+  Si \texttt{meta} no responde y la vista tiene 30 s o menos, la usa y
+  pasa a \textbf{modo degradado}: las peticiones siguientes no esperan y
+  un sondeo de fondo intenta recuperar la conexión.
+\item
+  Sin vista válida, responde \texttt{503}.
+\end{enumerate}
+
+El artefacto se descarga de una réplica a un fichero temporal, se
+compara su SHA-256 con el registrado en \texttt{meta} y solo si coincide
+entra en la caché. Como el contenido es inmutable, esa caché no puede
+quedar obsoleta. Al activar una versión, primero se carga el modelo y
+después se cambia el puntero.
+
+\textbf{Orden de las réplicas.} El nodo propio primero y el resto por
+\texttt{sha256(\allowbreak{}clave,\allowbreak{} nodo)\allowbreak{}}. El
+mismo algoritmo está en Go y en Python, y ambos se prueban contra una
+tabla común de casos.
+
+\textbf{Estadísticas.} Cada API guarda sus inferencias en una base
+local. Quien atiende
+\texttt{GET /\allowbreak{}inference/\allowbreak{}stats} pide las
+muestras a las demás, con 1 s de plazo, y calcula sobre la unión: un p95
+no se puede componer a partir de percentiles por nodo.
+
+\textbf{Por qué este diseño.} Sin estado autoritativo, cualquier API
+viva equivale a otra. El plazo de 1 s para el puntero no busca latencia
+(la lectura cuesta unos 7 ms) sino disponibilidad durante una elección y
+menos carga en el líder.
+
+\textbf{Fallo propio.} El cliente cambia de nodo. Faltan temporalmente
+sus estadísticas. Al volver precarga las librerías de aprendizaje; sin
+esa precarga el primer despliegue tardaba entre 6,4 y 7,7 s.
+
+\textbf{Fallo de dependencias.} Sin mayoría, las escrituras y las
+lecturas sin caché dan \texttt{503}. Como mucho 16 peticiones esperan a
+\texttt{meta}; las demás se rechazan de inmediato (antes de ese límite,
+el p95 de la inferencia llegaba a 36 s). Si una réplica falta o está
+corrupta prueba la siguiente; si fallan todas,
+\texttt{model\_\allowbreak{}artifact\_\allowbreak{}unavailable}.
+
+\subsection{3.3 Metadatos: consenso (meta)}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3694}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6306}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Responsabilidad & Única fuente de verdad: decide el orden de todos los
+cambios de estado \\
+Ubicación & Go, cinco réplicas, puerto 7001 \\
+Entradas y salidas & Rutas
+\texttt{/\allowbreak{}v1/\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}}
+para \texttt{api} y \texttt{worker};
+\texttt{POST /\allowbreak{}raft/\allowbreak{}v1/\allowbreak{}message}
+entre réplicas \\
+Estado & Registro de Raft, mandato y voto en disco; máquina de estados
+en memoria \\
+Dependencias & Disco local y otras dos réplicas \\
+Protocolo & Raft propio sobre HTTP y JSON \\
+\end{longtable}
+}
+
+\textbf{Elección.} Cada réplica es líder, candidata o seguidora. Un
+seguidor sin noticias durante un tiempo aleatorio entre 500 y 1000 ms
+incrementa el mandato, se vota y pide votos. Una réplica vota una sola
+vez por mandato y solo a quien tenga un registro al menos tan
+actualizado como el suyo. Con tres votos hay líder.
+
+\textbf{Replicación y confirmación.} El líder añade cada cambio a su
+registro, lo sincroniza a disco y lo envía. Un seguidor solo acepta si
+coincide la entrada anterior y solo borra entradas ante un conflicto
+real. Una entrada queda confirmada cuando tres réplicas la tienen y
+pertenece al mandato actual. Por eso cada líder nuevo empieza añadiendo
+una entrada vacía.
+
+\textbf{Lecturas linealizables.} Antes de responder, el líder exige que
+una mayoría le reconozca con un latido enviado \textbf{después} de
+recibir la lectura. Así un líder ya sustituido no puede devolver datos
+viejos. Un líder que deja de oír a la mayoría abdica.
+
+\textbf{Registro en disco.} Un solo fichero al que solo se añade. Cada
+registro lleva dos sumas de control, una de su longitud y otra de su
+contenido: sin la primera, un bit dañado en la longitud parecería un
+final cortado y se descartarían en silencio entradas confirmadas. Un
+final incompleto se recorta; un daño en medio impide arrancar. La
+cabecera fija el nodo y el conjunto de réplicas, para no mezclar
+clústeres por error. Nada se responde antes de sincronizar (mediana
+medida de 6 ms).
+
+\textbf{Máquina de estados.} Los comandos son deterministas: no usan
+reloj ni azar. Las marcas de tiempo viajan dentro del comando y el
+identificador del modelo se deriva del trabajo. Un comando rechazado
+también ocupa su entrada y falla igual en todas las réplicas.
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2383}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7617}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Comando
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Efecto
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{create\_\allowbreak{}dataset}, \texttt{create\_\allowbreak{}job}
+& Crean el registro; repetidos con el mismo contenido devuelven el
+existente \\
+\texttt{register}, \texttt{expire\_\allowbreak{}worker},
+\texttt{retire\_\allowbreak{}worker} & Gestionan la membresía de los
+workers \\
+\texttt{assign}, \texttt{abandon} & Asignan un intento o dan el trabajo
+por perdido \\
+\texttt{started}, \texttt{commit}, \texttt{fail} & Transiciones que
+informa el worker; \texttt{commit} marca el trabajo y crea el modelo a
+la vez \\
+\texttt{set\_\allowbreak{}active} & Cambia el modelo activo de un
+nombre \\
+\texttt{set\_\allowbreak{}replicas} & Actualiza dónde está un fichero,
+comparando antes el conjunto anterior \\
+\end{longtable}
+}
+
+\textbf{Temporizadores.} Latido cada 100 ms, elección entre 500 y 1000
+ms (tolera perder cuatro latidos), llamada de 300 ms. El intervalo
+aleatorio reduce los votos divididos.
+
+\textbf{Por qué Raft.} Un esquema primario y respaldo no resuelve quién
+es el primario tras una partición. Con cinco réplicas y quórum de tres
+se toleran dos caídas.
+
+\textbf{Fallos.} Con dos réplicas caídas se sigue trabajando. La que
+vuelve relee su disco y el líder la pone al día. Sin mayoría se responde
+\texttt{503}. Si falla la escritura en disco, la réplica se detiene.
+
+\textbf{Recortes.} No hay \emph{snapshots} (el registro crece), ni fase
+previa de votación (\emph{Pre-Vote}), ni cambios de miembros. Un nodo
+lento o con pérdida de paquetes puede provocar elecciones repetidas
+(capítulo 5).
+
+\subsection{3.4 Metadatos: planificación y membresía}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3600}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6400}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Responsabilidad & Saber qué workers viven, asignar trabajos y
+reasignarlos \\
+Ubicación & Dentro del \texttt{meta} líder \\
+Entradas y salidas & \texttt{register}, \texttt{heartbeat},
+\texttt{claim}, \texttt{started}, \texttt{commit}, \texttt{fail};
+respuestas con asignaciones y revocaciones \\
+Estado & Replicado: workers y asignaciones. Solo en memoria del líder:
+últimos latidos \\
+Dependencias & El consenso \\
+Protocolo & HTTP con \emph{token} \texttt{worker}; decisiones propuestas
+como comandos de Raft \\
+\end{longtable}
+}
+
+\textbf{Cómo decide.} Cada 200 ms, y solo si es líder:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Si acaba de ser elegido, considera recién vistos a todos los workers e
+  intentos (periodo de gracia).
+\item
+  Expira los workers sin latido durante 7 s y los intentos que su worker
+  dejó de declarar.
+\item
+  Reasigna cada trabajo sin asignación válida al worker vivo con menos
+  carga, excluyendo el anterior si hay otro. El intento perdido libera
+  su hueco.
+\item
+  Con tres intentos agotados, marca el trabajo como \texttt{FAILED}.
+\end{enumerate}
+
+El worker \textbf{pide} su trabajo con \texttt{claim}; \texttt{meta} no
+le llama. En la respuesta al latido recibe la lista de intentos que ya
+no le pertenecen y debe detener. Cada propuesta comprueba el intento y
+la encarnación anteriores, así que un ciclo duplicado o un líder antiguo
+no tienen efecto.
+
+\textbf{Por qué los latidos no pasan por Raft.} Serían cinco escrituras
+a disco por segundo en un registro que no se compacta. El líder los
+confirma con una lectura linealizable, de modo que un líder depuesto no
+puede renovar un \emph{lease}, y el nuevo compensa la falta de historia
+con la gracia.
+
+\textbf{Fallos.} Un líder nuevo reconstruye la cola desde el estado
+replicado; en las pruebas no expiró en falso ningún trabajo en curso.
+Una sospecha equivocada repite cómputo, pero el \emph{fencing} impide
+dos resultados.
+
+\subsection{3.5 Metadatos: reparación de réplicas}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3952}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6048}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campo
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Contenido
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Responsabilidad & Mantener tres copias de cada fichero y limpiar los
+huérfanos \\
+Ubicación & Dentro del \texttt{meta} líder \\
+Entradas y salidas & Inventario de cada \texttt{store}, órdenes de copia
+y borrado, comando \texttt{set\_\allowbreak{}replicas} \\
+Estado & Observaciones en memoria sobre qué \texttt{store} no
+responde \\
+Dependencias & El consenso y los \texttt{store} \\
+Protocolo & HTTP con \emph{token} \texttt{node} \\
+\end{longtable}
+}
+
+\textbf{Cómo decide.} Cada 2 s (200 ms si queda trabajo) pide el
+inventario a los cinco \texttt{store}. Si un \texttt{store} responde y
+le falta el fichero, la copia está perdida; si no responde, se espera 5
+s. Elige como origen una copia confirmada y copia hasta volver a tres,
+priorizando los ficheros con más riesgo y de dos en dos. El planificador
+de reparaciones es una función pura, sin red ni reloj, y se prueba con
+casos y propiedades.
+
+\textbf{Limpieza.} Borra artefactos de trabajos terminados, desconocidos
+o de intentos superados (con 30 s de antigüedad) y datasets sin
+registrar (10 minutos). Consulta primero el inventario y después el
+registro, y nunca borra una copia registrada. \textbf{No promueve
+huérfanos a modelos:} las métricas solo las tenía el worker que falló.
+
+\textbf{Fallos.} Un líder nuevo reinicia las observaciones y espera de
+nuevo antes de dar copias por perdidas. Dos límites: una copia colgada
+puede frenar el ciclo hasta 65 s (sin medir) y las copias sobrantes de
+un nodo que vuelve no se recolectan.

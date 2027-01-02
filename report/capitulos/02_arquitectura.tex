@@ -1,0 +1,153 @@
+\section{2. Arquitectura sin Ray}
+
+\subsection{2.1 Nodos y procesos}
+
+Cinco nodos idénticos. Cada uno ejecuta \texttt{nodeinit}, que arranca
+cuatro procesos independientes.
+
+\begin{center}
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[proc/.style={draw,rounded corners,align=center,minimum width=3.3cm,minimum height=1.2cm,font=\small},
+  e/.style={-{Stealth},semithick},l/.style={font=\scriptsize,fill=white,inner sep=1.5pt,align=center}]
+\node[proc] (c) at (6,3.2) {Cliente\\lista de 5 \texttt{api}};
+\node[proc] (api) at (6,0) {\texttt{api} :8000 (Python)\\caché y log de inferencia};
+\node[proc] (meta) at (0,-3.2) {\texttt{meta} :7001 (Go)\\Raft, estado, WAL};
+\node[proc] (store) at (12,-3.2) {\texttt{store} :7002 (Go)\\blobs inmutables};
+\node[proc] (w) at (6,-6.2) {\texttt{worker} :7003 (Go)};
+\node[proc] (r) at (6,-8.6) {runner\\subproceso Python};
+\node[draw,dashed,rounded corners,fit=(api)(meta)(store)(w)(r),inner sep=0.9cm,label={[font=\small\bfseries]above left:Nodo nX (x = 1..5)}] {};
+\draw[e] (c) -- node[l] {HTTP público v1} (api);
+\draw[e] (api) -- node[l] {/v1 (token client)} (meta);
+\draw[e] (api) -- node[l] {blobs (token client)} (store);
+\draw[e] (w) -- node[l] {register, heartbeat,\\claim, commit} (meta);
+\draw[e] (w) -- node[l] {blobs (token worker)} (store);
+\draw[e] (meta) -- node[l,pos=0.3] {inventario, pull,\\borrado (token node)} (store);
+\draw[e] (w) -- node[l] {stdin y stdout JSON} (r);
+\draw[e,<->] (meta) to[loop left] node[l] {Raft entre\\nodos} (meta);
+\draw[e,<->] (store) to[loop right] node[l] {copia de\\blobs} (store);
+\draw[e,<->] (api) to[loop right] node[l] {muestras entre nodos} (api);
+\end{tikzpicture}}
+\end{center}
+
+
+Las flechas pueden cruzar nodos: cualquier \texttt{api} o
+\texttt{worker} habla con cualquier \texttt{meta} o \texttt{store}. Todo
+es \texttt{net/\allowbreak{}http} y JSON (los blobs van en binario). Los
+nodos se resuelven por los alias \texttt{n\allowbreak{}X} de la red
+Docker y la composición es estática, por entorno.
+\texttt{docker compose} no se usa: el clúster se levanta con
+\texttt{docker run}
+(\texttt{scripts/\allowbreak{}cluster\_\allowbreak{}up.\allowbreak{}sh}).
+Los procesos Go usan solo la biblioteca estándar.
+
+\subsection{2.2 Quién asume cada responsabilidad de Ray}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3503}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6497}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Responsabilidad en la Fase 1
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Quién la asume ahora y cómo
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Ejecución remota (\texttt{@ray.\allowbreak{}remote}) & El agente
+\texttt{worker} reclama asignaciones y lanza
+\texttt{python -{}m storm.\allowbreak{}worker.\allowbreak{}run} \\
+Colas y scheduling & El \textbf{líder} de \texttt{meta} asigna al worker
+vivo con menos carga (empate por \texttt{node\_\allowbreak{}id}), 1 slot
+por worker, cola de espera acotada a 16 \\
+\texttt{Object\allowbreak{}Ref} en memoria & No existe. El worker sube
+el artefacto a 3 \texttt{store} y confirma con \texttt{commit}, un
+comando replicado \\
+Estado de jobs (SQLite en la API) & Máquina de estados de \texttt{meta},
+replicada por Raft \\
+Membresía (GCS) & \texttt{register} con \texttt{incarnation}, latidos y
+lease \\
+Detección de fallos & Lease de 7 s en el líder y autoexpiración de 5 s
+en el agente \\
+Reintentos (\texttt{max\_\allowbreak{}retries=\allowbreak{}0}) &
+\texttt{attempt+1} al vencer el lease, hasta 3, con fencing \\
+Vida de la tarea atada al driver & El job pertenece a \texttt{meta}:
+ningún \texttt{api} es su dueño \\
+Filesystem compartido & \texttt{store} con RF = 3, checksums y
+reparación \\
+Transporte y descubrimiento (Ray Client) & HTTP con lista estática de
+endpoints en cada cliente \\
+Observabilidad (dashboard) & Logs JSON con
+\texttt{node\_\allowbreak{}id}, \texttt{component}, \texttt{event},
+\texttt{request\_\allowbreak{}id}, \texttt{job\_\allowbreak{}id},
+\texttt{attempt}, \texttt{term}; \texttt{GET /\allowbreak{}healthz};
+\texttt{GET /\allowbreak{}v1/\allowbreak{}status} (diagnóstico) \\
+\end{longtable}
+}
+
+No se reconstruyen scheduling general, gestión de objetos, autoscaling
+ni ejecución de código arbitrario: este problema no los necesita.
+
+\subsection{2.3 Qué estado existe y quién lo posee}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3096}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1986}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1564}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3354}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Estado
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Propietario
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Réplicas
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Consistencia
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Datasets, jobs, modelos, activo por nombre & \texttt{meta} & 5 (quórum
+3) & Linealizable (ReadIndex) \\
+Workers e \texttt{incarnation}, asignaciones, \texttt{attempt} &
+\texttt{meta} & 5 & Linealizable \\
+Registro de qué \texttt{store} tiene cada blob & \texttt{meta} & 5 &
+Linealizable, cambia por compare-and-set \\
+Últimos latidos (\texttt{last\allowbreak{}Seen},
+\texttt{job\allowbreak{}Seen}) & Memoria del líder & 0 & Se reconstruye
+con una gracia tras cada elección \\
+Contenido de datasets y artefactos & \texttt{store} & 3 & Inmutable y
+verificado por hash \\
+Puntero activo cacheado & Cada \texttt{api} & --- & Obsolescencia
+acotada \\
+Caché de artefactos y datasets & \texttt{api} y \texttt{worker} & --- &
+Por contenido: no puede quedar obsoleta \\
+Log de inferencia & Cada \texttt{api} (SQLite local) & 0 & Agregado al
+consultar \\
+\end{longtable}
+}
+
+\subsection{2.4 Decisiones principales}
+
+\textbf{CP en partición.} La mayoría opera; la minoría responde
+\texttt{503} y solo sirve inferencia con una vista de ≤ 30 s. Elegir
+disponibilidad en la minoría obligaría a reconciliar jobs y modelos
+divergentes.
+
+\textbf{Consenso solo para lo que cambia.} El contenido de los blobs es
+inmutable y no necesita acuerdo para leerse. Solo el registro de
+réplicas y el estado pasan por Raft.
+
+\textbf{Cuándo es durable un artefacto:} cuando ≥ 3 \texttt{store}
+confirmaron tras \texttt{fsync} \textbf{y} un \texttt{commit} aplicado
+registró esas réplicas. RF = 3 es el número que cabe justo en los 3
+nodos que quedan tras dos caídas; con menos copias, las dos caídas
+podrían llevárselas todas.
+
+\textbf{Descubrimiento.} Lista estática de 5 nodos. Gossip o DHT
+añadirían mecanismo sin resolver nada de este problema. Coste: no hay
+cambios de membresía.

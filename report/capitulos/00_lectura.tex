@@ -1,0 +1,31 @@
+\section{0. Cómo leer este informe}
+
+Cada afirmación lleva, cuando importa, una de estas etiquetas:
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3389}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6611}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Etiqueta
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Significado
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{{[}Medido{]}} & Observado en el clúster Docker de 5 nodos \\
+\textbf{{[}Test{]}} & Cubierto por una prueba determinista
+(\texttt{bash scripts/\allowbreak{}test\_\allowbreak{}public.\allowbreak{}sh}) \\
+\textbf{{[}Diseño{]}} & Se sigue del diseño y del código; no hay un
+experimento que lo aísle \\
+\textbf{{[}Suposición{]}} & No verificado \\
+\end{longtable}
+}
+
+Entorno de todas las medidas: \textbf{un solo host} (12 CPU lógicas, 15
+GiB), 5 contenedores con 2 CPU y 2,5 GB, red Docker. Los contenedores no
+son dominios de fallo físicos independientes. Las muestras son pequeñas
+(n = 3 a 12 por celda): no se presenta ningún percentil como garantía.

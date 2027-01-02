@@ -1,0 +1,116 @@
+\section{4. Una operación de extremo a extremo}
+
+Registrar un dataset, entrenar y pedir una inferencia.
+
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\draw[vida] (0.0,-0.35) -- (0.0,-18.389999999999993);
+\draw[vida] (3.2,-0.35) -- (3.2,-18.389999999999993);
+\draw[vida] (6.4,-0.35) -- (6.4,-18.389999999999993);
+\draw[vida] (9.600000000000001,-0.35) -- (9.600000000000001,-18.389999999999993);
+\draw[vida] (12.8,-0.35) -- (12.8,-18.389999999999993);
+\draw[vida] (16.0,-0.35) -- (16.0,-18.389999999999993);
+\node[actor] at (0.0,0) {Cliente};
+\node[actor] at (3.2,0) {api};
+\node[actor] at (6.4,0) {meta (líder)};
+\node[actor] at (9.600000000000001,0) {store x3};
+\node[actor] at (12.8,0) {worker};
+\node[actor] at (16.0,0) {runner};
+\draw[msg] (0.0,-0.9) -- node[et,above] {POST /datasets} (3.2,-0.9);
+\draw[msg] (3.2,-1.52) -- node[et,above] {PUT datasets/\{id\}/data con checksum} (9.600000000000001,-1.52);
+\draw[resp] (9.600000000000001,-2.14) -- node[et,above] {201 de 3 store} (3.2,-2.14);
+\draw[msg] (3.2,-2.7600000000000002) -- node[et,above] {POST /v1/datasets con replicas} (6.4,-2.7600000000000002);
+\draw[resp] (6.4,-3.3800000000000003) -- node[et,above] {201 tras replicar en mayoría} (3.2,-3.3800000000000003);
+\draw[resp] (3.2,-4.0) -- node[et,above] {201 dataset} (0.0,-4.0);
+\draw[msg] (0.0,-4.62) -- node[et,above] {POST /jobs con Idempotency-Key} (3.2,-4.62);
+\draw[msg] (3.2,-5.24) -- node[et,above] {POST /v1/jobs con id derivado de la clave} (6.4,-5.24);
+\draw[resp] (6.4,-5.86) -- node[et,above] {201 PENDING} (3.2,-5.86);
+\draw[resp] (3.2,-6.48) -- node[et,above] {201 PENDING} (0.0,-6.48);
+\draw[msg] (6.4,-7.1000000000000005) -- ++(0.55,0) -- ++(0,-0.28) -- (6.4,-7.380000000000001);
+\node[et,anchor=west] at (7.050000000000001,-7.24) {tick del scheduler, comando assign (attempt 1)};
+\draw[msg] (12.8,-7.8500000000000005) -- node[et,above] {claim} (6.4,-7.8500000000000005);
+\draw[resp] (6.4,-8.47) -- node[et,above] {asignación} (12.8,-8.47);
+\draw[msg] (12.8,-9.09) -- node[et,above] {started} (6.4,-9.09);
+\draw[msg] (12.8,-9.709999999999999) -- node[et,above] {GET del dataset (verificado)} (9.600000000000001,-9.709999999999999);
+\draw[msg] (12.8,-10.329999999999998) -- node[et,above] {JSON por stdin} (16.0,-10.329999999999998);
+\draw[resp] (16.0,-10.949999999999998) -- node[et,above] {métricas y fichero del modelo} (12.8,-10.949999999999998);
+\draw[msg] (12.8,-11.569999999999997) -- node[et,above] {PUT models/\{job\}/1/model.joblib} (9.600000000000001,-11.569999999999997);
+\draw[resp] (9.600000000000001,-12.189999999999996) -- node[et,above] {3 confirmaciones} (12.8,-12.189999999999996);
+\draw[msg] (12.8,-12.809999999999995) -- node[et,above] {commit con checksum y replicas} (6.4,-12.809999999999995);
+\draw[resp] (6.4,-13.429999999999994) -- node[et,above] {200 SUCCEEDED} (12.8,-13.429999999999994);
+\draw[msg] (0.0,-14.049999999999994) -- node[et,above] {GET /jobs/\{id\}} (3.2,-14.049999999999994);
+\draw[msg] (3.2,-14.669999999999993) -- node[et,above] {lectura ReadIndex} (6.4,-14.669999999999993);
+\draw[resp] (3.2,-15.289999999999992) -- node[et,above] {SUCCEEDED con model\_id} (0.0,-15.289999999999992);
+\draw[msg] (0.0,-15.909999999999991) -- node[et,above] {POST /inference/\{model\_id\}} (3.2,-15.909999999999991);
+\draw[msg] (3.2,-16.52999999999999) -- node[et,above] {GET /v1/models/\{id\} si la vista caducó} (6.4,-16.52999999999999);
+\draw[msg] (3.2,-17.14999999999999) -- node[et,above] {GET del artefacto si no está en caché} (9.600000000000001,-17.14999999999999);
+\draw[resp] (3.2,-17.769999999999992) -- node[et,above] {prediction} (0.0,-17.769999999999992);
+\end{tikzpicture}}
+\end{center}
+
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0847}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2065}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3492}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3596}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Paso
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Mensaje
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Decisión
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Cambio de estado
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & \texttt{POST /\allowbreak{}datasets} & El \texttt{api} valida la
+ruta y el nombre & --- \\
+2 & 3 × \texttt{PUT} del blob & El cliente de réplicas elige los
+\texttt{store}; si uno falla, prueba otro & 3 ficheros durables \\
+3 & \texttt{POST /\allowbreak{}v1/\allowbreak{}datasets} & \texttt{meta}
+exige ≥ 3 réplicas distintas y nombre libre & Entrada de log: dataset \\
+4 & \texttt{POST /\allowbreak{}jobs} & El \texttt{api} valida algoritmo
+y parámetros; \texttt{meta} no los conoce & --- \\
+5 & \texttt{POST /\allowbreak{}v1/\allowbreak{}jobs} (\texttt{target}
+viaja dentro de \texttt{params}) & \texttt{meta} comprueba dataset, id y
+tope de cola & Job \texttt{PENDING}, \texttt{attempt 0} \\
+6 & \texttt{assign} (interno) & Menos carga, empate por
+\texttt{node\_\allowbreak{}id}; compare-and-set sobre
+\texttt{from\_\allowbreak{}attempt} & \texttt{attempt 1},
+\texttt{worker}; sigue \texttt{PENDING} \\
+7 & \texttt{claim} & Entrega lo ya asignado; el agente deduplica por
+\texttt{(\allowbreak{}job,\allowbreak{} attempt)\allowbreak{}} & --- \\
+8 & \texttt{started} & Fencing de \texttt{attempt} e
+\texttt{incarnation} & \texttt{RUNNING},
+\texttt{started\_\allowbreak{}at} real \\
+9 & \texttt{GET} del dataset & Verifica el hash; caché por contenido &
+--- \\
+10 & stdin y stdout del runner & El agente sigue enviando latidos &
+--- \\
+11 & \texttt{PUT} del artefacto & La clave incluye el \texttt{attempt}:
+dos intentos no se pisan & 3 ficheros durables \\
+12 & \texttt{commit} & Fencing, ≥ 3 réplicas & \textbf{Un comando:}
+\texttt{SUCCEEDED}, modelo versión \texttt{max+1} de
+\texttt{dataset-{}algoritmo}, activo, artefacto registrado \\
+13 &
+\texttt{GET /\allowbreak{}jobs/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+& ReadIndex & --- \\
+14 &
+\texttt{POST /\allowbreak{}inference/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}}
+& Política de vista (§3.2); 409
+\texttt{model\_\allowbreak{}not\_\allowbreak{}deployed} si no es el
+activo & Fila en el log local \\
+\end{longtable}
+}
+
+Cada entrenamiento exitoso activa su modelo.
+\texttt{POST /\allowbreak{}models/\allowbreak{}\{\allowbreak{}id\}\allowbreak{}/\allowbreak{}deploy}
+sirve para volver a otra versión: descarga, verifica, carga y
+\textbf{después} activa.

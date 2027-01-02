@@ -1,0 +1,79 @@
+\section{6. Qué no se probó y qué predicciones fallaron}
+
+\textbf{No medido:} respuesta perdida y duplicados a nivel de red (F8 y
+F9), nodo lento por CPU, retraso o pérdida en el tráfico entrante o en
+varios nodos, duración de los huecos sin líder bajo \texttt{f3} y
+\texttt{f4}, arranque en frío de un \texttt{api} antes de acabar la
+precarga, el reparador bajo sobrecarga o con un \texttt{pull} colgado,
+partición unidireccional o por proceso, tres fallos (salvo
+comprobaciones de seguridad), \texttt{max\_\allowbreak{}attempts}
+agotado y retiro de workers en el clúster.
+
+\textbf{Predicciones falladas más relevantes:}
+
+{\def\LTcaptype{table} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1261}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2314}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3212}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3212}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Campaña
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Predicción
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Observado
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Consecuencia
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+B4 R2 & Reparado en 6,2--9,2 s & Mediana 10,2 s, hasta 15,4 s & El
+tiempo dependía del backlog. Cambiado el reparador y repetido: 6,5--8,1
+s \\
+B5 P3.2 & \texttt{deploy} rápido & 6,4--7,7 s en frío & Precarga: 78,5
+ms \\
+B5 P7.2 & Inferencia sin esperar a \texttt{meta} & Cada petición
+esperaba 5 s & Modo degradado \\
+B6 S2 & (predecía el defecto) & p95 36 s sin quórum & Límite de 16
+peticiones en espera \\
+27 dic, revisión & El intento perdido podía reasignarse siempre & Con
+todos los workers afectados no quedaba hueco y los jobs no avanzaban &
+El intento perdido libera su hueco
+(\texttt{Test\allowbreak{}Plan\allowbreak{}Tick\allowbreak{}Reassigns\allowbreak{}When\allowbreak{}Every\allowbreak{}Worker\allowbreak{}Lost\allowbreak{}Its\allowbreak{}Attempt};
+en el clúster, cinco runners a la vez) \\
+27 dic, \texttt{f3} y \texttt{f4} & El job termina y el cliente no ve
+fallos & Se cumplió, pero con 14 y 11 cambios de líder, que ninguna
+predicción miraba & Límite declarado (§5.5, punto 9) \\
+B6 C7.2 & La mayoría no cambia de líder & Un nodo con conectividad
+parcial lo depuso & Coste aceptado de no tener Pre-Vote \\
+\end{longtable}
+}
+
+\textbf{Sin explicar:} en una serie de partición con el instrumento
+defectuoso (\texttt{n1-{}20261226T113428}, el script movía los cinco
+nodos) un job terminó \texttt{FAILED} en
+\texttt{attempt =\allowbreak{} 2}, sin modelo. Se descarta:
+
+\begin{itemize}
+\tightlist
+\item
+  que agotara los intentos (van 2 de 3);
+\item
+  que el agente informara como fallo una muerte que él provocó:
+  \texttt{execute} y \texttt{report}
+  (\texttt{internal/\allowbreak{}worker/\allowbreak{}agent.\allowbreak{}go})
+  no envían nada si el contexto está cancelado, que es lo que ocurre al
+  autoexpirarse o ante un \texttt{revoke} {[}Diseño, leído en el
+  código{]}.
+\end{itemize}
+
+La explicación candidata es \texttt{dataset\_\allowbreak{}unavailable}
+con los nodos incomunicados (§5.5) {[}Suposición{]}. Los registros
+guardados no contienen el \texttt{error\_\allowbreak{}code}: el agente
+de entonces no lo escribía en su log (desde el 27 dic sí, evento
+\texttt{job\_\allowbreak{}fail}). Esa serie no es evidencia de partición
+limpia, pero el caso queda abierto.
